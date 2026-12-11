@@ -1,65 +1,117 @@
-# n8n Firefly III Node
+# n8n-nodes-fireflyiii
 
-This repository contains a custom node for [n8n](https://n8n.io/), an open-source workflow automation tool. The node integrates with [Firefly III](https://www.firefly-iii.org/), a self-hosted personal finance manager.
+An [n8n](https://n8n.io/) community node for [Firefly III](https://www.firefly-iii.org/), the self-hosted personal finance manager. It reads and writes transactions, accounts, budgets, bills, rules and the other records of Firefly III, and its trigger starts a workflow when something changes in Firefly III.
 
-It might not be the most advanced n8n node, built it for me while learning - so feel free to take it forward if needed.
+> **Version 2 is not compatible with version 1.** A Firefly III node saved by version 1 stops with a message that says so, and has to be replaced by a new node. Read the [upgrade guide](MIGRATION.md) before you update. To stay on version 1, install `n8n-nodes-fireflyiii@1.1.1`.
 
-## Features
+## Installation
 
-Many of Firefly III endpoints implemented, including transactions, search and export - I believe it could help building many interesting workflows in n8n that automates finanance management even more.
+Install `n8n-nodes-fireflyiii` as the [n8n documentation for community nodes](https://docs.n8n.io/integrations/community-nodes/installation/) describes.
 
-## Supported Endpoints
+|             | Version                                          |
+| ----------- | ------------------------------------------------ |
+| n8n         | 1.85 or later                                    |
+| Firefly III | 6.4.0 or later (tested against 6.4.0 and 6.7.17) |
 
-This node supports the following Firefly III API endpoints:
+## Credentials
 
-### General Operations
-- **/api/v1/about** (3 operations): System information, user information, and cron jobs.
-- **/api/v1/search** (1 operation): Search across all resources.
-- **/api/v1/insight** (1 operation): Retrieve spending insights.
-- **/api/v1/data/export** (1 operation): Export data.
-- **/api/v1/available-budgets** (2 operations): List and retrieve available budgets.
+There are two. Both take the **Base URL** of your Firefly III, for example `https://firefly.example.com`, and both have **Ignore SSL Issues** for a self-signed certificate.
 
-### Financial Control Resources
-- **/api/v1/budgets** (15 operations): Full CRUD for budgets and budget limits, track spending, retrieve transactions.
-- **/api/v1/piggy-banks** (7 operations): Full CRUD operations, manage events and attachments.
-- **/api/v1/bills** (8 operations): Full CRUD operations, manage attachments, retrieve rules and transactions.
+### Firefly III API (access token)
 
-### Core Resources: Transaction and Automation
-- **/api/v1/transactions** (6 operations): Create, list, get, update, delete transactions, and retrieve attachments.
-- **/api/v1/rules** (14 operations): Full CRUD for rules and rule groups, test and trigger rules.
-- **/api/v1/recurrences** (6 operations): Full CRUD for recurring transactions, trigger execution.
+The simpler one, and the default of a new node.
 
-### Account & Classification Resources
-- **/api/v1/accounts** (6 operations): Full CRUD operations, retrieve related transactions, piggy banks, and attachments.
-- **/api/v1/categories** (6 operations): Full CRUD operations and retrieve category transactions.
-- **/api/v1/tags** (7 operations): Full CRUD operations, retrieve transactions and attachments.
-- **/api/v1/object-groups** (6 operations): List, get, update, delete groups and retrieve related bills/piggy banks.
+1. In Firefly III, open **Options > Profile > OAuth** and create a **Personal Access Token**.
+2. In n8n, create a **Firefly III API** credential and paste the token into **Access Token**.
 
-**Total: 83+ operations across 14 API resources**
+When a proxy with its own login stands in front of Firefly III, such as Cloudflare Access or Authelia, add what the proxy needs under **Custom Headers** (for Cloudflare Access: `CF-Access-Client-Id` and `CF-Access-Client-Secret`).
 
-## Usage
+### Firefly III OAuth2 API
 
-1. Open your n8n instance.
-2. Create a new workflow.
-3. Add the Firefly III node to your workflow.
-4. Configure the node with your Firefly III API credentials.
-5. Select the desired operation (e.g., Create Transaction, Retrieve Accounts).
-6. Execute the workflow to automate your personal finance tasks.
+1. In n8n, create a **Firefly III OAuth2 API** credential and copy its **OAuth Redirect URL**.
+2. In Firefly III, open **Options > Profile > OAuth**, create a client and give it that redirect URL.
+3. Back in n8n, fill in the **Client ID** and **Client Secret** of the client.
+4. **Authorization URL** is the Base URL followed by `/oauth/authorize`. Your browser opens it.
+5. **Access Token URL** is the Base URL followed by `/oauth/token`. The n8n server calls it, so inside a Docker network it may need another host than the Authorization URL.
 
-## Configuration
+When connecting fails:
 
-To use this node, you need to configure it with your Firefly III API credentials. You can obtain these credentials from your Firefly III instance.
+- The redirect URL comes from n8n's `WEBHOOK_URL` setting. Behind a reverse proxy it must be the public address of n8n.
+- For the n8n server in a container, `localhost` in the Access Token URL is the container itself, not the machine Firefly III runs on.
+- A proxy with its own login in front of Firefly III, or Firefly III set to `AUTHENTICATION_GUARD=remote_user_guard`, breaks the OAuth2 steps. Use the access token credential there.
 
-1. Log in to your Firefly III instance.
-2. Navigate to the API section.
-3. Create a new API token.
-4. Copy the token and paste it into the n8n Firefly III node configuration.
+## Operations
+
+The **Firefly III** node has nineteen resources:
+
+| Resource             | Operations                                                             |
+| -------------------- | ---------------------------------------------------------------------- |
+| **Account**          | Create, Delete, Get, Get Many, Search, Update                          |
+| **Attachment**       | Create, Delete, Download, Get, Get Many, Update                        |
+| **Available Budget** | Get, Get Many                                                          |
+| **Bill**             | Create, Delete, Get, Get Many, Update                                  |
+| **Budget**           | Create, Delete, Get, Get Many, Update                                  |
+| **Budget Limit**     | Create, Delete, Get, Get Many, Update                                  |
+| **Category**         | Create, Delete, Get, Get Many, Update                                  |
+| **Currency**         | Create, Delete, Get, Get Many, Update                                  |
+| **Exchange Rate**    | Create, Delete, Get, Get Many, Set Many, Update                        |
+| **Object Group**     | Delete, Get, Get Many, Update                                          |
+| **Piggy Bank**       | Create, Delete, Get, Get Events, Get Many, Update                      |
+| **Recurrence**       | Create, Delete, Get, Get Many, Trigger, Update                         |
+| **Report**           | Export Data, Get Chart, Get Insight, Get Summary                       |
+| **Rule**             | Create, Delete, Get, Get Many, Test, Trigger, Update                   |
+| **Rule Group**       | Create, Delete, Get, Get Many, Test, Trigger, Update                   |
+| **System**           | Get Current User, Get Info, Run Cron Jobs                              |
+| **Tag**              | Create, Delete, Get, Get Many, Update                                  |
+| **Transaction**      | Create, Delete, Delete Split, Get, Get Links, Get Many, Search, Update |
+| **Transaction Link** | Create, Delete, Get, Get Many, Update                                  |
+
+The node runs an operation once for every input item, and can be used as a tool by an AI agent.
+
+- **Choosing a record.** A record is picked from a searchable list or given by its ID. An expression goes into the **By ID** mode of the field.
+- **Lists.** **Return All** or **Limit** says how many records come back. The node reads the pages itself and returns one item per record.
+- **Output.** On the operations that read: **Simplified** (the default) gives the ID and the fields of a record, without the fields that are `null`, **Raw** gives the record as the API sends it, and **Selected Fields** only the fields you name.
+- **Updates** send only the fields you add. A field that is added and left empty is cleared, where Firefly III can clear it.
+- **Dates** take `{{ $now }}`, `{{ $today }}` and JavaScript dates, and are read in the timezone of the workflow.
+- **Files.** Attachment → Download and Report → Export Data put the file into a binary field of the item. Attachment → Create takes it from one.
+- **Errors** show the message of Firefly III. When the node is set to continue on error, one failing item does not stop the others: it goes to the error output with the reason.
+
+## Firefly III Trigger
+
+A second node. It starts a workflow when something changes in Firefly III. Activating the workflow creates a webhook in Firefly III, and deactivating it deletes the webhook: nothing is set up by hand.
+
+- **Events**: Any Event; Transaction Created, Updated or Deleted; Budget Created, Updated or Deleted; Budget Limit Created or Updated.
+- **Payload**: The Record (the transaction with its splits, the budget or the budget limit), Accounts of the Transaction, or Nothing.
+- **Options**: Output (Simplified or Raw), Split Out Splits (one item per split), Max Signature Age.
+
+Before you use it:
+
+- **Turn webhooks on in Firefly III.** They are off by default. Up to 6.4.x, set `ALLOW_WEBHOOKS=true` in the environment of the server and restart it. In newer versions an administrator turns them on in the settings of the administration. While they are off, the node fails with "Firefly III has no webhooks (HTTP 404)".
+- **Firefly III must be able to reach n8n.** The webhook is created with n8n's own webhook address, so n8n's `WEBHOOK_URL` must be an address the Firefly III server can open. `http://` is fine, a redirect on the way is not. From Firefly III in a container, `localhost` is that container. Newer versions refuse an address whose host does not resolve to an IPv4 address on the Firefly III server.
+
+How it behaves:
+
+- **Every message is checked.** Firefly III signs each message with the secret of the webhook, and the node refuses a message whose signature does not match. This cannot be turned off. A message whose signature is older than Max Signature Age (300 seconds) is refused as well, so the clocks of the two servers must roughly agree; 0 turns the check of the age off.
+- **A message normally arrives within a second.** One that was refused or failed is sent again only when something else happens in Firefly III or when its cron job runs, three times in all. Firefly III lists the messages of a webhook, with what went wrong, under Webhooks. With more than five active webhooks on a server, messages wait for the cron job.
+- **A deleted transaction** comes without its splits on newer versions of Firefly III. **A deleted budget limit** sends nothing on 6.4.0.
+- **When the address of n8n changes**, the webhook that the old address created stays in Firefly III. The node says so when the workflow is activated; delete that webhook in Firefly III under Webhooks.
+
+## Upgrading from version 1
+
+Nothing is converted: each Firefly III node of a workflow has to be replaced by a new one, and the output has another shape. [MIGRATION.md](MIGRATION.md) lists where each of the 89 actions of version 1 went.
+
+## Development
+
+```bash
+pnpm install
+pnpm build        # compile to dist/
+pnpm dev          # n8n with this node linked
+pnpm lint && pnpm typecheck && pnpm test
+pnpm test:live    # runs the node against Firefly III 6.4.0 and the latest version in Docker
+```
+
+Changes are listed in the [changelog](CHANGELOG.md).
 
 ## License
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
-
-## Acknowledgements
-
-- [n8n](https://n8n.io/)
-- [Firefly III](https://www.firefly-iii.org/)
+[MIT](LICENSE.md)
