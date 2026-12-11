@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is an n8n community node package that integrates with **Firefly III**, a self-hosted personal finance manager. The node manages transactions, accounts, budgets, categories, tags, rules and other Firefly III resources from n8n workflows. A second node, Firefly III Trigger, starts a workflow when Firefly III sends a webhook message.
 
-**Version 2 is a rewrite on the branch `v2`.** It is not compatible with version 1 (`master`, npm 1.1.x). Slices 0 to 6 are built: the foundation, nineteen resources with 95 operations, which cover everything version 1 did and add writing rules, currencies, exchange rates, transaction links, attachment upload and download and the report summary and charts, and the trigger node. Open is slice 7 (the release).
+**Version 2 is a rewrite on the branch `v2`.** It is not compatible with version 1 (`master`, npm 1.1.x). Slices 0 to 6 are built: the foundation, nineteen resources with 100 operations, which cover everything version 1 did and add writing rules, currencies, exchange rates, transaction links, attachment upload and download and the report summary and charts, and the trigger node. Open is slice 7 (the release).
 
 - Design: `.claude/tasks/v2/DESIGN_V2.md` (resources, conventions, transport, slices)
 - Status: `.claude/tasks/v2/SLICE_<n>_IMPLEMENTATION_SUMMARY.md`, one per finished slice
