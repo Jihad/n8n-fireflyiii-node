@@ -22,7 +22,6 @@
 	"packageManager": "pnpm@9.1.4",
 	"main": "index.js",
 	"scripts": {
-		"preinstall": "npx only-allow pnpm",
 		"build": "tsc && gulp build:icons",
 		"dev": "tsc --watch",
 		"start": "pnpm build && docker restart n8n-dev && docker logs n8n-dev -f",
