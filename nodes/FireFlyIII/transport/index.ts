@@ -232,6 +232,7 @@ function buildOptions(
 	connection: Connection,
 	request: FireflyRequest,
 	reply: ReplyKind,
+	upload?: Buffer,
 ): IHttpRequestOptions {
 	// Also for a file: Firefly III sends one whatever is accepted, and with this
 	// header its error replies stay JSON.
@@ -266,7 +267,13 @@ function buildOptions(
 		options.skipSslCertificateValidation = true;
 	}
 
-	if (request.method === 'POST' || request.method === 'PUT') {
+	if (upload !== undefined) {
+		// The content of a file, as it is. 6.4.0 answers 415 to any other type.
+		// n8n hands a body that is a Buffer to the HTTP client untouched, and
+		// `json` then only decides how the reply is read.
+		headers['Content-Type'] = 'application/octet-stream';
+		options.body = upload;
+	} else if (request.method === 'POST' || request.method === 'PUT') {
 		// Firefly III answers 415 to a write without a JSON content type, even
 		// when the request has no body.
 		headers['Content-Type'] = 'application/json';
@@ -383,6 +390,44 @@ function buildApiError(
 	const error = new NodeApiError(context.getNode(), payload, options);
 	if (isRecord(details.body)) error.context.data = details.body as IDataObject;
 	return error;
+}
+
+/**
+ * What the failure of an upload means where the reply does not say it.
+ * `undefined` for every other failure, which is reported as for any request.
+ *
+ * Firefly III refuses a file with HTTP 422 and `[]` as its whole answer. It
+ * does so for an empty body, and for content of a type that is not in its list
+ * (`allowedMimes` in its configuration). It works the type out from the bytes:
+ * a CSV file, a ZIP archive, a script, audio and video are refused, and so is
+ * XML on 6.4.0, while bytes it cannot name pass as `application/octet-stream`.
+ *
+ * A body over the limit of the server never reaches that check. In the Docker
+ * image the limit is 100 MB, twice: nginx answers 413 with a page of its own
+ * (6.7.17), and where nginx lets more through, PHP refuses it and Firefly III
+ * answers HTTP 500 "The POST data is too large." (6.4.0).
+ */
+function uploadRefusal(facts: ErrorFacts): ApiErrorDetails | undefined {
+	const { status, body } = facts;
+	if (status === 422 && Array.isArray(body) && body.length === 0) {
+		return {
+			status,
+			message: 'Firefly III refused the file (HTTP 422)',
+			description:
+				'Firefly III gives no reason. It takes no empty file, and only a file whose content is of a type it allows: it works the type out from the content, whatever the name of the file says. Text, HTML, JSON, images, PDF, office documents and e-mails are taken, and content it cannot name. CSV, archives such as ZIP, scripts, audio and video are refused, and XML by older versions.',
+		};
+	}
+	const serverMessage = isRecord(body) ? firstString(body.message) : undefined;
+	if (status === 413 || (status === 500 && /POST data is too large/i.test(serverMessage ?? ''))) {
+		return {
+			status,
+			body: isRecord(body) ? body : undefined,
+			message: `The file is too large for the server (HTTP ${status})`,
+			description:
+				'The limit is set where Firefly III runs: in PHP (post_max_size), and in the web server or the proxy in front of it. The Docker image of Firefly III takes 100 MB.',
+		};
+	}
+	return undefined;
 }
 
 /**
@@ -538,9 +583,10 @@ async function send(
 	context: FireflyContext,
 	request: FireflyRequest,
 	reply: ReplyKind = 'json',
+	upload?: Buffer,
 ): Promise<FullResponse> {
 	const connection = await getConnection(context, request.itemIndex);
-	const options = buildOptions(context, connection, request, reply);
+	const options = buildOptions(context, connection, request, reply, upload);
 	try {
 		const response: unknown = await context.helpers.httpRequestWithAuthentication.call(
 			context,
@@ -549,7 +595,10 @@ async function send(
 		);
 		return readFullResponse(response);
 	} catch (error) {
-		throw toApiError(context, error, request, connection);
+		const refusal = upload === undefined ? undefined : uploadRefusal(readErrorFacts(error));
+		throw refusal === undefined
+			? toApiError(context, error, request, connection)
+			: buildApiError(context, request, refusal);
 	}
 }
 
@@ -605,6 +654,31 @@ export async function apiRequestFile(
 		contentType: response.contentType.split(';')[0].trim().toLowerCase(),
 		fileName: fileNameOf(response.disposition),
 	};
+}
+
+/** A request that sends a file: where to, without a method or a body of its own. */
+export type UploadRequest = Omit<FireflyRequest, 'method' | 'body'>;
+
+/**
+ * Sends the bytes of a file as the body of a POST, which is how the content of
+ * an attachment gets to Firefly III. The server answers 204.
+ *
+ * The whole file is in memory, as it is for a download. An empty file is the
+ * caller's to refuse: n8n leaves an empty body out, and Firefly III answers 422
+ * to a request without one. Errors are reported as for every other request,
+ * and a refusal that comes without a reason is given one: see `uploadRefusal`.
+ */
+export async function apiRequestUpload(
+	context: FireflyContext,
+	request: UploadRequest,
+	data: Buffer,
+): Promise<void> {
+	const upload: FireflyRequest = { ...request, method: 'POST' };
+	const response = await send(context, upload, 'json', data);
+	if (response.statusCode === 204 || isEmptyBody(response.body) || isJsonBody(response.body)) {
+		return;
+	}
+	throw notJsonError(context, upload, response);
 }
 
 interface ListPage {

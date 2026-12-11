@@ -6,6 +6,7 @@ import {
 	apiRequestAllItems,
 	apiRequestFile,
 	apiRequestNoContent,
+	apiRequestUpload,
 	buildQuery,
 	describeFieldErrors,
 	encodePathSegment,
@@ -831,6 +832,191 @@ describe('apiRequestFile', () => {
 		const { context, requests } = fakeExecute();
 		const error = await failure(
 			apiRequestFile(context, { method: 'GET', path: ['attachments', '..', 'download'] }),
+		);
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(requests).toHaveLength(0);
+	});
+});
+
+describe('apiRequestUpload', () => {
+	// Every value a byte can have, in an order of no meaning: no text in any encoding.
+	const bytes = Buffer.from(
+		Array.from({ length: 256 }, (_value, index) => (index * 73 + 11) % 256),
+	);
+	const toAttachment = { path: ['attachments', 5, 'upload'] };
+	const accepted = () => ({ statusCode: 204, headers: {}, body: '' });
+
+	it('sends the bytes as the body of a POST, and keeps every rule of the other requests', async () => {
+		const { context, requests } = fakeExecute({
+			credentials: { baseUrl: 'https://firefly.test', ignoreSSLIssues: true },
+			reply: accepted,
+		});
+		const traceId = '123e4567-e89b-12d3-a456-426614174000';
+		await expect(
+			apiRequestUpload(context, { ...toAttachment, traceId }, bytes),
+		).resolves.toBeUndefined();
+
+		expect(requests).toHaveLength(1);
+		expect(requests[0].credentialType).toBe('fireflyiiiApi');
+		expect(requests[0].options).toEqual({
+			method: 'POST',
+			url: 'https://firefly.test/api/v1/attachments/5/upload',
+			headers: {
+				Accept: 'application/json',
+				// 6.4.0 answers 415 to any other content type.
+				'Content-Type': 'application/octet-stream',
+				'X-Trace-Id': traceId,
+			},
+			body: bytes,
+			json: true,
+			returnFullResponse: true,
+			disableFollowRedirect: true,
+			skipSslCertificateValidation: true,
+		});
+		// The same bytes, not a copy that went through text.
+		expect(requests[0].options.body).toBe(bytes);
+	});
+
+	it('uses the OAuth2 credential when the node is set to OAuth2', async () => {
+		const { context, requests } = fakeExecute({
+			parameters: { authentication: 'oAuth2' },
+			reply: accepted,
+		});
+		await apiRequestUpload(context, toAttachment, bytes);
+		expect(requests[0].credentialType).toBe('fireflyiiiOAuth2Api');
+	});
+
+	it('accepts an empty or a JSON reply, and no page of text', async () => {
+		for (const reply of [
+			accepted(),
+			{ statusCode: 200, body: {} },
+			{ statusCode: 200, body: '' },
+		]) {
+			const { context } = fakeExecute({ reply: () => reply });
+			await expect(apiRequestUpload(context, toAttachment, bytes)).resolves.toBeUndefined();
+		}
+		const { context } = fakeExecute({
+			reply: () => ({ headers: { 'content-type': 'text/html' }, body: '<html>Sign in</html>' }),
+		});
+		const error = await failure(apiRequestUpload(context, toAttachment, bytes));
+		expect(error.message).toBe('Firefly III did not answer with JSON');
+	});
+
+	// 6.4.0 and 6.7.17: an empty body, and content of a type that is not allowed.
+	it('gives a reason to a refusal that comes without one', async () => {
+		const { context } = fakeExecute({
+			reply: () => {
+				throw httpError(422, []);
+			},
+		});
+		const error = await failure(
+			apiRequestUpload(context, { ...toAttachment, itemIndex: 2 }, bytes),
+		);
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error).toMatchObject({ httpCode: '422', context: { itemIndex: 2 } });
+		expect(error.message).toBe('Firefly III refused the file (HTTP 422)');
+		expect(error.description).toContain('no empty file');
+		expect(error.description).toContain('works the type out from the content');
+		expect(error.description).not.toContain('reverse proxy');
+	});
+
+	it('takes an empty list for a refusal of the file only on an upload, and only with 422', async () => {
+		const empty = (status: number) => () => {
+			throw httpError(status, []);
+		};
+		const other = fakeExecute({ reply: empty(422) });
+		expect(
+			(await failure(apiRequest(other.context, { method: 'POST', path: ['attachments'] }))).message,
+		).toBe('The server answered with HTTP 422, but not from the Firefly III API');
+
+		const conflict = fakeExecute({ reply: empty(409) });
+		expect((await failure(apiRequestUpload(conflict.context, toAttachment, bytes))).message).toBe(
+			'The server answered with HTTP 409, but not from the Firefly III API',
+		);
+	});
+
+	it.each([
+		// nginx in front of Firefly III, with a page of its own (6.7.17).
+		[413, '<html><head><title>413 Request Entity Too Large</title></head></html>'],
+		[413, { message: 'Payload too large' }],
+		// PHP refused the body, and Firefly III says so (6.4.0).
+		[500, { message: 'Internal Firefly III Exception: The POST data is too large.' }],
+	])('says that the file is too large for the server (HTTP %i)', async (status, body) => {
+		const { context } = fakeExecute({
+			reply: () => {
+				throw httpError(status, body);
+			},
+		});
+		const error = await failure(apiRequestUpload(context, toAttachment, bytes));
+		expect(error).toMatchObject({ httpCode: String(status) });
+		expect(error.message).toBe(`The file is too large for the server (HTTP ${status})`);
+		expect(error.description).toContain('post_max_size');
+		expect(error.description).not.toContain('login page');
+	});
+
+	it('reports every other failure as for any request', async () => {
+		const failing = (thrown: () => never) => fakeExecute({ reply: thrown }).context;
+		const missing = await failure(
+			apiRequestUpload(
+				failing(() => {
+					throw httpError(404, { message: 'Resource not found' });
+				}),
+				toAttachment,
+				bytes,
+			),
+		);
+		expect(missing).toMatchObject({ httpCode: '404', message: 'Resource not found' });
+
+		const crashed = await failure(
+			apiRequestUpload(
+				failing(() => {
+					throw httpError(500, { message: 'Internal Firefly III Exception: disk full.' });
+				}),
+				toAttachment,
+				bytes,
+			),
+		);
+		expect(crashed.message).toBe('Internal Firefly III Exception: disk full.');
+
+		const unauthorized = await failure(
+			apiRequestUpload(
+				failing(() => {
+					throw httpError(401, { message: 'Unauthenticated' });
+				}),
+				toAttachment,
+				bytes,
+			),
+		);
+		expect(unauthorized.message).toBe('Firefly III rejected the credentials (HTTP 401)');
+
+		const redirected = await failure(
+			apiRequestUpload(
+				failing(() => {
+					throw httpError(302, '', { location: 'https://sso.example.com/login?rd=x' });
+				}),
+				toAttachment,
+				bytes,
+			),
+		);
+		expect(redirected.message).toBe('Firefly III answered with a redirect (HTTP 302)');
+
+		const refused = await failure(
+			apiRequestUpload(
+				failing(() => {
+					throw networkError('ECONNREFUSED', 'connect ECONNREFUSED 10.0.0.5:8080');
+				}),
+				toAttachment,
+				bytes,
+			),
+		);
+		expect(refused).toMatchObject({ httpCode: null });
+		expect(`${refused.message} ${refused.description}`).toContain('ECONNREFUSED');
+	});
+
+	it('stops before sending for a path that is not allowed', async () => {
+		const { context, requests } = fakeExecute();
+		const error = await failure(
+			apiRequestUpload(context, { path: ['attachments', '..', 'upload'] }, bytes),
 		);
 		expect(error).toBeInstanceOf(NodeOperationError);
 		expect(requests).toHaveLength(0);
