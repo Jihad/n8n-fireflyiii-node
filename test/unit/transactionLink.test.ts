@@ -573,6 +573,27 @@ describe('Transaction Link: Update', () => {
 		]);
 	});
 
+	// Firefly III takes `05` for the link 5, and lists that link as `5`.
+	it('knows the link by the ID Firefly III gives it, not by the ID as it was typed', async () => {
+		const { sent, requests } = await run({
+			parameters: params('update', {
+				transactionLinkId: '05',
+				updateFields: { inwardTransaction: picked('2'), outwardTransaction: picked('1') },
+			}),
+			reply: server((url, method) =>
+				method === 'GET' && url.endsWith('/transaction-links/05')
+					? { body: { data: link('5') } }
+					: undefined,
+			),
+		});
+		// The link 5 joins the two splits already, and is the one being turned round.
+		expect(sent[sent.length - 1]).toBe(`PUT ${API}/transaction-links/05`);
+		expect(requests[requests.length - 1].options.body).toMatchObject({
+			inward_id: '21',
+			outward_id: '11',
+		});
+	});
+
 	it('does not look for other links when only the type or the notes change', async () => {
 		const { sent } = await run({
 			parameters: update({ linkType: picked('3'), notes: 'x' }),

@@ -163,8 +163,10 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 
 	const options = readCollection(this, 'options', itemIndex);
 	const traceId = asTraceId(this, options.traceId, itemIndex);
-	const linkId = path[1];
-	const stored = storedLink(await apiRequest(this, { method: 'GET', path, itemIndex, traceId }));
+	const found = await apiRequest(this, { method: 'GET', path, itemIndex, traceId });
+	const stored = storedLink(found);
+	// As Firefly III has it: it takes `01` for the link 1, and lists that link as `1`.
+	const linkId = (isPlainObject(found.data) ? idOf(found.data.id) : '') || path[1];
 
 	const [inward, outward] = sides;
 	// A side that is given again with the transaction it is on keeps its split.
