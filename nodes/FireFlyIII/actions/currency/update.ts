@@ -73,9 +73,9 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 	checkPrimary(this, body, itemIndex, true);
 
 	const options = readCollection(this, 'options', itemIndex);
-	// On 6.4.0 every update also takes the currency out of the list the
-	// currency pickers search, until Firefly III uses it again for an account,
-	// a bill or a budget limit. 6.7.17 searches another list.
+	// On 6.4.0 every create and every update clears a flag of the currency, and
+	// the currency pickers of 6.4.0 search only the currencies that have it.
+	// 6.7.17 searches another list.
 	let reply: IDataObject;
 	try {
 		reply = await apiRequest(this, {
