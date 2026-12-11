@@ -60,6 +60,7 @@ nodes/FireFlyIII/
     output.ts                 Simplified / Raw / Selected Fields
     location.ts               latitude, longitude and zoom level come together (accounts, tags)
     params.ts                 typed parameter readers that name the field in their error
+    ranges.ts                 Start Date and End Date: read, refuse a start after the end, fill a missing end
     values.ts                 dates, amounts, lists (pure functions)
 credentials/
   FireflyiiiApi.credentials.ts        access token, custom headers, Ignore SSL Issues
@@ -118,6 +119,8 @@ Checked against n8n-core 3.5.5; see the design, section 7.
 - **Updating a tag** removes its location unless the location is sent again. Accounts keep theirs.
 - **Category sums** (`spent`, `earned`, `transferred`) are reported only when both `start` and `end` are given, on Get and on the list. One end alone gives `null` without an error.
 - **Bills.** `repeat_freq` takes `weekly`, `monthly`, `quarterly`, `half-year` and `yearly`. A bill created without `active` is inactive. `order` is ignored on create. An end date or an extension date cannot be removed, and 6.4.0 cannot clear the notes. Payment dates need `start` and `end` together; newer versions answer 422 to the same day at both ends unless `end` is `YYYY-MM-DD 23:59:59`.
+- **Budgets.** Auto-budget type, amount and period go together: the server drops or ignores a part sent alone, and answers HTTP 500 to some combinations. The period is `half_year`, the type also takes `adjusted`. `order` is ignored. An unknown currency code becomes the primary currency without a word. `spent` needs `start` and `end`.
+- **Budget limits.** A date that crosses the other on update is stored and answered with HTTP 500, so the node reads the limit first. `/budget-limits` needs a range with two ends on 6.4.0; the same day at both ends needs `end` as `YYYY-MM-DD 23:59:59` on newer versions. Available budgets follow the limits and cannot be written.
 - **Rules and rule groups.** Test and trigger read `start`, `end` and `accounts[]` from the query string only; dates in a body are ignored and the rule runs on everything. `accounts=1,2` gives HTTP 500. A test ignores `limit` and `page`, and on 6.4.0 it finds nothing without accounts. A group without rules gives HTTP 500.
 - **Accounts.** `liability_direction` is accepted on update, and a new opening balance for a liability without it gives HTTP 500. Latitude, longitude and zoom level are stored only together. The account number is searched as a whole.
 - **A fresh server for tests.** Newer versions need `php artisan passport:client --personal` before a personal access token can be created.
