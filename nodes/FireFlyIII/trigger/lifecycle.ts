@@ -308,10 +308,11 @@ export async function create(this: IHookFunctions): Promise<boolean> {
  * 404 alike.
  *
  * A failure is not thrown. n8n would deactivate the workflow all the same, but
- * would keep the address of the webhook as its own (seen in n8n 1.85.0), and a
- * workflow that is shown as inactive would go on starting. So the method says
- * `false` and keeps what it knows: the next activation finds the webhook with
- * it and uses it again.
+ * n8n 1.85.0 would keep the address of the webhook as its own, and a workflow
+ * that is shown as inactive would go on starting (seen there with a signed
+ * message). n8n 3.5.6 copes with a failure: it calls `delete` three times and
+ * then gives the webhook up. So the method says `false` on both and keeps what
+ * it knows: the next activation finds the webhook with it and uses it again.
  */
 export async function remove(this: IHookFunctions): Promise<boolean> {
 	const url = webhookUrl(this);

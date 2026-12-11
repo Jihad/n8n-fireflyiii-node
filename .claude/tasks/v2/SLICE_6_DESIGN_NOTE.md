@@ -264,7 +264,7 @@ The published guidelines allow "a trigger node for the same service alongside th
 
 ## 11. Open
 
-- Test against n8n 1.85 in a real editor (`pnpm dev`): `rawBody` filled, the 401 really sent, test static data kept apart, the test webhook deleted after the test. **Still open.** The modes n8n runs the methods in were read in its source since (section 12), not seen in a running n8n.
+- Test against n8n 1.85 in a real editor (`pnpm dev`): `rawBody` filled, the 401 really sent, test static data kept apart, the test webhook deleted after the test. **Answered** in real n8n servers, 1.85.0 and 3.5.6, through their REST API (the implementation summary, "In real n8n servers"): all four hold, and the modes are as read in the source. The editor itself is still unseen.
 - The live listener on a Linux CI runner. **Still open.**
 - The Max Signature Age default (300 s) assumes the clocks of the two servers agree within minutes. **Stays so**; 0 turns the check of the age off.
 

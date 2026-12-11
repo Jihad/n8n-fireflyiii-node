@@ -38,7 +38,7 @@ When a proxy with its own login stands in front of Firefly III, such as Cloudfla
 
 When connecting fails:
 
-- The redirect URL comes from n8n's `WEBHOOK_URL` setting. Behind a reverse proxy it must be the public address of n8n.
+- The redirect URL comes from n8n's `WEBHOOK_URL` setting (`N8N_WEBHOOK_URL` on n8n 3). Behind a reverse proxy it must be the public address of n8n.
 - For the n8n server in a container, `localhost` in the Access Token URL is the container itself, not the machine Firefly III runs on.
 - A proxy with its own login in front of Firefly III, or Firefly III set to `AUTHENTICATION_GUARD=remote_user_guard`, breaks the OAuth2 steps. Use the access token credential there.
 
@@ -88,8 +88,8 @@ A second node. It starts a workflow when something changes in Firefly III. Activ
 
 Before you use it:
 
-- **Turn webhooks on in Firefly III.** They are off by default. Up to 6.4.x, set `ALLOW_WEBHOOKS=true` in the environment of the server and restart it. In newer versions an administrator turns them on in the settings of the administration. While they are off, the node fails with "Firefly III has no webhooks (HTTP 404)".
-- **Firefly III must be able to reach n8n.** The webhook is created with n8n's own webhook address, so n8n's `WEBHOOK_URL` must be an address the Firefly III server can open. `http://` is fine, a redirect on the way is not. From Firefly III in a container, `localhost` is that container. Newer versions refuse an address whose host does not resolve to an IPv4 address on the Firefly III server.
+- **Turn webhooks on in Firefly III.** They are off by default. Up to 6.4.x, set `ALLOW_WEBHOOKS=true` in the environment of the server and restart it. In newer versions an administrator turns them on in the settings of the administration. While they are off, activating the workflow fails with "Firefly III has no webhooks (HTTP 404)". n8n 3 reports that a moment after the activation and leaves the workflow marked as active: once webhooks are on, deactivate it and activate it again.
+- **Firefly III must be able to reach n8n.** The webhook is created with n8n's own webhook address, so n8n's `WEBHOOK_URL` (`N8N_WEBHOOK_URL` on n8n 3) must be an address the Firefly III server can open. `http://` is fine, a redirect on the way is not. From Firefly III in a container, `localhost` is that container. Newer versions refuse an address whose host does not resolve to an IPv4 address on the Firefly III server.
 
 How it behaves:
 
