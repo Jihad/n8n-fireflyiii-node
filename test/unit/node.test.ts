@@ -218,8 +218,11 @@ describe('node description', () => {
 });
 
 describe('package manifest', () => {
-	it('registers the node and both credentials from the build output', () => {
-		expect(packageJson.n8n.nodes).toEqual(['dist/nodes/FireFlyIII/Fireflyiii.node.js']);
+	it('registers both nodes and both credentials from the build output', () => {
+		expect(packageJson.n8n.nodes).toEqual([
+			'dist/nodes/FireFlyIII/Fireflyiii.node.js',
+			'dist/nodes/FireFlyIII/FireflyiiiTrigger.node.js',
+		]);
 		expect(packageJson.n8n.credentials).toEqual([
 			'dist/credentials/FireflyiiiApi.credentials.js',
 			'dist/credentials/FireflyiiiOAuth2Api.credentials.js',

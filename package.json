@@ -54,7 +54,8 @@
 			"dist/credentials/FireflyiiiOAuth2Api.credentials.js"
 		],
 		"nodes": [
-			"dist/nodes/FireFlyIII/Fireflyiii.node.js"
+			"dist/nodes/FireFlyIII/Fireflyiii.node.js",
+			"dist/nodes/FireFlyIII/FireflyiiiTrigger.node.js"
 		]
 	},
 	"devDependencies": {

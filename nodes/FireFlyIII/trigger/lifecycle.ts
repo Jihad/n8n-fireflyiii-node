@@ -1,0 +1,270 @@
+import type { IDataObject, IHookFunctions } from 'n8n-workflow';
+import { NodeApiError, NodeOperationError } from 'n8n-workflow';
+
+import { isPlainObject } from '../helpers/params';
+import { apiRequest, apiRequestAllItems, apiRequestNoContent } from '../transport';
+import { readEvents, readPayload } from './settings';
+import type { TriggerEvent, TriggerPayload } from './settings';
+
+/**
+ * The webhook the trigger keeps in Firefly III: created when the workflow is
+ * activated, deleted when it is deactivated.
+ *
+ * What the node knows about it is in the static data of the workflow, by the
+ * address the webhook sends to. A workflow has two addresses, one for
+ * production and one for "Listen for test event", and n8n runs the same three
+ * methods for each. With one entry for both, listening for a test event on an
+ * active workflow would drop the production webhook's secret.
+ */
+
+/** The only way Firefly III delivers a message. */
+const DELIVERY = 'JSON';
+
+/** Firefly III takes a title of up to 255 characters. */
+const MAX_TITLE_LENGTH = 255;
+
+export interface StoredWebhook {
+	/** The ID of the webhook in Firefly III. */
+	id: string;
+	/** What Firefly III signs the messages of this webhook with. Never leaves the static data. */
+	secret: string;
+}
+
+function isStoredWebhook(value: unknown): value is IDataObject & StoredWebhook {
+	return (
+		isPlainObject(value) &&
+		typeof value.id === 'string' &&
+		value.id !== '' &&
+		typeof value.secret === 'string' &&
+		value.secret !== ''
+	);
+}
+
+/** The entries of the static data that are complete, by the address of their webhook. */
+export function storedWebhooks(staticData: IDataObject): Record<string, StoredWebhook> {
+	const stored: Record<string, StoredWebhook> = {};
+	if (!isPlainObject(staticData.webhooks)) return stored;
+	for (const [url, entry] of Object.entries(staticData.webhooks)) {
+		if (isStoredWebhook(entry)) stored[url] = { id: entry.id, secret: entry.secret };
+	}
+	return stored;
+}
+
+/**
+ * Writes the entry of one address, or removes it. The list is replaced as a
+ * whole, which is the change n8n is sure to notice and save.
+ */
+function store(staticData: IDataObject, url: string, entry: StoredWebhook | undefined): void {
+	const next: IDataObject = {};
+	for (const [key, value] of Object.entries(storedWebhooks(staticData))) {
+		if (key !== url) next[key] = { ...value };
+	}
+	if (entry !== undefined) next[url] = { ...entry };
+	staticData.webhooks = next;
+}
+
+function webhookUrl(context: IHookFunctions): string {
+	const url = context.getNodeWebhookUrl('default');
+	if (typeof url !== 'string' || url === '') {
+		throw new NodeOperationError(context.getNode(), 'n8n gave the trigger no webhook address');
+	}
+	return url;
+}
+
+/**
+ * The title of the webhook in Firefly III, which must be unique there. The
+ * test webhook says so, and so never takes the title of the production one. A
+ * long name is cut in the middle, so that the part that tells two webhooks
+ * apart stays.
+ */
+export function webhookTitle(context: IHookFunctions): string {
+	const workflow = context.getWorkflow();
+	const name = `${workflow.name ?? 'Workflow'} / ${context.getNode().name}`;
+	const start = 'n8n: ';
+	const end = ` (${workflow.id ?? 'unsaved'}${context.getMode() === 'manual' ? ', test' : ''})`;
+	const room = Math.max(MAX_TITLE_LENGTH - Array.from(start + end).length, 0);
+	// By character, not by UTF-16 unit: half an emoji is not valid text.
+	return `${start}${Array.from(name).slice(0, room).join('').trim()}${end}`;
+}
+
+interface WebhookRecord {
+	id: string;
+	url: unknown;
+	title: unknown;
+	active: unknown;
+	secret: unknown;
+	triggers: unknown;
+	responses: unknown;
+	deliveries: unknown;
+}
+
+function toWebhookRecord(record: unknown): WebhookRecord | undefined {
+	if (!isPlainObject(record)) return undefined;
+	const attributes = isPlainObject(record.attributes) ? record.attributes : {};
+	if (typeof record.id !== 'string' && typeof record.id !== 'number') return undefined;
+	return {
+		id: String(record.id),
+		url: attributes.url,
+		title: attributes.title,
+		active: attributes.active,
+		secret: attributes.secret,
+		triggers: attributes.triggers,
+		responses: attributes.responses,
+		deliveries: attributes.deliveries,
+	};
+}
+
+/**
+ * Every webhook of the user. The list is read instead of one webhook because
+ * newer versions answer 401 to the ID of a webhook that is gone, which looks
+ * like a token that was revoked.
+ */
+async function listWebhooks(context: IHookFunctions): Promise<WebhookRecord[]> {
+	const records = await apiRequestAllItems(context, { method: 'GET', path: ['webhooks'] });
+	const webhooks: WebhookRecord[] = [];
+	for (const record of records) {
+		const webhook = toWebhookRecord(record);
+		if (webhook !== undefined) webhooks.push(webhook);
+	}
+	return webhooks;
+}
+
+function sameNames(stored: unknown, wanted: string[]): boolean {
+	if (!Array.isArray(stored)) return false;
+	const names = stored.map((entry: unknown) => String(entry));
+	return names.length === wanted.length && wanted.every((name) => names.includes(name));
+}
+
+interface WebhookBody extends IDataObject {
+	title: string;
+	url: string;
+	active: true;
+	triggers: TriggerEvent[];
+	responses: TriggerPayload[];
+	deliveries: string[];
+}
+
+/**
+ * The webhook as the parameters of the node describe it. Create and update
+ * send the same: an update needs the three lists every time, and a webhook
+ * created without `active` never sends anything.
+ */
+function webhookBody(context: IHookFunctions, url: string): WebhookBody {
+	const triggers = readEvents(context);
+	const responses = [readPayload(context, triggers)];
+	return {
+		title: webhookTitle(context),
+		url,
+		active: true,
+		triggers,
+		responses,
+		deliveries: [DELIVERY],
+	};
+}
+
+function isUpToDate(webhook: WebhookRecord, body: WebhookBody): boolean {
+	return (
+		webhook.active === true &&
+		webhook.title === body.title &&
+		sameNames(webhook.triggers, body.triggers) &&
+		sameNames(webhook.responses, body.responses) &&
+		sameNames(webhook.deliveries, body.deliveries)
+	);
+}
+
+/**
+ * Whether the webhook of this address exists in Firefly III as the node is set
+ * now. `false` makes n8n call `create`, which creates it or brings it up to
+ * date.
+ */
+export async function checkExists(this: IHookFunctions): Promise<boolean> {
+	const url = webhookUrl(this);
+	const staticData = this.getWorkflowStaticData('node');
+	const entry = storedWebhooks(staticData)[url];
+	if (entry === undefined) return false;
+
+	const webhooks = await listWebhooks(this);
+	const webhook = webhooks.find((candidate) => candidate.id === entry.id && candidate.url === url);
+	if (webhook === undefined) {
+		// Deleted in Firefly III, or the workflow was moved to another server.
+		store(staticData, url, undefined);
+		return false;
+	}
+	if (
+		typeof webhook.secret === 'string' &&
+		webhook.secret !== '' &&
+		webhook.secret !== entry.secret
+	) {
+		store(staticData, url, { id: entry.id, secret: webhook.secret });
+	}
+	return isUpToDate(webhook, webhookBody(this, url));
+}
+
+/**
+ * Creates the webhook of this address, or updates the one that is there: the
+ * one the node stored, or one whose entry in the static data was lost.
+ */
+export async function create(this: IHookFunctions): Promise<boolean> {
+	const url = webhookUrl(this);
+	const staticData = this.getWorkflowStaticData('node');
+	const body = webhookBody(this, url);
+
+	const sameAddress = (await listWebhooks(this)).filter((candidate) => candidate.url === url);
+	const known = storedWebhooks(staticData)[url];
+	const existing = sameAddress.find((candidate) => candidate.id === known?.id) ?? sameAddress[0];
+
+	const reply =
+		existing === undefined
+			? await apiRequest(this, { method: 'POST', path: ['webhooks'], body })
+			: await apiRequest(this, { method: 'PUT', path: ['webhooks', existing.id], body });
+
+	const saved = toWebhookRecord(reply.data);
+	if (saved === undefined || typeof saved.secret !== 'string' || saved.secret === '') {
+		throw new NodeOperationError(
+			this.getNode(),
+			'Firefly III did not return the webhook it saved',
+			{
+				description:
+					'The reply has no ID or no secret, so the messages of the webhook could not be checked. Look at the webhooks in Firefly III and delete the one of this workflow if it is there.',
+			},
+		);
+	}
+	store(staticData, url, { id: saved.id, secret: saved.secret });
+	return true;
+}
+
+/**
+ * What a failed delete means. `undefined` when the webhook is already gone,
+ * which counts as deleted; otherwise the error to fail with.
+ *
+ * To the ID of a webhook that is gone 6.4.0 answers 404, and newer versions
+ * answer 401, as they do to a token that was revoked. The list of webhooks
+ * tells the two apart: it fails as well when the token is the problem.
+ */
+async function unlessGone(context: IHookFunctions, error: unknown, id: string): Promise<unknown> {
+	const status = error instanceof NodeApiError ? error.httpCode : undefined;
+	if (status === '404') return undefined;
+	if (status !== '401') return error;
+	const webhooks = await listWebhooks(context);
+	return webhooks.some((candidate) => candidate.id === id) ? error : undefined;
+}
+
+/**
+ * Deletes the webhook of this address. Firefly III removes its waiting
+ * messages with it, so nothing arrives afterwards.
+ */
+export async function remove(this: IHookFunctions): Promise<boolean> {
+	const url = webhookUrl(this);
+	const staticData = this.getWorkflowStaticData('node');
+	const entry = storedWebhooks(staticData)[url];
+	if (entry === undefined) return true;
+
+	try {
+		await apiRequestNoContent(this, { method: 'DELETE', path: ['webhooks', entry.id] });
+	} catch (error) {
+		const failure = await unlessGone(this, error, entry.id);
+		if (failure !== undefined) throw failure;
+	}
+	store(staticData, url, undefined);
+	return true;
+}
