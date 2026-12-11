@@ -19,20 +19,20 @@ export const description: INodeProperties[] = [
 			{
 				name: 'Create',
 				value: 'create',
-				description: 'Create a recurring transaction',
-				action: 'Create a recurrence',
+				description: 'Create a recurrence: a transaction that Firefly III repeats',
+				action: 'Create recurrence',
 			},
 			{
 				name: 'Delete',
 				value: 'delete',
 				description: 'Permanently delete a recurrence. The transactions it created are kept.',
-				action: 'Delete a recurrence',
+				action: 'Delete recurrence',
 			},
 			{
 				name: 'Get',
 				value: 'get',
 				description: 'Get a recurrence, with its repetitions, next occurrences and transactions',
-				action: 'Get a recurrence',
+				action: 'Get recurrence',
 			},
 			{
 				name: 'Get Many',
@@ -45,14 +45,14 @@ export const description: INodeProperties[] = [
 				value: 'trigger',
 				description:
 					'Create the transaction of one day now. Returns nothing when the recurrence is not due that day or already created it.',
-				action: 'Trigger a recurrence',
+				action: 'Trigger recurrence',
 			},
 			{
 				name: 'Update',
 				value: 'update',
 				description:
 					'Change the fields, repetitions or transactions of a recurrence that you choose',
-				action: 'Update a recurrence',
+				action: 'Update recurrence',
 			},
 		],
 		default: 'getAll',

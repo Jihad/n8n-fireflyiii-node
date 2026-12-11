@@ -19,26 +19,26 @@ export const description: INodeProperties[] = [
 			{
 				name: 'Create',
 				value: 'create',
-				description: 'Attach a file of the input item to a record',
-				action: 'Create an attachment',
+				description: 'Create an attachment from a file of the input item, on a record',
+				action: 'Create attachment',
 			},
 			{
 				name: 'Delete',
 				value: 'delete',
 				description: 'Delete an attachment, with its file',
-				action: 'Delete an attachment',
+				action: 'Delete attachment',
 			},
 			{
 				name: 'Download',
 				value: 'download',
 				description: 'Get the file of an attachment as binary data',
-				action: 'Download an attachment',
+				action: 'Download attachment',
 			},
 			{
 				name: 'Get',
 				value: 'get',
 				description: 'Get what Firefly III knows about an attachment, without its file',
-				action: 'Get an attachment',
+				action: 'Get attachment',
 			},
 			{
 				name: 'Get Many',
@@ -51,7 +51,7 @@ export const description: INodeProperties[] = [
 				value: 'update',
 				description:
 					'Change the file name, the title or the notes of an attachment, or replace its file',
-				action: 'Update an attachment',
+				action: 'Update attachment',
 			},
 		],
 		default: 'getAll',

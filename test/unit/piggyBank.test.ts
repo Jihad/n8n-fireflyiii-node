@@ -120,12 +120,12 @@ describe('Piggy Bank: what the form offers', () => {
 		);
 		const options = (operation?.options ?? []) as INodePropertyOptions[];
 		expect(options.map((option) => [option.name, option.value, option.action])).toEqual([
-			['Create', 'create', 'Create a piggy bank'],
-			['Delete', 'delete', 'Delete a piggy bank'],
-			['Get', 'get', 'Get a piggy bank'],
-			['Get Events', 'getEvents', 'Get the events of a piggy bank'],
+			['Create', 'create', 'Create piggy bank'],
+			['Delete', 'delete', 'Delete piggy bank'],
+			['Get', 'get', 'Get piggy bank'],
+			['Get Events', 'getEvents', 'Get piggy bank events'],
 			['Get Many', 'getAll', 'Get many piggy banks'],
-			['Update', 'update', 'Update a piggy bank'],
+			['Update', 'update', 'Update piggy bank'],
 		]);
 	});
 

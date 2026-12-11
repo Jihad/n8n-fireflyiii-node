@@ -17,7 +17,7 @@ export const description: INodeProperties[] = [
 				name: 'Get Current User',
 				value: 'getCurrentUser',
 				description: 'Get the user the credential belongs to',
-				action: 'Get the current user',
+				action: 'Get current user',
 			},
 			{
 				name: 'Get Info',

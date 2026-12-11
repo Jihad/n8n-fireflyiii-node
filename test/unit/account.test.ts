@@ -126,12 +126,12 @@ describe('Account: what the form offers', () => {
 		);
 		const options = (operation?.options ?? []) as INodePropertyOptions[];
 		expect(options.map((option) => [option.name, option.value, option.action])).toEqual([
-			['Create', 'create', 'Create an account'],
-			['Delete', 'delete', 'Delete an account'],
-			['Get', 'get', 'Get an account'],
+			['Create', 'create', 'Create account'],
+			['Delete', 'delete', 'Delete account'],
+			['Get', 'get', 'Get account'],
 			['Get Many', 'getAll', 'Get many accounts'],
 			['Search', 'search', 'Search accounts'],
-			['Update', 'update', 'Update an account'],
+			['Update', 'update', 'Update account'],
 		]);
 	});
 

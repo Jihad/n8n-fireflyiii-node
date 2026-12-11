@@ -25,21 +25,21 @@ export const description: INodeProperties[] = [
 				value: 'getChart',
 				description:
 					'Get the numbers behind a chart of Firefly III: account balances, earned and spent, budgets or categories',
-				action: 'Get the data of a chart',
+				action: 'Get chart data',
 			},
 			{
 				name: 'Get Insight',
 				value: 'getInsight',
 				description:
 					'Get what was spent, earned or transferred between two dates, in total or per account, category and more',
-				action: 'Get an insight',
+				action: 'Get insight',
 			},
 			{
 				name: 'Get Summary',
 				value: 'getSummary',
 				description:
 					'Get the figures of the dashboard between two dates: balance, spent, earned, bills, left to spend and net worth',
-				action: 'Get a summary',
+				action: 'Get summary',
 			},
 		],
 		default: 'getInsight',

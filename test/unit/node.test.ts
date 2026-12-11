@@ -90,6 +90,10 @@ describe('node description', () => {
 			for (const operation of operationsOf(resource)) {
 				expect(operation.action, `${resource}.${String(operation.value)}`).toBeTruthy();
 				expect(operation.description, `${resource}.${String(operation.value)}`).toBeTruthy();
+				// n8n's UX guidelines: an action label has no article ("Create account").
+				expect(operation.action, `${resource}.${String(operation.value)}`).not.toMatch(
+					/\b(a|an|the)\b/i,
+				);
 			}
 		}
 	});

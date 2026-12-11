@@ -20,19 +20,19 @@ export const description: INodeProperties[] = [
 				value: 'create',
 				description:
 					'Link two transactions, such as a refund to the purchase it refunds. The link joins one split of each.',
-				action: 'Create a transaction link',
+				action: 'Create transaction link',
 			},
 			{
 				name: 'Delete',
 				value: 'delete',
 				description: 'Delete a link. The transactions are kept.',
-				action: 'Delete a transaction link',
+				action: 'Delete transaction link',
 			},
 			{
 				name: 'Get',
 				value: 'get',
-				description: 'Get a link by its ID',
-				action: 'Get a transaction link',
+				description: 'Get a transaction link by its ID',
+				action: 'Get transaction link',
 			},
 			{
 				name: 'Get Many',
@@ -43,8 +43,8 @@ export const description: INodeProperties[] = [
 			{
 				name: 'Update',
 				value: 'update',
-				description: 'Change the type, a side or the notes of a link',
-				action: 'Update a transaction link',
+				description: 'Change the type, a side or the notes of a transaction link',
+				action: 'Update transaction link',
 			},
 		],
 		default: 'getAll',

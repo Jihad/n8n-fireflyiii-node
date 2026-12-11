@@ -115,11 +115,11 @@ describe('Budget Limit: what the form offers', () => {
 		);
 		const options = (operation?.options ?? []) as INodePropertyOptions[];
 		expect(options.map((option) => [option.name, option.value, option.action])).toEqual([
-			['Create', 'create', 'Create a budget limit'],
-			['Delete', 'delete', 'Delete a budget limit'],
-			['Get', 'get', 'Get a budget limit'],
+			['Create', 'create', 'Create budget limit'],
+			['Delete', 'delete', 'Delete budget limit'],
+			['Get', 'get', 'Get budget limit'],
 			['Get Many', 'getAll', 'Get many budget limits'],
-			['Update', 'update', 'Update a budget limit'],
+			['Update', 'update', 'Update budget limit'],
 		]);
 	});
 

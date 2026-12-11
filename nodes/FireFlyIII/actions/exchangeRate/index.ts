@@ -20,21 +20,21 @@ export const description: INodeProperties[] = [
 				name: 'Create',
 				value: 'create',
 				description:
-					'Store the rate from one currency to another on a day. Firefly III means to replace a rate the pair already has on that day, but on a server with an SQLite database it adds a second one.',
-				action: 'Create an exchange rate',
+					'Store the exchange rate from one currency to another on a day. Firefly III means to replace a rate the pair already has on that day, but on a server with an SQLite database it adds a second one.',
+				action: 'Create exchange rate',
 			},
 			{
 				name: 'Delete',
 				value: 'delete',
 				description:
-					'Delete one rate, or every rate from one currency to another. The rates in the other direction are kept.',
+					'Delete one exchange rate, or every rate from one currency to another. The rates in the other direction are kept.',
 				action: 'Delete exchange rates',
 			},
 			{
 				name: 'Get',
 				value: 'get',
 				description: 'Get an exchange rate by its ID',
-				action: 'Get an exchange rate',
+				action: 'Get exchange rate',
 			},
 			{
 				name: 'Get Many',
@@ -46,14 +46,14 @@ export const description: INodeProperties[] = [
 				name: 'Set Many',
 				value: 'setMany',
 				description:
-					'Store several rates at once: to several currencies on one day, or of one pair on several days. Firefly III means to replace a rate the pair already has on that day, but on a server with an SQLite database it adds a second one.',
+					'Store several exchange rates at once: to several currencies on one day, or of one pair on several days. Firefly III means to replace a rate the pair already has on that day, but on a server with an SQLite database it adds a second one.',
 				action: 'Set many exchange rates',
 			},
 			{
 				name: 'Update',
 				value: 'update',
 				description: 'Change the rate or the day of an exchange rate',
-				action: 'Update an exchange rate',
+				action: 'Update exchange rate',
 			},
 		],
 		default: 'getAll',

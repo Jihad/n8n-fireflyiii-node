@@ -71,10 +71,10 @@ describe('Object Group: what the form offers', () => {
 	// Firefly III has no way to create a group on its own.
 	it('registers four operations, and no Create', () => {
 		expect(options.map((option) => [option.name, option.value, option.action])).toEqual([
-			['Delete', 'delete', 'Delete an object group'],
-			['Get', 'get', 'Get an object group'],
+			['Delete', 'delete', 'Delete object group'],
+			['Get', 'get', 'Get object group'],
 			['Get Many', 'getAll', 'Get many object groups'],
-			['Update', 'update', 'Update an object group'],
+			['Update', 'update', 'Update object group'],
 		]);
 	});
 

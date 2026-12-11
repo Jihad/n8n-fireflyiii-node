@@ -23,13 +23,13 @@ export const description: INodeProperties[] = [
 				value: 'delete',
 				description:
 					'Permanently delete an object group, empty or not. Its bills and piggy banks are kept, in no group.',
-				action: 'Delete an object group',
+				action: 'Delete object group',
 			},
 			{
 				name: 'Get',
 				value: 'get',
 				description: 'Get an object group',
-				action: 'Get an object group',
+				action: 'Get object group',
 			},
 			{
 				name: 'Get Many',
@@ -42,7 +42,7 @@ export const description: INodeProperties[] = [
 				name: 'Update',
 				value: 'update',
 				description: 'Change the title or the order of an object group',
-				action: 'Update an object group',
+				action: 'Update object group',
 			},
 		],
 		default: 'getAll',

@@ -21,32 +21,33 @@ export const description: INodeProperties[] = [
 			{
 				name: 'Create',
 				value: 'create',
-				description: 'Create a withdrawal, deposit or transfer, with one or more splits',
-				action: 'Create a transaction',
+				description:
+					'Create a transaction: a withdrawal, deposit or transfer, with one or more splits',
+				action: 'Create transaction',
 			},
 			{
 				name: 'Delete',
 				value: 'delete',
 				description: 'Delete a transaction with all its splits',
-				action: 'Delete a transaction',
+				action: 'Delete transaction',
 			},
 			{
 				name: 'Delete Split',
 				value: 'deleteSplit',
 				description: 'Delete one split of a transaction and keep the others',
-				action: 'Delete a split of a transaction',
+				action: 'Delete transaction split',
 			},
 			{
 				name: 'Get',
 				value: 'get',
 				description: 'Get a transaction by its ID or by the ID of one of its splits',
-				action: 'Get a transaction',
+				action: 'Get transaction',
 			},
 			{
 				name: 'Get Links',
 				value: 'getLinks',
 				description: 'Get the links between one split and other transactions',
-				action: 'Get the links of a transaction',
+				action: 'Get transaction links',
 			},
 			{
 				name: 'Get Many',
@@ -65,7 +66,7 @@ export const description: INodeProperties[] = [
 				name: 'Update',
 				value: 'update',
 				description: 'Change a transaction or its splits',
-				action: 'Update a transaction',
+				action: 'Update transaction',
 			},
 		],
 		default: 'create',

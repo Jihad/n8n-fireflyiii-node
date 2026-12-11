@@ -22,19 +22,19 @@ export const description: INodeProperties[] = [
 				name: 'Create',
 				value: 'create',
 				description: 'Create a rule group',
-				action: 'Create a rule group',
+				action: 'Create rule group',
 			},
 			{
 				name: 'Delete',
 				value: 'delete',
 				description: 'Delete a rule group and the rules in it',
-				action: 'Delete a rule group',
+				action: 'Delete rule group',
 			},
 			{
 				name: 'Get',
 				value: 'get',
 				description: 'Get a rule group',
-				action: 'Get a rule group',
+				action: 'Get rule group',
 			},
 			{
 				name: 'Get Many',
@@ -47,20 +47,20 @@ export const description: INodeProperties[] = [
 				value: 'test',
 				description:
 					'Get the transactions the rules of a group would change, without changing them',
-				action: 'Test a rule group',
+				action: 'Test rule group',
 			},
 			{
 				name: 'Trigger',
 				value: 'trigger',
 				description:
 					'Run the rules of a group on existing transactions. Without filters they run on all of them.',
-				action: 'Trigger a rule group',
+				action: 'Trigger rule group',
 			},
 			{
 				name: 'Update',
 				value: 'update',
 				description: 'Change the title, the description, the order or the state of a rule group',
-				action: 'Update a rule group',
+				action: 'Update rule group',
 			},
 		],
 		default: 'getAll',

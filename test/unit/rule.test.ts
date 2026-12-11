@@ -125,13 +125,13 @@ describe.each(kinds)('$label', ({ resource, picker, label, path, record, simplif
 			);
 			const options = (operation?.options ?? []) as INodePropertyOptions[];
 			expect(options.map((option) => [option.name, option.value, option.action])).toEqual([
-				['Create', 'create', `Create a ${noun}`],
-				['Delete', 'delete', `Delete a ${noun}`],
-				['Get', 'get', `Get a ${noun}`],
+				['Create', 'create', `Create ${noun}`],
+				['Delete', 'delete', `Delete ${noun}`],
+				['Get', 'get', `Get ${noun}`],
 				['Get Many', 'getAll', `Get many ${noun}s`],
-				['Test', 'test', `Test a ${noun}`],
-				['Trigger', 'trigger', `Trigger a ${noun}`],
-				['Update', 'update', `Update a ${noun}`],
+				['Test', 'test', `Test ${noun}`],
+				['Trigger', 'trigger', `Trigger ${noun}`],
+				['Update', 'update', `Update ${noun}`],
 			]);
 		});
 

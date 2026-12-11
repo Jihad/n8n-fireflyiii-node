@@ -19,7 +19,7 @@ export const description: INodeProperties[] = [
 				name: 'Get',
 				value: 'get',
 				description: 'Get what is available to every budget together in one period',
-				action: 'Get an available budget',
+				action: 'Get available budget',
 			},
 			{
 				name: 'Get Many',

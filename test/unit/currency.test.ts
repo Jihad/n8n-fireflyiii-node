@@ -110,11 +110,11 @@ describe('Currency: what the form offers', () => {
 		);
 		const options = (operation?.options ?? []) as INodePropertyOptions[];
 		expect(options.map((option) => [option.name, option.value, option.action])).toEqual([
-			['Create', 'create', 'Create a currency'],
-			['Delete', 'delete', 'Delete a currency'],
-			['Get', 'get', 'Get a currency'],
+			['Create', 'create', 'Create currency'],
+			['Delete', 'delete', 'Delete currency'],
+			['Get', 'get', 'Get currency'],
 			['Get Many', 'getAll', 'Get many currencies'],
-			['Update', 'update', 'Update a currency'],
+			['Update', 'update', 'Update currency'],
 		]);
 	});
 

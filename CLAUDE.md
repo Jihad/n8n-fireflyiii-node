@@ -91,6 +91,7 @@ test/
 - **An update sends only the fields the user added.** No field is sent empty by default.
 - **The fields of a resource are declared once, in a field table** (`helpers/fields.ts`). A field that was added and left empty is cleared the way its `clear` rule says: `null` by default, a special value, or a refusal when the server cannot clear it. Take the rule from a real server, not from the specification.
 - **An options parameter never shares its name with one that offers other values**, in the same place of another resource or operation. n8n keeps the value when the user switches, and it would not be among the new options.
+- **An action label has no article** ("Create account"), and the description of an operation names its resource. n8n's UX guidelines ask for both; `test/unit/node.test.ts` checks the first.
 - **No secret and no request address in an error message.**
 - **No source file is named `test.ts`.** The n8n lint rules take it for a leftover. The Test operations are `testRule.ts` and `testRuleGroup.ts`.
 - **No new runtime dependencies**, and none of Node's built-in modules (`node:*` imports) or the globals `process`, `setTimeout` and `globalThis`: the n8n lint rules forbid them in every `.ts` file of the package. The one exception is `node:crypto`, which the rules allow and `helpers/signature.ts` needs. Test support that needs the others is written as `.mjs`. The rule against hard-coded secrets reads test files too, so captured webhook messages are in `test/support/webhook-messages.json`.

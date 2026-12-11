@@ -51,9 +51,9 @@ describe('Report: what the form offers', () => {
 			optionsOf(operation).map((option) => [option.name, option.value, option.action]),
 		).toEqual([
 			['Export Data', 'exportData', 'Export data'],
-			['Get Chart', 'getChart', 'Get the data of a chart'],
-			['Get Insight', 'getInsight', 'Get an insight'],
-			['Get Summary', 'getSummary', 'Get a summary'],
+			['Get Chart', 'getChart', 'Get chart data'],
+			['Get Insight', 'getInsight', 'Get insight'],
+			['Get Summary', 'getSummary', 'Get summary'],
 		]);
 	});
 

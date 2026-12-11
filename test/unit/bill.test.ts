@@ -90,11 +90,11 @@ describe('Bill: what the form offers', () => {
 		);
 		const options = (operation?.options ?? []) as INodePropertyOptions[];
 		expect(options.map((option) => [option.name, option.value, option.action])).toEqual([
-			['Create', 'create', 'Create a bill'],
-			['Delete', 'delete', 'Delete a bill'],
-			['Get', 'get', 'Get a bill'],
+			['Create', 'create', 'Create bill'],
+			['Delete', 'delete', 'Delete bill'],
+			['Get', 'get', 'Get bill'],
 			['Get Many', 'getAll', 'Get many bills'],
-			['Update', 'update', 'Update a bill'],
+			['Update', 'update', 'Update bill'],
 		]);
 	});
 

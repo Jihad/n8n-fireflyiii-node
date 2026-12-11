@@ -90,7 +90,7 @@ describe('Available Budget: what the form offers', () => {
 		);
 		const options = (operation?.options ?? []) as INodePropertyOptions[];
 		expect(options.map((option) => [option.name, option.value, option.action])).toEqual([
-			['Get', 'get', 'Get an available budget'],
+			['Get', 'get', 'Get available budget'],
 			['Get Many', 'getAll', 'Get many available budgets'],
 		]);
 		expect(operation?.default).toBe('getAll');

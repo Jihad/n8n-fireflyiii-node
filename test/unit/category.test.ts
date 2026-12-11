@@ -81,11 +81,11 @@ describe('Category: what the form offers', () => {
 		);
 		const options = (operation?.options ?? []) as INodePropertyOptions[];
 		expect(options.map((option) => [option.name, option.value, option.action])).toEqual([
-			['Create', 'create', 'Create a category'],
-			['Delete', 'delete', 'Delete a category'],
-			['Get', 'get', 'Get a category'],
+			['Create', 'create', 'Create category'],
+			['Delete', 'delete', 'Delete category'],
+			['Get', 'get', 'Get category'],
 			['Get Many', 'getAll', 'Get many categories'],
-			['Update', 'update', 'Update a category'],
+			['Update', 'update', 'Update category'],
 		]);
 	});
 

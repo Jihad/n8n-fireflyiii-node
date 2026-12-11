@@ -10,7 +10,7 @@ export const description: INodeProperties[] = [
 		displayName: 'Rule Group',
 		name: 'ruleGroupId',
 		searchListMethod: 'searchRuleGroups',
-		description: 'The rule group to test. Firefly III answers with an error when it has no rules.',
+		description: 'The rule group to test. Firefly III cannot test a group that has no rules.',
 		displayOptions: { show },
 	}),
 	...testProperties(show, {

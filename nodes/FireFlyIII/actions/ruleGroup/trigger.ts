@@ -10,7 +10,7 @@ export const description: INodeProperties[] = [
 		displayName: 'Rule Group',
 		name: 'ruleGroupId',
 		searchListMethod: 'searchRuleGroups',
-		description: 'The rule group to run. Firefly III answers with an error when it has no rules.',
+		description: 'The rule group to run. Firefly III cannot run a group that has no rules.',
 		displayOptions: { show },
 	}),
 	...triggerProperties(show, {

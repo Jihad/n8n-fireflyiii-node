@@ -110,12 +110,12 @@ describe('Attachment: what the form offers', () => {
 		expect(
 			optionsOf(named('operation')).map((option) => [option.name, option.value, option.action]),
 		).toEqual([
-			['Create', 'create', 'Create an attachment'],
-			['Delete', 'delete', 'Delete an attachment'],
-			['Download', 'download', 'Download an attachment'],
-			['Get', 'get', 'Get an attachment'],
+			['Create', 'create', 'Create attachment'],
+			['Delete', 'delete', 'Delete attachment'],
+			['Download', 'download', 'Download attachment'],
+			['Get', 'get', 'Get attachment'],
 			['Get Many', 'getAll', 'Get many attachments'],
-			['Update', 'update', 'Update an attachment'],
+			['Update', 'update', 'Update attachment'],
 		]);
 		for (const option of optionsOf(named('operation'))) {
 			expect(option.description, option.name).toBeTruthy();

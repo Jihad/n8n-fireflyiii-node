@@ -120,11 +120,11 @@ describe('Transaction Link: what the form offers', () => {
 		);
 		const options = (operation?.options ?? []) as INodePropertyOptions[];
 		expect(options.map((option) => [option.name, option.value, option.action])).toEqual([
-			['Create', 'create', 'Create a transaction link'],
-			['Delete', 'delete', 'Delete a transaction link'],
-			['Get', 'get', 'Get a transaction link'],
+			['Create', 'create', 'Create transaction link'],
+			['Delete', 'delete', 'Delete transaction link'],
+			['Get', 'get', 'Get transaction link'],
 			['Get Many', 'getAll', 'Get many transaction links'],
-			['Update', 'update', 'Update a transaction link'],
+			['Update', 'update', 'Update transaction link'],
 		]);
 	});
 
