@@ -839,6 +839,7 @@ describe.each(servers)('Transaction on Firefly III $version', (server) => {
 			'searchCategories',
 			'searchCurrencies',
 			'searchDestinationAccounts',
+			'searchLinkTypes',
 			'searchObjectGroups',
 			'searchPiggyBankAccounts',
 			'searchPiggyBanks',

@@ -25,6 +25,7 @@ import * as ruleGroup from './actions/ruleGroup';
 import * as system from './actions/system';
 import * as tag from './actions/tag';
 import * as transaction from './actions/transaction';
+import * as transactionLink from './actions/transactionLink';
 import { listSearch } from './methods/listSearch';
 
 export class Fireflyiii implements INodeType {
@@ -162,6 +163,10 @@ export class Fireflyiii implements INodeType {
 						name: 'Transaction',
 						value: 'transaction',
 					},
+					{
+						name: 'Transaction Link',
+						value: 'transactionLink',
+					},
 				],
 				default: 'transaction',
 			},
@@ -183,6 +188,7 @@ export class Fireflyiii implements INodeType {
 			...system.description,
 			...tag.description,
 			...transaction.description,
+			...transactionLink.description,
 		],
 	};
 

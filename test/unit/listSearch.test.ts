@@ -36,7 +36,7 @@ describe('picker searches', () => {
 	});
 
 	it('covers every search method', () => {
-		expect(Object.keys(listSearch)).toHaveLength(17);
+		expect(Object.keys(listSearch)).toHaveLength(18);
 	});
 
 	it('uses no endpoint that newer Firefly III versions removed', async () => {
@@ -229,6 +229,49 @@ describe('picker searches', () => {
 			{ name: '#45: Groceries', value: '45' },
 			{ name: '#46: Coffee', value: '46' },
 		]);
+	});
+
+	describe('searchLinkTypes', () => {
+		// There is no /autocomplete/link-types: the list is read and filtered here.
+		const types = (current = 1, total = 1) => ({
+			data: [
+				{
+					id: '2',
+					attributes: {
+						name: 'Refund',
+						inward: 'is (partially) refunded by',
+						outward: '(partially) refunds',
+					},
+				},
+				{ id: '1', attributes: { name: 'Related', inward: 'relates to', outward: 'relates to' } },
+				{ id: '9', attributes: { name: '' } },
+			],
+			meta: { pagination: { current_page: current, total_pages: total } },
+		});
+
+		it('lists /link-types with the inward phrase, and filters by name or phrase', async () => {
+			const { result, url } = await search('searchLinkTypes', types());
+			expect(url).toBe('https://firefly.test/api/v1/link-types?limit=100&page=1');
+			expect(result.results).toEqual([
+				{ name: 'Refund (is (partially) refunded by)', value: '2' },
+				{ name: 'Related (relates to)', value: '1' },
+			]);
+			expect((await search('searchLinkTypes', types(), ' REFUNDS ')).result.results).toEqual([
+				{ name: 'Refund (is (partially) refunded by)', value: '2' },
+			]);
+			expect((await search('searchLinkTypes', types(), 'paid')).result.results).toEqual([]);
+		});
+
+		it('reads every page', async () => {
+			const { context, requests } = fakeLoadOptions({
+				reply: (_request, index) => ({ body: types(index + 1, 2) }),
+			});
+			await listSearch.searchLinkTypes.call(context);
+			expect(requests.map((request) => request.options.url)).toEqual([
+				'https://firefly.test/api/v1/link-types?limit=100&page=1',
+				'https://firefly.test/api/v1/link-types?limit=100&page=2',
+			]);
+		});
 	});
 
 	it('skips rows without a name or an ID, and survives a reply that is not a list', async () => {

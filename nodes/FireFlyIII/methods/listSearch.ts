@@ -7,7 +7,8 @@ import type {
 
 import { recurrenceAccountTypesFor } from '../actions/recurrence/types';
 import { accountTypesFor } from '../actions/transaction/types';
-import { apiRequest } from '../transport';
+import { isPlainObject } from '../helpers/params';
+import { apiRequest, apiRequestAllItems } from '../transport';
 import type { QueryParams } from '../transport';
 
 /** Rows asked from an autocomplete endpoint. They do not paginate. */
@@ -110,6 +111,31 @@ function recurrenceAccountsFor(side: 'source' | 'destination'): ListSearch {
 	});
 }
 
+/**
+ * Link types have no autocomplete endpoint, so the list of them is read and
+ * filtered here. A server has the four it comes with and those a user added.
+ * Each entry shows the phrase from the inward side, such as "is (partially)
+ * refunded by".
+ */
+async function searchLinkTypes(
+	this: ILoadOptionsFunctions,
+	filter?: string,
+): Promise<INodeListSearchResult> {
+	const rows = await apiRequestAllItems(this, { method: 'GET', path: ['link-types'] });
+	const wanted = (filter ?? '').trim().toLowerCase();
+	const results: INodeListSearchItems[] = [];
+	for (const row of rows) {
+		const attributes = isPlainObject(row.attributes) ? row.attributes : {};
+		const name = text(attributes.name);
+		const value = text(row.id);
+		if (name === '' || value === '') continue;
+		const words = [name, text(attributes.inward), text(attributes.outward)].join(' ');
+		if (wanted !== '' && !words.toLowerCase().includes(wanted)) continue;
+		results.push({ name: withDetail(name, attributes.inward), value });
+	}
+	return { results };
+}
+
 // The `currencies-with-code` and `transactions-with-id` endpoints of older
 // Firefly III versions are not used: they were removed after 6.4.0.
 export const listSearch = {
@@ -126,6 +152,7 @@ export const listSearch = {
 		label: (row) => withDetail(row.name, row.code),
 		value: (row) => row.code,
 	}),
+	searchLinkTypes,
 	searchObjectGroups: autocompleteSearch({
 		endpoint: 'object-groups',
 		label: (row) => row.title ?? row.name,

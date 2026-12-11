@@ -26,6 +26,7 @@ import * as ruleGroup from './ruleGroup';
 import * as system from './system';
 import * as tag from './tag';
 import * as transaction from './transaction';
+import * as transactionLink from './transactionLink';
 
 /**
  * What an operation returns for one output item: a plain record, or a record
@@ -64,6 +65,7 @@ export const resources: Record<string, ResourceHandlers> = {
 	system: system.operations,
 	tag: tag.operations,
 	transaction: transaction.operations,
+	transactionLink: transactionLink.operations,
 };
 
 type NodeError = NodeApiError | NodeOperationError;
