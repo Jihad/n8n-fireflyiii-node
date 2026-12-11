@@ -1,5 +1,5 @@
 import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workflow';
-import { NodeApiError } from 'n8n-workflow';
+import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 
 import { traceIdOption } from '../../helpers/descriptions';
 import { readRecordId, recordLocator } from '../../helpers/locators';
@@ -57,13 +57,21 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 		itemIndex,
 		traceId,
 	});
+	const billIds = bills.map((bill) => bill.id);
+	if (!billIds.every((billId) => typeof billId === 'string' || typeof billId === 'number')) {
+		// Deleting the group anyway would leave that bill in it.
+		throw new NodeOperationError(
+			this.getNode(),
+			'Firefly III returned a bill of the object group without an ID',
+			{ itemIndex, description: 'Nothing was changed.' },
+		);
+	}
 	let takenOut = 0;
 	try {
-		for (const bill of bills) {
-			if (typeof bill.id !== 'string' && typeof bill.id !== 'number') continue;
+		for (const billId of billIds) {
 			await apiRequest(this, {
 				method: 'PUT',
-				path: ['bills', bill.id],
+				path: ['bills', billId],
 				body: { object_group_id: null },
 				itemIndex,
 				traceId,

@@ -251,6 +251,17 @@ describe('Object Group: Delete', () => {
 		);
 	});
 
+	// Deleted anyway, the group would keep that bill, which breaks the bills of 6.4.0.
+	it('changes nothing when a bill of the group comes without an ID', async () => {
+		const { context, requests } = fakeExecute({
+			parameters: params('delete', { objectGroupId: picked('4') }),
+			reply: () => onePage(bill('7'), { type: 'bills', attributes: { name: 'No ID' } }),
+		});
+		const error = await failure(router.call(context));
+		expect(error.message).toBe('Firefly III returned a bill of the object group without an ID');
+		expect(requests.map(({ options }) => options.method)).toEqual(['GET']);
+	});
+
 	it('keeps the group when a bill cannot be taken out of it', async () => {
 		const { context, requests } = fakeExecute({
 			parameters: params('delete', { objectGroupId: picked('4') }),
