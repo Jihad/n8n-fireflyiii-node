@@ -1095,6 +1095,15 @@ describe('Transaction: Get Many', () => {
 		expect(missing.requests).toHaveLength(1);
 	});
 
+	it('refuses a Start Date or End Date that is not a date', async () => {
+		const { message, requests } = await failure({
+			operation: 'getAll',
+			filters: { startDate: 'last month' },
+		});
+		expect(message).toBe('Start Date must be a date, but got "last month"');
+		expect(requests).toHaveLength(0);
+	});
+
 	it('sends the type and the dates as the list endpoint wants them', async () => {
 		const today = DateTime.fromISO('2026-01-31T00:00:00', { zone: 'UTC' });
 		const { options } = await run(

@@ -570,6 +570,11 @@ describe('Account: Get', () => {
 			parameters: params('get', { accountId: picked('7'), options: { balanceDate: 5 } }),
 		});
 		expect(message).toBe('Balance Date must be a date, but got "5"');
+
+		const text = await refusal({
+			parameters: params('get', { accountId: picked('7'), options: { balanceDate: 'yesterday' } }),
+		});
+		expect(text).toBe('Balance Date must be a date, but got "yesterday"');
 	});
 });
 

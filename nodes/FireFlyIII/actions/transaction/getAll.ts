@@ -5,7 +5,6 @@ import { listProperties, outputProperties, traceIdOption } from '../../helpers/d
 import { asRecordId, readLocatorText, readRecordId, recordLocator } from '../../helpers/locators';
 import {
 	asBoolean,
-	asDate,
 	asOption,
 	asTraceId,
 	isPlainObject,
@@ -13,7 +12,7 @@ import {
 	readLimit,
 	readOption,
 } from '../../helpers/params';
-import { EARLIEST_DATE, LATEST_DATE } from '../../helpers/ranges';
+import { EARLIEST_DATE, LATEST_DATE, asQueryDate } from '../../helpers/ranges';
 import { apiRequestAllItems } from '../../transport';
 import type { QueryParams } from '../../transport';
 import { FIELDS_DESCRIPTION, shapeTransactions, splitOutOption } from './output';
@@ -263,8 +262,8 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 	// Checked here: the list endpoint treats a type it does not know as no filter at all.
 	query.type = asOption(this, filters.type, itemIndex, 'Type', typeValues);
 	if (withDates) {
-		query.start = asDate(this, filters.startDate, itemIndex, 'Start Date');
-		query.end = asDate(this, filters.endDate, itemIndex, 'End Date');
+		query.start = asQueryDate(this, filters.startDate, itemIndex, 'Start Date');
+		query.end = asQueryDate(this, filters.endDate, itemIndex, 'End Date');
 	}
 	if (STRICT_RANGE.includes(filterBy)) {
 		// Without `types` a newer server returns every type, opening balances included.

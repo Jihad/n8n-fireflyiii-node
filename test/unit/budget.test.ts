@@ -451,6 +451,11 @@ describe('Budget: Get', () => {
 		[{ endDate: '2026-03-31' }, 'Start Date and End Date must be set together'],
 		[{ startDate: '2026-03-31', endDate: '2026-03-01' }, 'Start Date must not be after End Date'],
 		[{ startDate: 5, endDate: '2026-03-31' }, 'Start Date must be a date, but got "5"'],
+		// Sent as it is, both servers answer 200 and report nothing spent.
+		[
+			{ startDate: 'last month', endDate: '2026-03-31' },
+			'Start Date must be a date, but got "last month"',
+		],
 	])('refuses the dates %j', async (options, message) => {
 		for (const operation of ['get', 'getAll']) {
 			const parameters = params(operation, { budgetId: picked('3'), options });

@@ -2,7 +2,8 @@ import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workfl
 
 import { listProperties, outputProperties, traceIdOption } from '../../helpers/descriptions';
 import { shapeOutput } from '../../helpers/output';
-import { asDate, asOption, asTraceId, readCollection, readLimit } from '../../helpers/params';
+import { asOption, asTraceId, readCollection, readLimit } from '../../helpers/params';
+import { asQueryDate } from '../../helpers/ranges';
 import { apiRequestAllItems } from '../../transport';
 import { TYPE_FILTER_OPTIONS, valuesOf } from './types';
 
@@ -60,7 +61,7 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 				// Checked here so that the error names the field: Firefly III answers 422
 				// to an unknown type.
 				type: asOption(this, filters.typeFilter, itemIndex, 'Type', valuesOf(TYPE_FILTER_OPTIONS)),
-				date: asDate(this, filters.balanceDate, itemIndex, 'Balance Date'),
+				date: asQueryDate(this, filters.balanceDate, itemIndex, 'Balance Date'),
 			},
 			itemIndex,
 			traceId: asTraceId(this, options.traceId, itemIndex),

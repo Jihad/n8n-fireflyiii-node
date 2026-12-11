@@ -1,13 +1,8 @@
 import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workflow';
 
 import { traceIdOption } from '../../helpers/descriptions';
-import {
-	asBoolean,
-	asDate,
-	asTraceId,
-	readCollection,
-	readRequiredString,
-} from '../../helpers/params';
+import { asBoolean, asTraceId, readCollection, readRequiredString } from '../../helpers/params';
+import { asQueryDate } from '../../helpers/ranges';
 import { apiRequest } from '../../transport';
 
 const show = { resource: ['system'], operation: ['runCron'] };
@@ -61,7 +56,7 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 		method: 'GET',
 		path: ['cron', cliToken],
 		query: {
-			date: asDate(this, options.date, itemIndex, 'Date'),
+			date: asQueryDate(this, options.date, itemIndex, 'Date'),
 			// Left out when off, which is the server's default.
 			force: force ? true : undefined,
 		},

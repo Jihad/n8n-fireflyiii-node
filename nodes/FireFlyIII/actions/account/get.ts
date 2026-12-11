@@ -3,7 +3,8 @@ import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workfl
 import { outputProperties, traceIdOption } from '../../helpers/descriptions';
 import { readRecordId, recordLocator } from '../../helpers/locators';
 import { shapeOutput } from '../../helpers/output';
-import { asDate, asTraceId, isPlainObject, readCollection } from '../../helpers/params';
+import { asTraceId, isPlainObject, readCollection } from '../../helpers/params';
+import { asQueryDate } from '../../helpers/ranges';
 import { apiRequest } from '../../transport';
 
 const show = { resource: ['account'], operation: ['get'] };
@@ -43,7 +44,7 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 		method: 'GET',
 		path: ['accounts', id],
 		// A plain `date`: the server answers 422 to anything but one date value.
-		query: { date: asDate(this, options.balanceDate, itemIndex, 'Balance Date') },
+		query: { date: asQueryDate(this, options.balanceDate, itemIndex, 'Balance Date') },
 		itemIndex,
 		traceId: asTraceId(this, options.traceId, itemIndex),
 	});

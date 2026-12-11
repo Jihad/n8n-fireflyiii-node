@@ -1,7 +1,7 @@
 import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
-import { asDate } from './params';
+import { asDate, describe } from './params';
 
 /** The dates Firefly III accepts lie between these two. */
 export const EARLIEST_DATE = '1970-01-03';
@@ -15,10 +15,7 @@ export interface DateRange {
 	end?: string;
 }
 
-/**
- * True when both are dates and the first lies after the second. Text that is
- * not a date is left for Firefly III to judge.
- */
+/** True when both are dates and the first lies after the second. */
 export function isAfter(start: string | undefined, end: string | undefined): boolean {
 	if (start === undefined || end === undefined) return false;
 	return DATE_ONLY.test(start) && DATE_ONLY.test(end) && start > end;
@@ -37,6 +34,30 @@ export function startAfterEnd(
 }
 
 /**
+ * A date for the query of a request. In a body Firefly III refuses a date it
+ * cannot read. In a query it often does not: depending on the endpoint and the
+ * version, the list comes back empty or unfiltered, without an error (seen on
+ * 6.4.0 and 6.7.17). So text that is not a date is refused here.
+ */
+export function asQueryDate(
+	context: IExecuteFunctions,
+	value: unknown,
+	itemIndex: number,
+	label: string,
+): string | undefined {
+	const date = asDate(context, value, itemIndex, label);
+	if (date === undefined || DATE_ONLY.test(date)) return date;
+	throw new NodeOperationError(
+		context.getNode(),
+		`${label} must be a date, but got ${describe(value)}`,
+		{
+			itemIndex,
+			description: 'Use a date such as 2026-01-31, or an expression such as {{ $today }}.',
+		},
+	);
+}
+
+/**
  * Reads Start Date and End Date from a collection such as Filters. A start
  * after the end is refused here: depending on the endpoint and the version,
  * Firefly III swaps the two, returns nothing, or answers 422.
@@ -46,8 +67,8 @@ export function readDateRange(
 	values: IDataObject,
 	itemIndex: number,
 ): DateRange {
-	const start = asDate(context, values.startDate, itemIndex, 'Start Date');
-	const end = asDate(context, values.endDate, itemIndex, 'End Date');
+	const start = asQueryDate(context, values.startDate, itemIndex, 'Start Date');
+	const end = asQueryDate(context, values.endDate, itemIndex, 'End Date');
 	if (isAfter(start, end)) throw startAfterEnd(context, itemIndex);
 	return { start, end };
 }

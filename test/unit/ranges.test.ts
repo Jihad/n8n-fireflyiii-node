@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	EARLIEST_DATE,
 	LATEST_DATE,
+	asQueryDate,
 	closeRange,
 	isAfter,
 	readDateRange,
@@ -50,6 +51,32 @@ describe('readDateRange', () => {
 			'End Date must be a date, but got "5"',
 		);
 	});
+
+	// In a query, Firefly III does not refuse such text: budgets report nothing
+	// spent and the limits of a budget come back empty (6.4.0 and 6.7.17).
+	it.each(['last month', '03/01/2026', '2026-3-1'])('refuses %j, which is not a date', (text) => {
+		const error = thrown(() => readDateRange(context, { startDate: text }, 2));
+		expect(error.message).toBe(`Start Date must be a date, but got "${text}"`);
+		expect(error.context.itemIndex).toBe(2);
+	});
+});
+
+describe('asQueryDate', () => {
+	it('gives the date of anything that is one', () => {
+		expect(asQueryDate(context, '2026-03-01', 0, 'Date')).toBe('2026-03-01');
+		expect(asQueryDate(context, '2026-03-01T23:30:00', 0, 'Date')).toBe('2026-03-01');
+		expect(asQueryDate(context, DateTime.fromISO('2026-03-01T02:00:00.000Z'), 0, 'Date')).toBe(
+			'2026-02-28',
+		);
+		expect(asQueryDate(context, '', 0, 'Date')).toBeUndefined();
+		expect(asQueryDate(context, undefined, 0, 'Date')).toBeUndefined();
+	});
+
+	it('refuses text that is not a date, which a body would leave to Firefly III', () => {
+		expect(thrown(() => asQueryDate(context, 'tomorrow', 0, 'Balance Date')).message).toBe(
+			'Balance Date must be a date, but got "tomorrow"',
+		);
+	});
 });
 
 describe('isAfter', () => {
@@ -62,7 +89,6 @@ describe('isAfter', () => {
 	it('does not judge a missing date, or text that is not a date', () => {
 		expect(isAfter(undefined, '2026-03-01')).toBe(false);
 		expect(isAfter('2026-03-01', undefined)).toBe(false);
-		// Passed on for Firefly III to judge, as every date field does.
 		expect(isAfter('tomorrow', '2026-03-01')).toBe(false);
 	});
 });

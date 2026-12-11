@@ -310,6 +310,17 @@ describe('Bill: Get and Get Many', () => {
 		},
 	);
 
+	// 6.4.0 answers 200 to it and reports no payment dates.
+	it('refuses a date in the range that is not one', async () => {
+		const message = await refusal({
+			parameters: params('get', {
+				billId: picked('3'),
+				options: { startDate: 'last month', endDate: '2026-03-31' },
+			}),
+		});
+		expect(message).toBe('Start Date must be a date, but got "last month"');
+	});
+
 	it.each([['get'], ['getAll']])(
 		'%s refuses a range that ends before it starts',
 		async (operation) => {

@@ -102,6 +102,19 @@ describe('System', () => {
 		expect(off.options.url).toBe('https://firefly.test/api/v1/cron/abc');
 	});
 
+	it('Run Cron Jobs refuses a date that is not one', async () => {
+		const { context, requests } = fakeExecute({
+			parameters: {
+				resource: 'system',
+				operation: 'runCron',
+				cliToken: 'abc',
+				options: { date: 'tomorrow' },
+			},
+		});
+		await expect(router.call(context)).rejects.toThrow('Date must be a date, but got "tomorrow"');
+		expect(requests).toHaveLength(0);
+	});
+
 	it('Run Cron Jobs requires the token', async () => {
 		const { context, requests } = fakeExecute({
 			parameters: { resource: 'system', operation: 'runCron', cliToken: '  ' },
