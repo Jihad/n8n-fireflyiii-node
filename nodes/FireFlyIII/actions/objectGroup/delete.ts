@@ -1,4 +1,5 @@
 import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workflow';
+import { NodeApiError } from 'n8n-workflow';
 
 import { traceIdOption } from '../../helpers/descriptions';
 import { readRecordId, recordLocator } from '../../helpers/locators';
@@ -27,6 +28,20 @@ export const description: INodeProperties[] = [
 	},
 ];
 
+/**
+ * A delete that fails halfway leaves the group where it is, with some of its
+ * bills no longer in it. The server's answer does not say so, so the error does.
+ */
+function withProgress(error: unknown, takenOut: number, total: number): unknown {
+	if (takenOut === 0 || !(error instanceof NodeApiError)) return error;
+	const done = `The object group was not deleted, but ${takenOut} of its ${total} bills ${takenOut === 1 ? 'was' : 'were'} already taken out of it.`;
+	error.description =
+		typeof error.description === 'string' && error.description !== ''
+			? `${error.description} ${done}`
+			: done;
+	return error;
+}
+
 export async function execute(this: IExecuteFunctions, itemIndex: number): Promise<IDataObject[]> {
 	const id = readRecordId(this, 'objectGroupId', itemIndex, 'Object Group');
 	const options = readCollection(this, 'options', itemIndex);
@@ -42,22 +57,28 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 		itemIndex,
 		traceId,
 	});
-	for (const bill of bills) {
-		if (typeof bill.id !== 'string' && typeof bill.id !== 'number') continue;
-		await apiRequest(this, {
-			method: 'PUT',
-			path: ['bills', bill.id],
-			body: { object_group_id: null },
+	let takenOut = 0;
+	try {
+		for (const bill of bills) {
+			if (typeof bill.id !== 'string' && typeof bill.id !== 'number') continue;
+			await apiRequest(this, {
+				method: 'PUT',
+				path: ['bills', bill.id],
+				body: { object_group_id: null },
+				itemIndex,
+				traceId,
+			});
+			takenOut++;
+		}
+		await apiRequestNoContent(this, {
+			method: 'DELETE',
+			path: ['object-groups', id],
 			itemIndex,
 			traceId,
 		});
+	} catch (error) {
+		const explained = withProgress(error, takenOut, bills.length);
+		throw explained;
 	}
-
-	await apiRequestNoContent(this, {
-		method: 'DELETE',
-		path: ['object-groups', id],
-		itemIndex,
-		traceId,
-	});
 	return [{ deleted: true }];
 }

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { router } from '../../nodes/FireFlyIII/actions/router';
 import { Fireflyiii } from '../../nodes/FireFlyIII/Fireflyiii.node';
 import { failure } from '../support/expect-error';
-import { fakeExecute } from '../support/fake-context';
+import { fakeExecute, httpError } from '../support/fake-context';
 import type { FakeSetup } from '../support/fake-context';
 
 const API = 'https://firefly.test/api/v1';
@@ -230,6 +230,25 @@ describe('Object Group: Delete', () => {
 		});
 		expect(requests.map(({ options }) => options.method)).toEqual(['GET', 'DELETE']);
 		expect(json).toEqual([{ deleted: true }]);
+	});
+
+	// The group stays, and the server's answer does not say what was done before.
+	it('says how many bills were taken out when it fails halfway', async () => {
+		const { context, requests } = fakeExecute({
+			parameters: params('delete', { objectGroupId: picked('4') }),
+			reply: ({ options }) => {
+				if (options.method === 'GET') return onePage(bill('7'), bill('9'));
+				if (options.url.endsWith('/bills/9')) {
+					throw httpError(422, { message: 'This bill is locked.' });
+				}
+				return { body: { data: bill('7') } };
+			},
+		});
+		const error = await failure(router.call(context));
+		expect(requests.map(({ options }) => options.method)).toEqual(['GET', 'PUT', 'PUT']);
+		expect(error.description).toContain(
+			'The object group was not deleted, but 1 of its 2 bills was already taken out of it.',
+		);
 	});
 
 	it('keeps the group when a bill cannot be taken out of it', async () => {
