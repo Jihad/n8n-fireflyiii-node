@@ -37,8 +37,10 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: 'pnpm'
 
+      # Without the dependencies' install scripts: nothing here needs them, and
+      # one of them compiles a native module for two minutes on Node 22.
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Check formatting
         run: pnpm run format:check
