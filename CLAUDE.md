@@ -4,300 +4,115 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is an n8n community node package that integrates with **Firefly III**, a self-hosted personal finance manager. The node provides workflow automation capabilities for managing transactions, accounts, budgets, categories, tags, rules, and other Firefly III resources through n8n workflows.
+This is an n8n community node package that integrates with **Firefly III**, a self-hosted personal finance manager. The node manages transactions, accounts, budgets, categories, tags, rules and other Firefly III resources from n8n workflows.
+
+**Version 2 is a rewrite in progress on the branch `v2`.** It is not compatible with version 1 (`master`, npm 1.1.x). Only the foundation and the System resource exist so far; the other resources are added slice by slice.
+
+- Design: `.claude/tasks/v2/DESIGN_V2.md` (resources, conventions, transport, slices)
+- Status of the foundation: `.claude/tasks/v2/SLICE_0_IMPLEMENTATION_SUMMARY.md`
+- Why: `.claude/tasks/audit-2026-12/AUDIT_REPORT.md` (the audit of version 1)
 
 **Key Technologies:**
-- TypeScript (strict mode)
-- n8n-workflow SDK
-- OAuth2 authentication (PKCE grant)
-- Firefly III REST API v1 (6.4.0)
+- TypeScript (strict mode), no runtime dependencies
+- `@n8n/node-cli` (build, lint, dev), ESLint 9 flat config, Vitest
+- n8n 1.85 or later; Firefly III REST API v1 (6.4.0 or later)
+- Two credentials: Personal Access Token (default) and OAuth2 (PKCE)
 
 ## Development Commands
 
 ```bash
-# Install dependencies (pnpm required)
-pnpm install
+pnpm install        # pnpm is required
 
-# Build TypeScript and copy icons
-pnpm build
+pnpm build          # n8n-node build: compile to dist/ and copy icons
+pnpm dev            # n8n-node dev: n8n in a container with this node linked
+pnpm start          # build + restart the n8n-dev Docker container + tail logs
 
-# Watch mode for development
-pnpm dev
+pnpm lint           # n8n-node lint (strict mode; the config must stay the default)
+pnpm lint:fix
+pnpm format         # prettier over nodes, credentials and test
+pnpm format:check
+pnpm typecheck      # sources and tests
+pnpm test           # builds first, then unit and integration tests
+pnpm test:unit      # unit tests only, no build needed
 
-# Start: build + restart n8n-dev Docker container + tail logs
-pnpm start
-
-# Code quality
-pnpm lint
-pnpm lintfix
-pnpm format
-
-# Pre-publish validation
-pnpm prepublishOnly
+pnpm dlx @n8n/scan-community-package@1 .   # the checks n8n runs before verifying a package
 ```
 
-## Important Folders
+Before calling work done, run `pnpm format:check`, `pnpm lint`, `pnpm typecheck` and `pnpm test`.
 
-### `nodes/FireFlyIII/`
-Main node implementation containing:
-- **`Fireflyiii.node.ts`**: Core node class with `description` (defines UI/parameters) and `execute()` method (handles operations)
-- **`actions/`**: Resource-specific operation definitions organized by endpoint:
-  - `transactions/` - Create, list, update, delete transactions
-  - `accounts/` - Account management
-  - `bills/` - Bill management (full CRUD + attachments, rules, transactions)
-  - `budgets/` - Budget management (full CRUD + limits, transactions)
-  - `categories/` - Category operations
-  - `tags/` - Tag management
-  - `rules/` - Rule and rule group operations
-  - `piggyBanks/` - Piggy bank management (full CRUD + events, attachments)
-  - `objectGroups/` - Object group management (list, get, update, delete, related objects)
-  - `general/` - Export, insights, search operations
-  - `about/` - System information
-- **`utils/`**: Shared utilities
-  - `ApiRequest.ts` - Main Firefly III API request handler with OAuth2
-  - `ApiRequestV2.ts` - API v2 request handler (partial implementation)
+## Code Layout
 
-### `credentials/`
-- **`FireflyiiiOAuth2Api.credentials.ts`**: OAuth2 credential configuration with PKCE grant type
-
-### `dist/`
-Build output directory (compiled JavaScript + icons)
-
-### `.claude/docs/`
-Reference documentation for development:
-- **`firefly-iii-6.4.0-v1.yaml`**: Complete OpenAPI specification for Firefly III API v1 (6.4.0). Use this as the authoritative reference for endpoint specifications, request/response formats, and API behavior.
-- **`API_REQUEST_COMPARISON.md`**: Technical comparison between ApiRequest implementations
-- Additional n8n node development guides and code explanations
-
-## Firefly III API Integration
-
-### API Structure
-The Firefly III API follows REST conventions with versioned endpoints. This node uses **Firefly III API v1 (6.4.0)** exclusively.
-
-**Implemented Resources:**
-- **General Operations** (`/api/v1/search/*`, `/api/v1/data/export`, `/api/v1/insight/*`): Search, export, insights (3 operations)
-- **About** (`/api/v1/about`, `/api/v1/cron/*`): System info, user info, cron jobs (3 operations)
-- **Accounts** (`/api/v1/accounts/*`): Full CRUD + related transactions, attachments, piggy banks (6 operations)
-- **Available Budgets** (`/api/v1/available-budgets/*`): total available amount that the user has made available to themselves. (2 operations)
-- **Bills** (`/api/v1/bills/*`): Full CRUD + attachments, rules, transactions (8 operations)
-- **Budgets** (`/api/v1/budgets/*`): Full CRUD + limits, spent amounts, transactions (15 operations)
-- **Transactions** (`/api/v1/transactions/*`): Full CRUD + attachments, piggy bank events, splits (6 operations)
-- **Categories** (`/api/v1/categories/*`): Full CRUD + transactions (6 operations)
-- **Tags** (`/api/v1/tags/*`): Full CRUD + transactions, attachments (7 operations)
-- **Rules & Rule Groups** (`/api/v1/rules/*`, `/api/v1/rule-groups/*`): Full CRUD + testing, triggering (14 operations)
-- **Piggy Banks** (`/api/v1/piggy-banks/*`): Full CRUD + events, attachments (7 operations)
-- **Object Groups** (`/api/v1/object-groups/*`): List, get, update, delete + related bills/piggy banks (6 operations)
-  - **Note**: Object groups cannot be created directly; they are auto-created when bills or piggy banks use `object_group_title` parameter
-- **Recurrences** (`/api/v1/recurrences/*`): Full CRUD + trigger operations for recurring transactions (6 operations)
-  - **Note**: Complex nested structures for repetitions (schedule patterns) and transactions (transaction details)
-
-**API Endpoints Not Yet Implemented:**
-- Attachments (as standalone resource - `/api/v1/attachments/*`)
-- Autocomplete (`/api/v1/autocomplete/*`)
-- Charts (`/api/v1/chart/*`)
-- Configuration (`/api/v1/configuration/*`)
-- Currencies (`/api/v1/currencies/*`)
-- Currency Exchange Rates (`/api/v1/cer/*`)
-- Links (`/api/v1/transaction-links/*`, `/api/v1/link-types/*`)
-- Preferences (`/api/v1/preferences/*`)
-- Summary (`/api/v1/summary/*`)
-- Webhooks (`/api/v1/webhooks/*`)
-
-**API Reference:**
-- [Firefly III API Documentation](https://api-docs.firefly-iii.org/) - Official online documentation
-- `.claude/docs/firefly-iii-6.4.0-v1.yaml` - Complete OpenAPI specification (authoritative reference)
-
-### Authentication Pattern
-The node uses **OAuth2 with PKCE** grant type. Users must:
-1. Self-host Firefly III instance
-2. Generate OAuth2 client credentials from their instance
-3. Configure n8n credentials with base URL, client ID, client secret, and OAuth endpoints
-
-Key credential fields in `FireflyiiiOAuth2Api.credentials.ts`:
-- `baseUrl` - Firefly III instance URL (no trailing slash)
-- `clientId` / `clientSecret` - OAuth2 credentials
-- `authUrl` - `/oauth/authorize` endpoint
-- `accessTokenUrl` - `/oauth/token` endpoint
-- Grant type: `pkce` (hardcoded)
-
-### API Request Helper
-**`fireflyApiRequest()`** in `utils/ApiRequest.ts` handles all API communication:
-- Constructs URLs with base URL + `/api/v1` + endpoint
-- Manages OAuth2 token authentication via `requestWithAuthentication`
-- Filters empty query parameters
-- Supports optional `X-Trace-Id` header for debugging
-- Conditionally includes request body (not for GET/HEAD/DELETE)
-
-## Node Implementation Pattern
-
-n8n nodes follow a specific structure defined by the n8n SDK. This node adheres to those conventions:
-
-### Resource-Operation Model
-The node uses n8n's resource-operation pattern:
-1. **Resource**: Top-level entity (transactions, accounts, categories, etc.)
-2. **Operation**: Action to perform (list, get, create, update, delete)
-
-Defined in `Fireflyiii.node.ts`:
-```typescript
-properties: [
-  { name: 'resource', type: 'options' },  // Select resource
-  { name: 'operation', type: 'options' }, // Select operation (depends on resource)
-  // ... operation-specific fields
-]
+```
+icons/fireflyiii.svg          shared by the node and both credentials
+nodes/FireFlyIII/
+  Fireflyiii.node.ts          description, methods, execute() → router
+  actions/
+    router.ts                 the only item loop: try/catch, continue-on-fail, paired items
+    <resource>/index.ts       the resource's Operation options, fields and handlers
+    <resource>/<operation>.ts description + execute(this, itemIndex) → plain objects
+  transport/index.ts          every request: URL, query, headers, errors, all pages
+  methods/listSearch.ts       one search function per record picker
+  helpers/
+    descriptions.ts           shared parameters: Return All, Limit, Output, Trace ID
+    locators.ts               record picker factory and readers
+    output.ts                 Simplified / Raw / Selected Fields
+    params.ts                 typed parameter readers that name the field in their error
+    values.ts                 dates, amounts, lists (pure functions)
+credentials/
+  FireflyiiiApi.credentials.ts        access token, custom headers, Ignore SSL Issues
+  FireflyiiiOAuth2Api.credentials.ts  OAuth2 with PKCE
+test/
+  unit/                       helpers, and the request each action builds (fake context)
+  integration/                the built node inside n8n-core against a local mock server
+  support/                    fake-context.ts, mock-server.mjs, n8n-harness.mjs
+.claude/docs/firefly-iii-6.4.0-v1.yaml   OpenAPI spec of Firefly III API v1
 ```
 
-### Field Definitions
-Each resource has corresponding files in `actions/[resource]/`:
-- **`[resource].resource.ts`**: Exports `[resource]Operations` (operation dropdown) and `[resource]Fields` (operation-specific parameters)
-- Field definitions use `displayOptions.show` to conditionally display based on selected resource/operation
+## Rules for the Node Code
 
-Example pattern:
-```typescript
-export const transactionsOperations: INodeProperties[] = [
-  { displayName: 'Operation', name: 'operation', type: 'options', options: [...] }
-];
+- **An operation returns plain objects.** Only the router creates n8n items, pairs them with their input item, and handles continue-on-fail.
+- **Every request goes through the transport** (`apiRequest`, `apiRequestNoContent`, `apiRequestAllItems`). Pass path segments as an array; the transport encodes each one. Never build a URL by hand.
+- **Read parameters with the readers in `helpers/params.ts` and `helpers/locators.ts`**, not with `as` casts. A parameter holds whatever an expression evaluated to.
+- **Dates and amounts go through `asDate`, `asDateTime` and `asAmount`.** `{{ $now }}` arrives as a Luxon `DateTime`, not a string.
+- **Every parameter that names a record is a record picker** (`recordLocator`) backed by an `/autocomplete/*` search.
+- **An update sends only the fields the user added.** No field is sent empty by default.
+- **No secret and no request address in an error message.**
+- **No new runtime dependencies**, and none of Node's built-in modules (`node:*` imports) or the globals `process`, `setTimeout` and `globalThis`: the n8n lint rules forbid them in every `.ts` file of the package. Test support that needs them is written as `.mjs`.
+- Throw `NodeOperationError` or `NodeApiError` with `itemIndex`. Inside a `catch`, the lint rules do not allow `throw error` or `throw new Error()`.
 
-export const transactionsFields: INodeProperties[] = [
-  {
-    displayName: 'Transaction ID',
-    name: 'transactionId',
-    displayOptions: { show: { resource: ['transactions'], operation: ['getTransaction'] } }
-  }
-];
-```
+### Adding a Resource or Operation
 
-### Execute Method Flow
-The `execute()` method in `Fireflyiii.node.ts` follows this pattern:
-1. Get selected resource and operation from user input
-2. Extract parameters based on operation requirements
-3. Build API request using `fireflyApiRequest()`
-4. Handle response data transformation
-5. Return JSON items for n8n workflow
+1. Read the resource's section in `DESIGN_V2.md` and the endpoint in the OpenAPI spec. Where the two disagree with the server, the audit's section 4.3 says which is right.
+2. Add `actions/<resource>/<operation>.ts` with a `description` and an `execute`, and list it in `actions/<resource>/index.ts`.
+3. Register the resource in `actions/router.ts` and in the Resource options of `Fireflyiii.node.ts`. `test/unit/node.test.ts` fails if the two disagree, if an operation has no `action` label, or if options are not in alphabetical order.
+4. Add unit tests for the request each operation builds, and an integration test for behaviour that depends on n8n.
+5. Slices 4 to 6 need a short design note in `.claude/tasks/v2/` first.
+6. When a slice is done, write `.claude/tasks/v2/SLICE_<n>_IMPLEMENTATION_SUMMARY.md`: what exists, which checks ran with their results, what differs from the design, and what is still open.
 
-### Special Handling
-- **Transaction Splits**: Firefly III supports split transactions (multiple journals per transaction). The node handles both single and split transactions through `transactionsData` fixed collection.
-- **Pagination**: List operations support `limit` and `page` parameters through `paginationOptions` collection
-- **Comma-Separated Fields**: Helper function `parseCommaSeparatedFields()` converts comma-separated strings to arrays for tags and external URLs
-- **Boolean Query Parameters**: Firefly III expects `true`/`false` strings, not boolean types
+### Facts About n8n That Shaped the Transport
 
-## Development Best Practices
+Checked against n8n-core 3.5.5; see the design, section 7.
 
-### Adding New Operations
-
-**IMPORTANT**: Follow the established task documentation pattern located in `.claude/tasks/`:
-
-1. **Design Phase**: Create `DESIGN_[RESOURCE]_ENDPOINT.md` documenting:
-   - API endpoint analysis (all operations, parameters, response formats)
-   - File structure design
-   - Field definitions with types and constraints
-   - Execute method implementation patterns
-   - Integration points with main node file
-   - Special considerations and API quirks
-   - Testing checklist
-
-2. **Implementation Phase**: Follow the design document, then create `[RESOURCE]_IMPLEMENTATION_SUMMARY.md` documenting:
-   - Files created/modified with line counts
-   - All operations implemented
-   - Technical implementation details
-   - Build and quality verification status
-   - Testing checklist and recommendations
-   - Next steps for deployment
-
-**Reference Examples**: See `.claude/tasks/DESIGN_BILLS_ENDPOINT.md` and `.claude/tasks/BILLS_IMPLEMENTATION_SUMMARY.md` for the Bills API implementation pattern.
-
-### Implementation Steps
-1. Create or update resource file in `actions/[resource]/`
-2. Define operation in `[resource]Operations` array
-3. Add operation-specific fields to `[resource]Fields`
-4. Import and spread into main node description: `...transactionsOperations, ...transactionsFields`
-5. Implement operation logic in `execute()` method
-6. Test with actual Firefly III instance
-7. Document implementation in `.claude/tasks/` following established pattern
-
-### Field Naming Conventions
-- Use camelCase for internal field names (`transactionId`, `sourceAccount`)
-- Match Firefly III API parameter names where possible for clarity
-- Use `displayName` for user-facing labels (title case)
-- Add `hint` for additional context, `description` for explanations
-
-### Fixed Collections vs Collections
-- **Fixed Collection** (`type: 'fixedCollection'`): Use for structured data with multiple items (e.g., transaction splits)
-- **Collection** (`type: 'collection'`): Use for optional parameter grouping (e.g., filters, settings)
-
-### Error Handling
-The node relies on n8n's built-in error handling. API errors bubble up through `requestWithAuthentication`. Consider:
-- Validating required fields before API calls
-- Providing clear `description` text for complex fields
-- Using `notice` type fields for important clarifications
-
-### Testing Workflow
-1. Build: `pnpm build`
-2. Ensure n8n-dev Docker container is running with this node installed
-3. Restart container: `docker restart n8n-dev`
-4. Test operations through n8n UI
-5. Verify API responses match expected Firefly III behavior
-
-### ESLint Configuration
-The project uses n8n-specific ESLint rules via `eslint-plugin-n8n-nodes-base`. Some rules are disabled for flexibility:
-- `node-execute-block-missing-continue-on-fail` (credentials)
-- `node-resource-description-filename-against-convention` (nodes)
-- Several others for practical development
-
-Run `pnpm lintfix` to auto-fix issues before committing.
+- `httpRequestWithAuthentication` always throws its own `NodeApiError`, which cannot be re-wrapped. The transport builds a new one.
+- n8n repeats a request answered with 401 once. For OAuth2 it refreshes the token first, but only when the request throws, so `ignoreHttpStatusErrors` must not be used.
+- Redirects are never followed. n8n would forward the credential's custom headers to the redirect's host, and a redirected write would be reported as a success.
+- Only `skipSslCertificateValidation: true` turns certificate checks off.
+- A continue-on-fail item must be `{ json: { error }, pairedItem }` and nothing else, to reach the error output on every supported n8n version.
+- When a node set to continue throws, n8n passes its input items on unchanged.
 
 ## Firefly III API Gotchas
 
-### Transaction Type Handling
-Firefly III enforces strict transaction type rules:
-- **Withdrawal**: Requires source account (asset) and destination account (expense)
-- **Deposit**: Requires source account (revenue) and destination account (asset)
-- **Transfer**: Requires two asset accounts
-- **Opening Balance**: Special type for initial account balances
-
-The node exposes a `type` dropdown in transaction operations to ensure correct type selection.
-
-### Transaction Splits
-A single "transaction" in Firefly III can contain multiple "journals" (splits). When updating:
-- Use `transaction_journal_id` to target specific splits
-- Omit journal ID to create new splits
-- See [Firefly III API Special Cases](https://docs.firefly-iii.org/references/firefly-iii/api/specials/) for split update rules
-
-### Date Formats
-Firefly III expects dates in `YYYY-MM-DD` format for transaction dates and filters. The node passes dates as strings without transformation.
-
-### Query Parameters
-List operations use query parameters for filtering:
-- Empty string values are filtered out in `fireflyApiRequest()`
-- Boolean parameters must be strings (`'true'`, `'false'`)
-- Arrays (like tags) must be formatted according to API requirements
-
-### Object Group Auto-Creation and Auto-Deletion
-Object groups **cannot be created directly** through the API. Instead:
-- Create/update **bills** or **piggy banks** with `object_group_title` parameter
-- Firefly III automatically creates the object group if it doesn't exist
-- Groups **auto-delete** when no objects are linked to them anymore
-- Only **title** and **order** fields can be updated; all other fields are read-only
-
-**Example - Creating an object group via bill:**
-```typescript
-// Creating a bill with object_group_title automatically creates the group
-{
-  name: "Internet Bill",
-  amount_min: "50",
-  amount_max: "60",
-  date: "2025-01-15",
-  repeat_freq: "monthly",
-  object_group_title: "Monthly Utilities"  // Creates "Monthly Utilities" group
-}
-```
+- **Transaction types.** Withdrawal: asset → expense. Deposit: revenue → asset. Transfer: asset → asset. The API value for an opening balance is `opening-balance` on create and update, and `opening_balance` in the list filter.
+- **Splits.** One transaction holds one or more journals (splits). On update, give `transaction_journal_id` to change a split and leave it out to add one. See [Firefly III API special cases](https://docs.firefly-iii.org/references/firefly-iii/api/specials/).
+- **Dates.** `YYYY-MM-DD` for date fields; ISO 8601 with offset for the transaction date.
+- **Query parameters.** Booleans are the strings `true` and `false`. Lists are `name[]=a&name[]=b`, except `types` on autocomplete and `accounts` on export, which are one comma-separated value.
+- **Writes need `Content-Type: application/json`**, even without a body, or the server answers 415.
+- **Removed endpoints.** `/autocomplete/currencies-with-code`, `transactions-with-id` and `piggy-banks-with-balance` do not exist in newer versions. Use the plain ones.
+- **Object groups** cannot be created directly. Creating a bill or piggy bank with `object_group_title` creates the group, and a group with no members is deleted. Only `title` and `order` can be updated.
+- **Where the spec is wrong** (audit section 4.3): budget auto-period is `half_year`; piggy bank accounts use `account_id`; a currency is required on piggy bank create; `name` is not required on updates.
 
 ## Git Workflow
 
-This project uses feature branches and follows semantic versioning (currently v0.1.2). The current working branch is `v1.0` with uncommitted changes to `Fireflyiii.node.ts`.
-
-**Main branch**: `master`  
-**Current branch**: `v1.0`
-
-Recent work includes:
-- Adding pagination options to searchAll operation
-- Dependency updates and Docker development workflow improvements
+- `master`: version 1 as published. `release-1.1.1`: the last 1.x fixes, not yet tagged. `v2`: the rewrite.
+- Commits: imperative summary, small and focused. Never push unless asked.
+- Releases: `npm version <new version>`, then `git push --follow-tags`. The tag `v*.*.*` starts `.github/workflows/publish.yml`, which publishes with npm provenance; a version with a hyphen goes to the dist-tag `next`.
