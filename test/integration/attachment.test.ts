@@ -334,7 +334,7 @@ describe('Attachment: Create inside n8n', () => {
 			}
 			return attachment()(request);
 		});
-		const additionalFields = { splitJournalId: '={{ $json.split }}', title: '={{ $json.title }}' };
+		const additionalFields = { splitId: '={{ $json.split }}', title: '={{ $json.title }}' };
 		const ofTransaction = await runNode({
 			...setup({
 				operation: 'create',
@@ -382,7 +382,7 @@ describe('Attachment: Create inside n8n', () => {
 				operation: 'create',
 				attachTo: 'bill',
 				billId: picked('3'),
-				additionalFields: { splitJournalId: 'not a number', title: 'Contract' },
+				additionalFields: { splitId: 'not a number', title: 'Contract' },
 			}),
 			files: [{ data: { data: EVERY_BYTE, fileName: 'c.pdf' } }],
 		});

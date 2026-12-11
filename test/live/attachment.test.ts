@@ -406,9 +406,10 @@ describe.each(servers)('Attachment files on Firefly III $version', (server) => {
 			group_title: 'Att Up split',
 			transactions: [withdrawal('Att Up first'), withdrawal('Att Up second')],
 		});
-		journals = (await firefly.splits(transaction)).map((split) =>
-			String(split.transaction_journal_id),
-		);
+		// In the order they were created in, which is not the order of the reply.
+		journals = (await firefly.splits(transaction))
+			.map((split) => String(split.transaction_journal_id))
+			.sort((a, b) => Number(a) - Number(b));
 		other = await firefly.create('transactions', {
 			apply_rules: false,
 			transactions: [withdrawal('Att Up other')],
@@ -472,7 +473,7 @@ describe.each(servers)('Attachment files on Firefly III $version', (server) => {
 		expect(byId).toMatchObject({ attachable_type: 'Tag', attachable_id: tag });
 	});
 
-	it('attaches to the first split of a transaction, or to the one that is named', async () => {
+	it('attaches to the split of a transaction that was created first, or to the one that is named', async () => {
 		const ofTransaction = (additionalFields: Json = {}) =>
 			node('create', {
 				attachTo: 'transaction',
@@ -485,7 +486,7 @@ describe.each(servers)('Attachment files on Firefly III $version', (server) => {
 			attachable_id: journals[0],
 		});
 		const [second] = await firefly.run(
-			ofTransaction({ splitJournalId: journals[1] }),
+			ofTransaction({ splitId: journals[1] }),
 			file(PNG, 'AttUp split 2.png'),
 		);
 		expect(second).toMatchObject({
@@ -503,13 +504,13 @@ describe.each(servers)('Attachment files on Firefly III $version', (server) => {
 		// A split of another transaction is refused by the node, before a record is made.
 		const before = await firefly.run(node('getAll', { returnAll: true }));
 		const error = await firefly.fail(
-			ofTransaction({ splitJournalId: otherJournal }),
+			ofTransaction({ splitId: otherJournal }),
 			file(PNG, 'AttUp wrong split.png'),
 		);
 		expect(error.message).toBe(
-			`Split (Journal ID) ${otherJournal} is not a split of the transaction ${transaction}`,
+			`Split ID ${otherJournal} is not a split of the transaction ${transaction}`,
 		);
-		expect(error.description).toContain(journals.join(', '));
+		for (const journal of journals) expect(error.description).toContain(journal);
 		expect(await firefly.run(node('getAll', { returnAll: true }))).toHaveLength(before.length);
 	});
 

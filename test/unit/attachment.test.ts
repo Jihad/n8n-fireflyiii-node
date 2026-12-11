@@ -448,7 +448,8 @@ const creating =
 					data: {
 						id: '9',
 						attributes: {
-							transactions: [{ transaction_journal_id: '21' }, { transaction_journal_id: '22' }],
+							// Firefly III returns the splits in another order than they were created in.
+							transactions: [{ transaction_journal_id: '22' }, { transaction_journal_id: '21' }],
 						},
 					},
 				},
@@ -507,11 +508,11 @@ describe('Attachment: what the form offers for one attachment', () => {
 			required: true,
 		});
 		const additional = named('additionalFields', 'create');
-		expect(namesIn(additional)).toEqual(['fileName', 'notes', 'splitJournalId', 'title']);
+		expect(namesIn(additional)).toEqual(['fileName', 'notes', 'splitId', 'title']);
 		// The split is asked for a transaction only.
-		const split = (additional.options ?? []).find((option) => option.name === 'splitJournalId');
+		const split = (additional.options ?? []).find((option) => option.name === 'splitId');
 		expect(split).toMatchObject({
-			displayName: 'Split (Journal ID)',
+			displayName: 'Split ID',
 			displayOptions: { show: { '/attachTo': ['transaction'] } },
 		});
 		expect(namesIn(named('options', 'create'))).toEqual(['traceId']);
@@ -669,7 +670,7 @@ describe('Attachment: Create', () => {
 	});
 
 	// A file belongs to a split, which is a journal with an ID of its own.
-	it('attaches to the first split of a transaction', async () => {
+	it('attaches to the split of a transaction that was created first', async () => {
 		const { requests } = await run({
 			parameters: create({ attachTo: 'transaction', transactionId: picked('9') }),
 			files: [{ data: receipt }],
@@ -688,11 +689,11 @@ describe('Attachment: Create', () => {
 	});
 
 	it('attaches to the split that is named, when the transaction has it', async () => {
-		const parameters = (splitJournalId: unknown) =>
+		const parameters = (splitId: unknown) =>
 			create({
 				attachTo: 'transaction',
 				transactionId: picked('9'),
-				additionalFields: { splitJournalId },
+				additionalFields: { splitId },
 			});
 		for (const split of ['22', 22, ' 22 ']) {
 			const { requests } = await run({
@@ -712,18 +713,18 @@ describe('Attachment: Create', () => {
 			files: [{ data: receipt }],
 			reply: creating(),
 		});
-		expect(error.message).toBe('Split (Journal ID) 9 is not a split of the transaction 9');
-		expect(error.description).toContain('21, 22');
+		expect(error.message).toBe('Split ID 9 is not a split of the transaction 9');
+		expect(error.description).toContain('22, 21');
 		expect(sent).toEqual(['GET /transactions/9']);
 
 		expect(await refusal({ parameters: parameters('21a'), files: [{ data: receipt }] })).toBe(
-			'Split (Journal ID) must be a whole number, but got "21a"',
+			'Split ID must be a whole number, but got "21a"',
 		);
 	});
 
 	it('does not look at the split of anything but a transaction', async () => {
 		const { requests } = await run({
-			parameters: create({ additionalFields: { splitJournalId: 'x' } }),
+			parameters: create({ additionalFields: { splitId: 'x' } }),
 			files: [{ data: receipt }],
 			reply: creating(),
 		});

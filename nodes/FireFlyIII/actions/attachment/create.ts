@@ -29,7 +29,7 @@ import type { Parent } from './fields';
 
 const show = { resource: ['attachment'], operation: ['create'] };
 
-const SPLIT_LABEL = 'Split (Journal ID)';
+const SPLIT_LABEL = 'Split ID';
 
 /**
  * Which split of a transaction gets the file. A file belongs to one split,
@@ -37,12 +37,12 @@ const SPLIT_LABEL = 'Split (Journal ID)';
  */
 const splitProperty: INodeProperties = {
 	displayName: SPLIT_LABEL,
-	name: 'splitJournalId',
+	name: 'splitId',
 	type: 'string',
 	default: '',
 	placeholder: 'e.g. 42',
 	description:
-		'For a transaction with several splits: the journal ID of the split that gets the file, which is the transaction_journal_id of that split. Without it, the file is attached to the first split.',
+		'For a transaction with several splits: the ID of the split that gets the file, which Firefly III returns as transaction_journal_id. Without it, the file is attached to the split that was created first.',
 	displayOptions: { show: { '/attachTo': ['transaction'] } },
 };
 
@@ -69,7 +69,7 @@ export const description: INodeProperties[] = [
 			value: parent.value,
 			description:
 				parent.value === 'transaction'
-					? 'Attach the file to a transaction: to its first split, or to the one you name'
+					? 'Attach the file to a transaction: to the split that was created first, or to the one you name'
 					: `Attach the file to ${parent.value === 'account' ? 'an' : 'a'} ${parent.displayName.toLowerCase()}`,
 		})),
 	},
@@ -151,11 +151,11 @@ interface Target {
 	parent: Parent;
 	/** The ID of the record, or the name or ID of a tag. */
 	record: string;
-	/** For a transaction: the journal ID in Split (Journal ID). */
+	/** For a transaction: the journal ID in Split ID. */
 	split?: string;
 }
 
-/** The journal ID in Split (Journal ID). `undefined` when the field was not added or is empty. */
+/** The journal ID in Split ID. `undefined` when the field was not added or is empty. */
 function asSplit(
 	context: IExecuteFunctions,
 	value: unknown,
@@ -170,7 +170,7 @@ function asSplit(
 		{
 			itemIndex,
 			description:
-				'A journal ID is the transaction_journal_id of a split, as Get returns it for the transaction.',
+				'A split ID is the transaction_journal_id of a split, as Get returns it for the transaction.',
 		},
 	);
 }
@@ -191,9 +191,7 @@ function readTarget(
 		parent,
 		record: readRecordId(context, parameter, itemIndex, displayName),
 		split:
-			parent.value === 'transaction'
-				? asSplit(context, additional.splitJournalId, itemIndex)
-				: undefined,
+			parent.value === 'transaction' ? asSplit(context, additional.splitId, itemIndex) : undefined,
 	};
 }
 
