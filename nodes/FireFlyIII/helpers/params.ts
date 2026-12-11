@@ -140,6 +140,54 @@ export function readCollection(
 	return isPlainObject(value) ? value : {};
 }
 
+/** The parsed text, or `undefined` when it is not JSON. `null` is valid JSON, so it is wrapped. */
+function parseJson(text: string): { value: unknown } | undefined {
+	try {
+		return { value: JSON.parse(text) };
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+ * Reads a JSON parameter that holds a list of objects, given as text or as the
+ * result of an expression. One object alone counts as a list of one. Empty
+ * when nothing was entered.
+ */
+export function readJsonList(
+	context: IExecuteFunctions,
+	name: string,
+	itemIndex: number,
+	label: string,
+	example: string,
+): IDataObject[] {
+	const raw: unknown = context.getNodeParameter(name, itemIndex, '');
+	let value = raw;
+	if (typeof raw === 'string') {
+		if (raw.trim() === '') return [];
+		const parsed = parseJson(raw);
+		if (parsed === undefined) {
+			throw fail(
+				context,
+				itemIndex,
+				`${label} is not valid JSON`,
+				`It must be a list of objects, for example ${example}.`,
+			);
+		}
+		value = parsed.value;
+	}
+
+	const list: unknown[] = isPlainObject(value) ? [value] : Array.isArray(value) ? value : [];
+	if ((!Array.isArray(value) && !isPlainObject(value)) || !list.every(isPlainObject)) {
+		throw fail(
+			context,
+			itemIndex,
+			`${label} must be a list of objects, but got ${describe(value)}`,
+		);
+	}
+	return list;
+}
+
 /**
  * Resolves Return All and Limit. `undefined` means every record.
  */

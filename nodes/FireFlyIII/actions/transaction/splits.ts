@@ -3,7 +3,7 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import type { ShowFor } from '../../helpers/descriptions';
 import { asRecordId } from '../../helpers/locators';
-import { describe, isPlainObject, readString } from '../../helpers/params';
+import { describe, isPlainObject, readJsonList, readString } from '../../helpers/params';
 import { toAmount, toList } from '../../helpers/values';
 
 /**
@@ -78,15 +78,6 @@ function fail(
 	return new NodeOperationError(context.getNode(), message, { itemIndex, description });
 }
 
-/** The parsed text, or `undefined` when it is not JSON. `null` is valid JSON, so it is wrapped. */
-function parseJson(text: string): { value: unknown } | undefined {
-	try {
-		return { value: JSON.parse(text) };
-	} catch {
-		return undefined;
-	}
-}
-
 /**
  * A split given as JSON is sent as it is, in the API's own field names. Only
  * what JSON cannot express the way Firefly III wants it is converted: an
@@ -118,30 +109,13 @@ function normalizeJsonSplit(
 
 /** Reads Splits (JSON): a list of objects, as text or as the result of an expression. */
 export function readJsonSplits(context: IExecuteFunctions, itemIndex: number): IDataObject[] {
-	const raw: unknown = context.getNodeParameter('splitsJson', itemIndex, '');
-	let value = raw;
-	if (typeof raw === 'string') {
-		if (raw.trim() === '') return [];
-		const parsed = parseJson(raw);
-		if (parsed === undefined) {
-			throw fail(
-				context,
-				itemIndex,
-				'Splits (JSON) is not valid JSON',
-				'It must be a list of objects, for example [{ "amount": "12.50", "description": "Groceries" }].',
-			);
-		}
-		value = parsed.value;
-	}
-
-	const list: unknown[] = isPlainObject(value) ? [value] : Array.isArray(value) ? value : [];
-	if ((!Array.isArray(value) && !isPlainObject(value)) || !list.every(isPlainObject)) {
-		throw fail(
-			context,
-			itemIndex,
-			`Splits (JSON) must be a list of objects, but got ${describe(value)}`,
-		);
-	}
+	const list = readJsonList(
+		context,
+		'splitsJson',
+		itemIndex,
+		'Splits (JSON)',
+		'[{ "amount": "12.50", "description": "Groceries" }]',
+	);
 	return list.map((split, index) => normalizeJsonSplit(context, split, itemIndex, index + 1));
 }
 
