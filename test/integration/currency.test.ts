@@ -103,7 +103,11 @@ describe('Currency: Delete inside n8n', () => {
 		);
 		const run = await runNode(setup({ operation: 'delete', currencyCode: picked('T4A') }));
 		expect(run.error).toBeUndefined();
-		expect(sent()).toEqual(['GET /api/v1/exchange-rates', 'DELETE /api/v1/currencies/T4A']);
+		expect(sent()).toEqual([
+			'GET /api/v1/currencies/T4A',
+			'GET /api/v1/exchange-rates',
+			'DELETE /api/v1/currencies/T4A',
+		]);
 		expect(run.items?.map((item) => item.json)).toEqual([{ deleted: true }]);
 	});
 });

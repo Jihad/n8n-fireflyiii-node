@@ -39,8 +39,14 @@ export const description: INodeProperties[] = [
  * disable a currency: the primary one, one in use, or the only enabled one.
  * The transport would take that reply for one from a proxy.
  */
-function explainRefusal(context: IExecuteFunctions, error: unknown, itemIndex: number): unknown {
+function explainRefusal(
+	context: IExecuteFunctions,
+	error: unknown,
+	body: IDataObject,
+	itemIndex: number,
+): unknown {
 	if (!(error instanceof NodeApiError) || error.httpCode !== '409') return error;
+	if (body.enabled !== false) return error;
 	const message = 'Firefly III refused to disable the currency (HTTP 409)';
 	return new NodeApiError(
 		context.getNode(),
@@ -86,7 +92,7 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 			traceId: asTraceId(this, options.traceId, itemIndex),
 		});
 	} catch (error) {
-		const explained = explainRefusal(this, error, itemIndex);
+		const explained = explainRefusal(this, error, body, itemIndex);
 		throw explained;
 	}
 	return [isPlainObject(reply.data) ? simplifyRecord(reply.data) : reply];

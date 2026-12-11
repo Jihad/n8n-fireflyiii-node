@@ -366,6 +366,16 @@ describe('Currency: Update', () => {
 		expect(httpCode).toBe('409');
 	});
 
+	it('does not take a 409 to another update for that refusal', async () => {
+		const { message } = await failing({
+			parameters: update({ name: 'Euro' }),
+			reply: () => {
+				throw httpError(409, { message: 'Something else is in the way.' });
+			},
+		});
+		expect(message).not.toContain('refused to disable');
+	});
+
 	it('passes other errors on as they are', async () => {
 		const { message } = await failing({
 			parameters: update({ name: 'Euro' }),
@@ -382,20 +392,45 @@ describe('Currency: Update', () => {
 
 describe('Currency: Delete', () => {
 	const remove = params('delete', { currencyCode: picked('T4A', 'code') });
+	const READ = `GET ${API}/currencies/T4A`;
+	const RATES = `GET ${API}/exchange-rates?limit=100&page=1`;
+	/** Answers the read of the currency, and leaves the other requests to `rest`. */
+	const server =
+		(rest: NonNullable<FakeSetup['reply']>): FakeSetup['reply'] =>
+		(request, index) =>
+			index === 0
+				? { body: { data: record('9', { code: 'T4A', name: 'Test' }) } }
+				: rest(request, index - 1);
 
 	it('deletes a currency that no exchange rate names', async () => {
 		const { json, requests } = await run({
 			parameters: remove,
-			reply: (_request, index) =>
+			reply: server((_request, index) =>
 				index === 0
 					? onePage(rate('1', 'EUR', 'USD'), rate('2', 'T4AX', 'EUR'))
 					: { statusCode: 204, body: '' },
+			),
 		});
-		expect(requests.map((request) => [request.options.method, request.options.url])).toEqual([
-			['GET', `${API}/exchange-rates?limit=100&page=1`],
-			['DELETE', `${API}/currencies/T4A`],
+		expect(requests.map((request) => `${request.options.method} ${request.options.url}`)).toEqual([
+			READ,
+			RATES,
+			`DELETE ${API}/currencies/T4A`,
 		]);
 		expect(json).toEqual([{ deleted: true }]);
+	});
+
+	// A database that does not tell upper case from lower case deletes T4A when
+	// it is asked for t4a, and the rates name T4A.
+	it('looks for the rates of the code as Firefly III has it', async () => {
+		const { message, sent } = await failing({
+			parameters: params('delete', { currencyCode: picked('t4a', 'code') }),
+			reply: (request, index) =>
+				index === 0
+					? { body: { data: record('9', { code: 'T4A', name: 'Test' }) } }
+					: onePage(rate('5', 'T4A', 'EUR')),
+		});
+		expect(sent).toEqual([`GET ${API}/currencies/t4a`, RATES]);
+		expect(message).toBe('The currency T4A has 1 exchange rate, so it was not deleted');
 	});
 
 	it.each([
@@ -404,10 +439,10 @@ describe('Currency: Delete', () => {
 	])('refuses a currency that a rate converts %s', async (_end, found) => {
 		const { message, description, sent } = await failing({
 			parameters: remove,
-			reply: () => onePage(rate('1', 'EUR', 'USD'), found),
+			reply: server(() => onePage(rate('1', 'EUR', 'USD'), found)),
 		});
 		// Firefly III would keep the rate, and answer 500 to every list of rates after.
-		expect(sent).toEqual([`GET ${API}/exchange-rates?limit=100&page=1`]);
+		expect(sent).toEqual([READ, RATES]);
 		expect(message).toBe('The currency T4A has 1 exchange rate, so it was not deleted');
 		expect(description).toContain('Exchange Rate > Delete');
 	});
@@ -415,7 +450,7 @@ describe('Currency: Delete', () => {
 	it('reads every page of rates before it decides', async () => {
 		const { message } = await failing({
 			parameters: remove,
-			reply: (_request, index) => ({
+			reply: server((_request, index) => ({
 				body: {
 					data:
 						index === 0
@@ -423,7 +458,7 @@ describe('Currency: Delete', () => {
 							: [rate('2', 'T4A', 'USD'), rate('3', 'USD', 'T4A')],
 					meta: { pagination: { current_page: index + 1, total_pages: 2 } },
 				},
-			}),
+			})),
 		});
 		expect(message).toBe('The currency T4A has 2 exchange rates, so it was not deleted');
 	});
