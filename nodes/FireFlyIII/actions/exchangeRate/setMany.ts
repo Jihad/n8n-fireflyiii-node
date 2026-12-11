@@ -12,7 +12,14 @@ import {
 	readOption,
 } from '../../helpers/params';
 import { apiRequest } from '../../transport';
-import { asPlainDate, currencyPicker, dateField, rateField, readFrom, readTo } from './fields';
+import {
+	asPlainDate,
+	currencyPicker,
+	dateField,
+	rateField,
+	readFrom,
+	readOtherCurrency,
+} from './fields';
 
 const show = { resource: ['exchangeRate'], operation: ['setMany'] };
 
@@ -178,7 +185,7 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 		path = ['exchange-rates', 'by-date', date];
 		body = { from, rates };
 	} else {
-		const to = readTo(this, itemIndex);
+		const to = readOtherCurrency(this, itemIndex, from);
 		const entries = readEntries(this, 'ratesByDate', itemIndex);
 		path = ['exchange-rates', 'by-currencies', from, to];
 		// The body is the list itself: one key per day.

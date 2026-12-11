@@ -238,6 +238,8 @@ describe('Exchange Rate: Create', () => {
 		[{ date: '2026-13-01' }, 'Date must be a date, but got "2026-13-01"'],
 		[{ date: '2026-02-30' }, 'Date must be a date, but got "2026-02-30"'],
 		[{ date: 'soon' }, 'Date must be a date, but got "soon"'],
+		// Firefly III would store a rate from a currency to itself.
+		[{ toCurrency: picked('EUR', 'code') }, 'From Currency and To Currency are both EUR'],
 	])('refuses %j before anything is sent', async (given, message) => {
 		expect(await refusal({ parameters: create(given) })).toBe(message);
 	});
@@ -328,6 +330,19 @@ describe('Exchange Rate: Delete', () => {
 		});
 		expect(options).toMatchObject({ method: 'DELETE', url: `${API}/exchange-rates/31` });
 		expect(json).toEqual([{ deleted: true }]);
+	});
+
+	// Such a rate can exist, so it must be possible to remove it.
+	it('takes a pair of one currency, which Create refuses', async () => {
+		const { options } = await run({
+			parameters: params('delete', {
+				exchangeRateDeleteBy: 'pair',
+				fromCurrency: picked('T4A', 'code'),
+				toCurrency: picked('T4A'),
+			}),
+			reply: () => ({ statusCode: 204, body: '' }),
+		});
+		expect(options).toMatchObject({ method: 'DELETE', url: `${API}/exchange-rates/T4A/T4A` });
 	});
 
 	it('deletes the rates of one direction of a pair, with no date', async () => {
@@ -442,6 +457,11 @@ describe('Exchange Rate: Set Many', () => {
 			'no To currency',
 			byPair([{ date: '2026-03-01', rate: '1' }], { toCurrency: picked('') }),
 			'To Currency is required',
+		],
+		[
+			'a pair of one currency',
+			byPair([{ date: '2026-03-01', rate: '1' }], { toCurrency: picked('EUR', 'code') }),
+			'From Currency and To Currency are both EUR',
 		],
 		[
 			'a day twice',

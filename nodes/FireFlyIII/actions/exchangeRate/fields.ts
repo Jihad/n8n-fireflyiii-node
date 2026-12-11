@@ -72,6 +72,28 @@ export function readTo(context: IExecuteFunctions, itemIndex: number): string {
 	return readLocatorText(context, 'toCurrency', itemIndex, 'To Currency');
 }
 
+/**
+ * The second currency of a rate that is about to be stored. Given a pair,
+ * Firefly III stores a rate from a currency to itself (6.4.0 and 6.7.17), so
+ * that is refused here. Get Many and Delete still take such a pair, to find
+ * and remove a rate of that kind.
+ */
+export function readOtherCurrency(
+	context: IExecuteFunctions,
+	itemIndex: number,
+	from: string,
+): string {
+	const to = readTo(context, itemIndex);
+	if (to === from) {
+		throw new NodeOperationError(
+			context.getNode(),
+			`From Currency and To Currency are both ${from}`,
+			{ itemIndex, description: 'An exchange rate is between two currencies.' },
+		);
+	}
+	return to;
+}
+
 /** There is no list of rates to pick from, so a rate is named by its ID. */
 export function rateIdProperty(show: ShowFor): INodeProperties {
 	return {

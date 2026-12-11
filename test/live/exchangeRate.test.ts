@@ -95,6 +95,30 @@ describe.each(servers)('Exchange Rate on Firefly III $version', (server) => {
 			]);
 		});
 
+		it('refuses a rate from a currency to itself, which Firefly III would store', async () => {
+			const error = await refused({
+				operation: 'create',
+				fromCurrency: code('T4Z'),
+				toCurrency: code('T4Z'),
+				rate: '1',
+				date: '2026-05-04',
+			});
+			expect(error.message).toBe('From Currency and To Currency are both T4Z');
+			expect(await pair('T4Z', 'T4Z')).toEqual([]);
+
+			// What the node guards against.
+			await stored('T4Z', 'T4Z', '1', '2026-05-04');
+			expect(summary(await pair('T4Z', 'T4Z'))).toEqual([['T4Z', 'T4Z', 1, '2026-05-04']]);
+			// Delete takes such a pair, so that a rate of this kind can be removed.
+			await rates({
+				operation: 'delete',
+				exchangeRateDeleteBy: 'pair',
+				fromCurrency: code('T4Z'),
+				toCurrency: code('T4Z'),
+			});
+			expect(await pair('T4Z', 'T4Z')).toEqual([]);
+		});
+
 		it('passes on why Firefly III refused a rate', async () => {
 			const lower = await refused({
 				operation: 'create',

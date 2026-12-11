@@ -6,7 +6,14 @@ import type { Field } from '../../helpers/fields';
 import { simplifyRecord } from '../../helpers/output';
 import { asTraceId, isPlainObject, readCollection } from '../../helpers/params';
 import { apiRequest } from '../../transport';
-import { asPlainDate, currencyPicker, dateField, rateField, readFrom, readTo } from './fields';
+import {
+	asPlainDate,
+	currencyPicker,
+	dateField,
+	rateField,
+	readFrom,
+	readOtherCurrency,
+} from './fields';
 
 const show = { resource: ['exchangeRate'], operation: ['create'] };
 
@@ -37,7 +44,7 @@ export const description: INodeProperties[] = [
 
 export async function execute(this: IExecuteFunctions, itemIndex: number): Promise<IDataObject[]> {
 	const from = readFrom(this, itemIndex);
-	const to = readTo(this, itemIndex);
+	const to = readOtherCurrency(this, itemIndex, from);
 	const body = fieldsToBody(this, readFieldValues(this, [rate], itemIndex), [rate], itemIndex, {
 		clearEmpty: false,
 	});
