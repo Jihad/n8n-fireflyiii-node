@@ -35,7 +35,7 @@ Pre-releases are published under the npm dist-tag `next`. Only the System resour
 
 - Every action name of version 1. `MIGRATION.md` will list the new name of each one.
 
-## 1.1.1 (not yet published)
+## 1.1.1 (2026-12-11)
 
 ### Fixed
 
