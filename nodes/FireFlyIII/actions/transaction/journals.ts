@@ -33,7 +33,7 @@ export async function journalIdsOf(
 		const raw: unknown = isPlainObject(split) ? split.transaction_journal_id : undefined;
 		const id =
 			typeof raw === 'string' || typeof raw === 'number'
-				? asRecordId(context, String(raw), itemIndex, 'Journal ID')
+				? asRecordId(context, String(raw), itemIndex, 'Split')
 				: undefined;
 		if (id !== undefined) ids.push(id);
 	}
@@ -48,10 +48,15 @@ export async function journalIdsOf(
 }
 
 /**
- * The journal of a transaction that an operation works on: the one of its
- * first split, or the one that was asked for when the transaction has it.
+ * The journal of a transaction that an operation works on: the one of the
+ * split that was created first, or the one that was asked for when the
+ * transaction has it.
  *
- * @param wanted A journal ID the user gave, for a transaction with several splits.
+ * The first is the one with the lowest ID, not the first in the reply: Firefly
+ * III returns the splits in another order than they were created in (seen on
+ * 6.4.0 and 6.7.17).
+ *
+ * @param wanted A split ID the user gave, for a transaction with several splits.
  * @param label The name of the field that holds `wanted`, for the error.
  */
 export async function journalOf(
@@ -63,14 +68,16 @@ export async function journalOf(
 	label: string,
 ): Promise<string> {
 	const ids = await journalIdsOf(context, transactionId, itemIndex, traceId);
-	if (wanted === undefined) return ids[0];
+	if (wanted === undefined) {
+		return ids.reduce((first, id) => (Number(id) < Number(first) ? id : first));
+	}
 	if (ids.includes(wanted)) return wanted;
 	throw new NodeOperationError(
 		context.getNode(),
 		`${label} ${wanted} is not a split of the transaction ${transactionId}`,
 		{
 			itemIndex,
-			description: `The transaction has the ${ids.length === 1 ? 'journal ID' : 'journal IDs'} ${ids.join(', ')}. A journal ID is the transaction_journal_id of a split, not the ID of the transaction.`,
+			description: `The transaction has the ${ids.length === 1 ? 'split' : 'splits'} ${ids.join(', ')}. A split ID is the transaction_journal_id of a split, not the ID of the transaction.`,
 		},
 	);
 }

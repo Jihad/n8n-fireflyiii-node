@@ -10,7 +10,8 @@ import { journalOf } from '../transaction/journals';
 /**
  * A link joins two journals (splits), not two transactions. The node takes
  * the transactions, as everywhere else, and looks up the journal: the one of
- * the first split, or the one a Split field names. See `../transaction/journals.ts`.
+ * the split that was created first, or the one a Split ID field names. See
+ * `../transaction/journals.ts`.
  *
  * The two sides read with a phrase of the link type: the inward transaction
  * "is (partially) refunded by" the outward one, which "(partially) refunds" it.
@@ -73,20 +74,20 @@ export function transactionPicker(side: Side, show?: ShowFor): INodeProperties {
 	});
 }
 
-/** The Split field of one side: a journal ID, for a transaction with several splits. */
+/** The Split ID field of one side, for a transaction with several splits. */
 export function splitProperty(side: Side): INodeProperties {
 	return {
-		displayName: `${SIDE_LABEL[side]} Split (Journal ID)`,
-		name: `${side}JournalId`,
+		displayName: `${SIDE_LABEL[side]} Split ID`,
+		name: `${side}SplitId`,
 		type: 'string',
 		default: '',
 		placeholder: 'e.g. 17',
-		description: `For an ${side} transaction with several splits: the transaction_journal_id of the split to link. Without it, the first split is linked.`,
+		description: `For an ${side} transaction with several splits: the ID of the split to link, which Firefly III returns as transaction_journal_id. Without it, the split that was created first is linked.`,
 	};
 }
 
-/** The label of a Split field, for errors. */
-export const splitLabel = (side: Side) => `${SIDE_LABEL[side]} Split (Journal ID)`;
+/** The label of a Split ID field, for errors. */
+export const splitLabel = (side: Side) => `${SIDE_LABEL[side]} Split ID`;
 
 /** One side of a link as the user gave it: a transaction and, maybe, one of its journals. */
 export interface SideReference {
@@ -109,12 +110,12 @@ export function readSide(
 ): SideReference | undefined {
 	const label = `${SIDE_LABEL[side]} Transaction`;
 	const transactionId = asRecordId(context, transaction, itemIndex, label);
-	const wanted = asRecordId(context, split, itemIndex, splitLabel(side));
+	const wanted = asRecordId(context, split, itemIndex, `${SIDE_LABEL[side]} Split`);
 	if (transactionId === undefined) {
 		if (wanted === undefined) return undefined;
 		throw new NodeOperationError(context.getNode(), `${splitLabel(side)} needs ${label} as well`, {
 			itemIndex,
-			description: `A link names its journals, not their transactions, so the split is looked up in the transaction you give. Add ${label}.`,
+			description: `A link names the splits it joins, not their transactions, so the split is looked up in the transaction you give. Add ${label}.`,
 		});
 	}
 	return { side, transactionId, wanted };
@@ -137,8 +138,8 @@ export function readRequiredSide(
 }
 
 /**
- * The journal of one side: the transaction's first, or the one its Split
- * field names when the transaction has it. One read of the transaction.
+ * The journal of one side: the one that was created first, or the one its
+ * Split ID field names when the transaction has it. One read of the transaction.
  */
 export async function journalOfSide(
 	context: IExecuteFunctions,
@@ -157,13 +158,13 @@ export async function journalOfSide(
 }
 
 /**
- * Example fields for Selected Fields. `inward_id` and `outward_id` are journal
+ * Example fields for Selected Fields. `inward_id` and `outward_id` are split
  * IDs, the `transaction_journal_id` of a split.
  */
 export const LINK_EXAMPLE_FIELDS = 'link_type_id,inward_id,outward_id';
 
 export const LINK_FIELDS_DESCRIPTION =
-	'Comma-separated names of the fields to return. The ID is always included. inward_id and outward_id are journal IDs: the transaction_journal_id of a split, not the ID of a transaction.';
+	'Comma-separated names of the fields to return. The ID is always included. inward_id and outward_id are split IDs: the transaction_journal_id of a split, not the ID of a transaction.';
 
 /** There is no list of links to pick from, so a link is named by its ID. */
 export function linkIdProperty(show: ShowFor): INodeProperties {

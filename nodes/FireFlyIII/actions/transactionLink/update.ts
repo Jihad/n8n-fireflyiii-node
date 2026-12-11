@@ -34,7 +34,7 @@ export const description: INodeProperties[] = [
 		placeholder: 'Add field',
 		default: {},
 		description:
-			'Only the fields you add are changed. Notes you add and leave empty are removed. A Split field is taken only together with its transaction.',
+			'Only the fields you add are changed. Notes you add and leave empty are removed. A Split ID is taken only together with its transaction.',
 		displayOptions: { show },
 		options: [
 			...fieldProperties(UPDATE_FIELDS),
@@ -69,7 +69,7 @@ function changedSide(
 		context,
 		side,
 		updates[transactionKey],
-		updates[`${side}JournalId`],
+		updates[`${side}SplitId`],
 		itemIndex,
 	);
 	if (reference === undefined && has(updates, transactionKey)) {

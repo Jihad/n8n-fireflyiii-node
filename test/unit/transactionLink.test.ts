@@ -148,9 +148,9 @@ describe('Transaction Link: what the form offers', () => {
 			expect(picker?.modes?.[0].typeOptions?.searchListMethod).toBe(method);
 		}
 		expect(namesOf(parameters('create', 'additionalFields'))).toEqual([
-			'inwardJournalId',
+			'inwardSplitId',
 			'notes',
-			'outwardJournalId',
+			'outwardSplitId',
 		]);
 	});
 
@@ -158,11 +158,11 @@ describe('Transaction Link: what the form offers', () => {
 		expect(namesOf(parameters('update'))).toEqual(['transactionLinkId', 'updateFields', 'options']);
 		const fields = parameters('update', 'updateFields');
 		expect(fields.map((field) => field.displayName)).toEqual([
-			'Inward Split (Journal ID)',
+			'Inward Split ID',
 			'Inward Transaction',
 			'Link Type',
 			'Notes',
-			'Outward Split (Journal ID)',
+			'Outward Split ID',
 			'Outward Transaction',
 		]);
 		for (const field of fields.filter((entry) => entry.type === 'resourceLocator')) {
@@ -190,10 +190,10 @@ describe('Transaction Link: what the form offers', () => {
 		});
 	});
 
-	it('says that inward_id and outward_id are journal IDs', () => {
+	it('says that inward_id and outward_id are split IDs', () => {
 		for (const operation of ['get', 'getAll']) {
 			expect(named(operation, 'fields')?.description, operation).toContain(
-				'inward_id and outward_id are journal IDs',
+				'inward_id and outward_id are split IDs',
 			);
 		}
 	});
@@ -220,7 +220,7 @@ describe('Transaction Link: Create', () => {
 			...rest,
 		});
 
-	it('reads each transaction, then links the journal of its first split', async () => {
+	it('reads each transaction, then links the split of each that was created first', async () => {
 		const { json, requests, sent } = await run({ parameters: create(), reply: server() });
 		expect(sent).toEqual([
 			`GET ${API}/transactions/1`,
@@ -245,12 +245,12 @@ describe('Transaction Link: Create', () => {
 		]);
 	});
 
-	it('links the split named by its journal ID, and sends the notes', async () => {
+	it('links the split named by its ID, and sends the notes', async () => {
 		const { requests } = await run({
 			parameters: create({
 				inwardTransaction: picked('2'),
 				outwardTransaction: picked('1'),
-				additionalFields: { outwardJournalId: '12', notes: 'Refund of the second item' },
+				additionalFields: { outwardSplitId: '12', notes: 'Refund of the second item' },
 			}),
 			reply: server(),
 		});
@@ -272,11 +272,11 @@ describe('Transaction Link: Create', () => {
 
 	it('refuses a split that is not one of the transaction, before the link is sent', async () => {
 		const { context, requests } = fakeExecute({
-			parameters: create({ additionalFields: { inwardJournalId: '1' } }),
+			parameters: create({ additionalFields: { inwardSplitId: '1' } }),
 			reply: server(),
 		});
 		const error = await failure(router.call(context));
-		expect(error.message).toBe('Inward Split (Journal ID) 1 is not a split of the transaction 1');
+		expect(error.message).toBe('Inward Split ID 1 is not a split of the transaction 1');
 		expect(sentOf(requests)).toEqual([`GET ${API}/transactions/1`]);
 	});
 
@@ -286,8 +286,8 @@ describe('Transaction Link: Create', () => {
 		[{ outwardTransaction: picked('') }, 'Outward Transaction is required'],
 		[{ linkType: picked('Refund', 'id') }, 'Link Type ID must be a whole number, but got "Refund"'],
 		[
-			{ additionalFields: { outwardJournalId: 'first' } },
-			'Outward Split (Journal ID) ID must be a whole number, but got "first"',
+			{ additionalFields: { outwardSplitId: 'first' } },
+			'Outward Split ID must be a whole number, but got "first"',
 		],
 	])('refuses %j before anything is sent', async (given, message) => {
 		expect(await refusal({ parameters: create(given) })).toBe(message);
@@ -470,7 +470,7 @@ describe('Transaction Link: Update', () => {
 
 	it('reads a transaction that changes, after the link, and takes the split asked for', async () => {
 		const { requests, sent } = await run({
-			parameters: update({ inwardTransaction: picked('1'), inwardJournalId: '12' }),
+			parameters: update({ inwardTransaction: picked('1'), inwardSplitId: '12' }),
 			reply: server(),
 		});
 		expect(sent).toEqual([
@@ -509,7 +509,7 @@ describe('Transaction Link: Update', () => {
 	])('refuses a side that would join the two splits of another link %s', async (_way, joins) => {
 		// Firefly III stores that on update when one side changes, though it refuses it on create.
 		const { context, requests } = fakeExecute({
-			parameters: update({ outwardTransaction: picked('1'), outwardJournalId: '12' }),
+			parameters: update({ outwardTransaction: picked('1'), outwardSplitId: '12' }),
 			reply: server((url) =>
 				url.includes('/transaction-journals/11/') ? page([link('5'), link('8', joins)]) : undefined,
 			),
@@ -535,10 +535,10 @@ describe('Transaction Link: Update', () => {
 		[{}, 'Add at least one field to Update Fields'],
 		[{ linkType: picked('') }, 'Link Type cannot be empty'],
 		[{ inwardTransaction: picked('') }, 'Inward Transaction cannot be empty'],
-		[{ outwardJournalId: '12' }, 'Outward Split (Journal ID) needs Outward Transaction as well'],
+		[{ outwardSplitId: '12' }, 'Outward Split ID needs Outward Transaction as well'],
 		[
-			{ outwardTransaction: picked(''), outwardJournalId: '12' },
-			'Outward Split (Journal ID) needs Outward Transaction as well',
+			{ outwardTransaction: picked(''), outwardSplitId: '12' },
+			'Outward Split ID needs Outward Transaction as well',
 		],
 	])('refuses %j before anything is sent', async (given, message) => {
 		expect(await refusal({ parameters: update(given) })).toBe(message);

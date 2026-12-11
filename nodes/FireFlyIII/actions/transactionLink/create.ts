@@ -58,14 +58,14 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 		this,
 		'inward',
 		this.getNodeParameter('inwardTransaction', itemIndex, ''),
-		additional.inwardJournalId,
+		additional.inwardSplitId,
 		itemIndex,
 	);
 	const outward = readRequiredSide(
 		this,
 		'outward',
 		this.getNodeParameter('outwardTransaction', itemIndex, ''),
-		additional.outwardJournalId,
+		additional.outwardSplitId,
 		itemIndex,
 	);
 

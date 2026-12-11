@@ -47,9 +47,10 @@ describe('journalIdsOf', () => {
 });
 
 describe('journalOf', () => {
-	it('takes the first split when none was asked for', async () => {
-		const { context } = fakeExecute({ reply: () => transaction('12', '13') });
-		expect(await journalOf(context, '5', undefined, 0, undefined, 'Split')).toBe('12');
+	it('takes the split that was created first when none was asked for', async () => {
+		// Firefly III returns the splits in another order than they were created in.
+		const { context } = fakeExecute({ reply: () => transaction('13', '9', '12') });
+		expect(await journalOf(context, '5', undefined, 0, undefined, 'Split ID')).toBe('9');
 	});
 
 	it('takes the split that was asked for', async () => {
@@ -59,14 +60,14 @@ describe('journalOf', () => {
 
 	it('refuses a journal the transaction does not have, and names the ones it has', async () => {
 		const { context } = fakeExecute({ reply: () => transaction('12', '13') });
-		const error = await failure(journalOf(context, '5', '5', 0, undefined, 'Inward Split'));
-		expect(error.message).toBe('Inward Split 5 is not a split of the transaction 5');
+		const error = await failure(journalOf(context, '5', '5', 0, undefined, 'Inward Split ID'));
+		expect(error.message).toBe('Inward Split ID 5 is not a split of the transaction 5');
 		expect(error.description).toBe(
-			'The transaction has the journal IDs 12, 13. A journal ID is the transaction_journal_id of a split, not the ID of the transaction.',
+			'The transaction has the splits 12, 13. A split ID is the transaction_journal_id of a split, not the ID of the transaction.',
 		);
 
 		const single = fakeExecute({ reply: () => transaction('12') });
 		const other = await failure(journalOf(single.context, '5', '9', 0, undefined, 'Split'));
-		expect(other.description).toContain('The transaction has the journal ID 12.');
+		expect(other.description).toContain('The transaction has the split 12.');
 	});
 });

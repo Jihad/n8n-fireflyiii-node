@@ -16,7 +16,7 @@ interface Link {
 	notes: string | null;
 }
 
-/** A transaction made for a test: its ID and the journal IDs of its splits, as the API orders them. */
+/** A transaction made for a test: its ID and the IDs of its splits, in the order they were created in. */
 interface Made {
 	id: string;
 	journals: string[];
@@ -50,9 +50,10 @@ describe.each(servers)('Transaction Link on Firefly III $version', (server) => {
 				destination_name: 'Lnk Shop',
 			})),
 		});
-		const journals = (await firefly.splits(id)).map((split) =>
-			String(split.transaction_journal_id),
-		);
+		// The API returns the splits in another order than they were created in.
+		const journals = (await firefly.splits(id))
+			.map((split) => String(split.transaction_journal_id))
+			.sort((a, b) => Number(a) - Number(b));
 		return { id, journals };
 	}
 
@@ -203,15 +204,15 @@ describe.each(servers)('Transaction Link on Firefly III $version', (server) => {
 		});
 
 		describe('a transaction with two splits', () => {
-			it('links the first split without the option, and the one named with it', async () => {
+			it('links the split that was created first without the option, and the one named with it', async () => {
 				const split = await transaction(2);
 				const [one, two] = [await transaction(), await transaction()];
 				const first = await created(split, one);
 				expect(first).toMatchObject({ inward_id: split.journals[0] });
-				const second = await created(one, split, '1', { outwardJournalId: split.journals[1] });
+				const second = await created(one, split, '1', { outwardSplitId: split.journals[1] });
 				expect(second).toMatchObject({ inward_id: one.journals[0], outward_id: split.journals[1] });
 				// The other split's journal is free: it can be linked to `one` once more.
-				const third = await created(split, two, '3', { inwardJournalId: split.journals[1] });
+				const third = await created(split, two, '3', { inwardSplitId: split.journals[1] });
 				expect(third).toMatchObject({ inward_id: split.journals[1] });
 				expect(await linksOf(split)).toEqual(
 					[first.id, second.id, third.id].map(String).sort((a, b) => Number(a) - Number(b)),
@@ -226,10 +227,10 @@ describe.each(servers)('Transaction Link on Firefly III $version', (server) => {
 					linkType: picked('1'),
 					inwardTransaction: picked(split.id),
 					outwardTransaction: picked(other.id),
-					additionalFields: { inwardJournalId: other.journals[0] },
+					additionalFields: { inwardSplitId: other.journals[0] },
 				});
 				expect(error.message).toBe(
-					`Inward Split (Journal ID) ${other.journals[0]} is not a split of the transaction ${split.id}`,
+					`Inward Split ID ${other.journals[0]} is not a split of the transaction ${split.id}`,
 				);
 				expect(await linksOf(other)).toEqual([]);
 			});
@@ -237,7 +238,7 @@ describe.each(servers)('Transaction Link on Firefly III $version', (server) => {
 			it('links two splits of the same transaction, and lists the link once', async () => {
 				const split = await transaction(2);
 				const record = await created(split, split, '1', {
-					outwardJournalId: split.journals[1],
+					outwardSplitId: split.journals[1],
 				});
 				expect(record).toMatchObject({
 					inward_id: split.journals[0],
@@ -337,7 +338,7 @@ describe.each(servers)('Transaction Link on Firefly III $version', (server) => {
 			const split = await transaction(2);
 			await update(id, {
 				outwardTransaction: picked(split.id),
-				outwardJournalId: split.journals[1],
+				outwardSplitId: split.journals[1],
 			});
 			expect(await stored(id)).toEqual({ ...before, outward_id: split.journals[1] });
 		});
@@ -354,9 +355,9 @@ describe.each(servers)('Transaction Link on Firefly III $version', (server) => {
 			const error = await refused({
 				operation: 'update',
 				transactionLinkId: id,
-				updateFields: { inwardJournalId: spare.journals[0] },
+				updateFields: { inwardSplitId: spare.journals[0] },
 			});
-			expect(error.message).toBe('Inward Split (Journal ID) needs Inward Transaction as well');
+			expect(error.message).toBe('Inward Split ID needs Inward Transaction as well');
 			expect(await stored(id)).toEqual(before);
 		});
 
