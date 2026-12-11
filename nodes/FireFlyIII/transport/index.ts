@@ -1,14 +1,18 @@
 import type {
 	IDataObject,
 	IExecuteFunctions,
+	IHookFunctions,
 	IHttpRequestOptions,
 	ILoadOptionsFunctions,
 	JsonObject,
 } from 'n8n-workflow';
 import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 
-/** Every context the node talks to Firefly III from: an execution or a picker search. */
-export type FireflyContext = IExecuteFunctions | ILoadOptionsFunctions;
+/**
+ * Every context the nodes talk to Firefly III from: an execution, a picker
+ * search, or the trigger when it creates and deletes its webhook.
+ */
+export type FireflyContext = IExecuteFunctions | ILoadOptionsFunctions | IHookFunctions;
 
 export type QueryValue = string | number | boolean | null | undefined | Array<string | number>;
 export type QueryParams = Record<string, QueryValue>;
@@ -44,6 +48,9 @@ const TIMEOUT_PATTERN = /timeout|timed out|ETIMEDOUT/i;
 
 const PROXY_HINT =
 	'A login page or reverse proxy probably answered instead of the Firefly III API. Check the Base URL, and if a proxy such as Cloudflare Access or Authelia protects the instance, add its headers to the credential or let API requests through.';
+
+const WEBHOOKS_OFF_HINT =
+	'Up to Firefly III 6.4.x, set ALLOW_WEBHOOKS=true in the environment of the server and restart it. In newer versions an administrator turns webhooks on in the settings of the administration, and ALLOW_WEBHOOKS is only the default. If webhooks are on, check the Base URL of the credential: a wrong address gives the same answer.';
 
 interface Connection {
 	authentication: AuthenticationMode;
@@ -471,6 +478,17 @@ function toApiError(
 				connection.authentication === 'oAuth2'
 					? 'Reconnect the OAuth2 credential, or switch the node to an access token.'
 					: 'Check that the Personal Access Token in the credential is complete and has not been revoked.',
+		});
+	}
+
+	if (status === 404 && request.path.length === 1 && request.path[0] === 'webhooks') {
+		// The list of webhooks always exists. With webhooks turned off, Firefly III
+		// answers as if it did not, and says nothing else.
+		return buildApiError(context, request, {
+			status,
+			body: facts.body,
+			message: 'Firefly III has no webhooks (HTTP 404): they are probably turned off',
+			description: WEBHOOKS_OFF_HINT,
 		});
 	}
 
