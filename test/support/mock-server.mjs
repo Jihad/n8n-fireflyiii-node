@@ -8,7 +8,8 @@ import selfsigned from 'selfsigned';
  * @property {string} path Path without the query string.
  * @property {string} query Raw query string, without the question mark.
  * @property {Record<string, string | string[] | undefined>} headers
- * @property {string} body
+ * @property {string} body The body read as text.
+ * @property {Buffer} raw The body as it arrived, for one that is not text.
  */
 
 /**
@@ -51,13 +52,15 @@ export async function startMockServer(options = {}) {
 		request.on('data', (chunk) => chunks.push(chunk));
 		request.on('end', () => {
 			const [path, query = ''] = (request.url ?? '').split('?');
+			const raw = Buffer.concat(chunks);
 			/** @type {RecordedRequest} */
 			const recorded = {
 				method: request.method ?? '',
 				path,
 				query,
 				headers: request.headers,
-				body: Buffer.concat(chunks).toString('utf8'),
+				body: raw.toString('utf8'),
+				raw,
 			};
 			requests.push(recorded);
 

@@ -41,10 +41,19 @@ const CREDENTIAL_TYPES = { accessToken: 'fireflyiiiApi', oAuth2: 'fireflyiiiOAut
  * @property {Record<string, unknown>} credentials The decrypted credential, as n8n would hand it over.
  * @property {Record<string, unknown>} [parameters] Node parameters besides `authentication`.
  * @property {Array<Record<string, unknown>>} [items] Input items. Defaults to one empty item.
+ * @property {Array<Record<string, InputFile> | undefined>} [files] The files of each input item,
+ *   by the name of the binary field. n8n's own helper stores them, as a node before this one would.
  * @property {'stopWorkflow' | 'continueRegularOutput' | 'continueErrorOutput'} [onError]
  * @property {number} [typeVersion] Defaults to 2.
  * @property {string} [timezone] The timezone of the workflow. Defaults to that of the n8n instance.
  * @property {string} [pickerPath] For a picker search: where the picker is, such as `parameters.updateFields.source`.
+ */
+
+/**
+ * @typedef {object} InputFile A file an input item carries.
+ * @property {Buffer} data
+ * @property {string} [fileName]
+ * @property {string} [mimeType]
  */
 
 /**
@@ -216,10 +225,8 @@ async function readFiles(binary) {
 	return files;
 }
 
-function executeContext(setup) {
+async function executeContext(setup) {
 	const built = build(setup);
-	const inputItems = (setup.items ?? [{}]).map((json) => ({ json }));
-	const inputData = { main: [inputItems] };
 	const runExecutionData = {
 		resultData: { runData: {} },
 		executionData: {
@@ -230,19 +237,38 @@ function executeContext(setup) {
 			waitingExecutionSource: {},
 		},
 	};
-	const context = new ExecuteContext(
-		built.workflow,
-		built.node,
-		built.additionalData,
-		'manual',
-		runExecutionData,
-		0,
-		inputItems,
-		inputData,
-		{ node: built.node, data: inputData, source: null },
-		[],
-	);
-	return { ...built, context };
+	const contextFor = (inputItems) => {
+		const inputData = { main: [inputItems] };
+		return new ExecuteContext(
+			built.workflow,
+			built.node,
+			built.additionalData,
+			'manual',
+			runExecutionData,
+			0,
+			inputItems,
+			inputData,
+			{ node: built.node, data: inputData, source: null },
+			[],
+		);
+	};
+
+	// The files of the input, stored and described by n8n's own helper.
+	const { helpers } = contextFor([]);
+	const inputItems = [];
+	for (const [index, json] of (setup.items ?? [{}]).entries()) {
+		const files = Object.entries(setup.files?.[index] ?? {});
+		if (files.length === 0) {
+			inputItems.push({ json });
+			continue;
+		}
+		const binary = {};
+		for (const [property, file] of files) {
+			binary[property] = await helpers.prepareBinaryData(file.data, file.fileName, file.mimeType);
+		}
+		inputItems.push({ json, binary });
+	}
+	return { ...built, context: contextFor(inputItems) };
 }
 
 /**
@@ -253,7 +279,7 @@ function executeContext(setup) {
  * @returns {Promise<NodeRun>}
  */
 export async function runNode(setup) {
-	const { nodeType, context, savedTokens } = executeContext(setup);
+	const { nodeType, context, savedTokens } = await executeContext(setup);
 	try {
 		const [output] = await nodeType.execute.call(context);
 		const items = [];
@@ -286,15 +312,15 @@ export async function runNode(setup) {
  * real execution context. Used for behaviour no action exercises yet.
  *
  * @param {NodeSetup} setup
- * @param {'apiRequest' | 'apiRequestNoContent' | 'apiRequestAllItems' | 'apiRequestFile'} fn
- * @param {TransportRequest} request
- * @param {number} [limit] Only for `apiRequestAllItems`.
+ * @param {'apiRequest' | 'apiRequestNoContent' | 'apiRequestAllItems' | 'apiRequestFile' | 'apiRequestUpload'} fn
+ * @param {TransportRequest} request `apiRequestUpload` is a POST whatever the method says.
+ * @param {number | Buffer} [extra] The limit of `apiRequestAllItems`, or the bytes of `apiRequestUpload`.
  * @returns {Promise<{ result?: unknown, error?: NodeFailure, savedTokens: Array<Record<string, unknown>> }>}
  */
-export async function callTransport(setup, fn, request, limit) {
-	const { context, savedTokens } = executeContext(setup);
+export async function callTransport(setup, fn, request, extra) {
+	const { context, savedTokens } = await executeContext(setup);
 	try {
-		const result = await transport[fn](context, request, limit);
+		const result = await transport[fn](context, request, extra);
 		return { savedTokens, result };
 	} catch (error) {
 		return { savedTokens, error: describeError(error) };
