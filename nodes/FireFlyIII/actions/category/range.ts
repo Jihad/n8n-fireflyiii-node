@@ -2,7 +2,7 @@ import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workfl
 import { NodeOperationError } from 'n8n-workflow';
 
 import { asDate, describe } from '../../helpers/params';
-import { EARLIEST_DATE, LATEST_DATE } from '../../helpers/ranges';
+import { EARLIEST_DATE, LATEST_DATE, isAfter, startAfterEnd } from '../../helpers/ranges';
 import type { QueryParams } from '../../transport';
 
 const PLAIN_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -58,6 +58,8 @@ export function readRange(
 ): QueryParams {
 	const start = plainDate(context, options.startDate, itemIndex, 'Start Date');
 	const end = plainDate(context, options.endDate, itemIndex, 'End Date');
+	// Firefly III swaps the two without a word. It is more likely a mistake.
+	if (isAfter(start, end)) throw startAfterEnd(context, itemIndex);
 	if (start === undefined && end === undefined) return {};
 	return { start: start ?? EARLIEST_DATE, end: end ?? LATEST_DATE };
 }

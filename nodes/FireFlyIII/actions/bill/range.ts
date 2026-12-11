@@ -1,7 +1,7 @@
 import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
-import { asDate } from '../../helpers/params';
+import { readDateRange } from '../../helpers/ranges';
 import type { QueryParams } from '../../transport';
 
 const DESCRIPTION =
@@ -34,8 +34,7 @@ export function readRange(
 	options: IDataObject,
 	itemIndex: number,
 ): QueryParams {
-	const start = asDate(context, options.startDate, itemIndex, 'Start Date');
-	const end = asDate(context, options.endDate, itemIndex, 'End Date');
+	const { start, end } = readDateRange(context, options, itemIndex);
 	if (start === undefined && end === undefined) return {};
 	if (start === undefined || end === undefined) {
 		throw new NodeOperationError(

@@ -232,6 +232,20 @@ describe('Category: Get', () => {
 		expect(await refusal({ parameters })).toBe(message);
 	});
 
+	// Firefly III swaps the two ends without a word (6.4.0 and 6.7.17).
+	it.each([['get'], ['getAll']])(
+		'%s refuses a range that ends before it starts',
+		async (operation) => {
+			const message = await refusal({
+				parameters: params(operation, {
+					categoryId: picked('3'),
+					options: { startDate: '2026-03-01', endDate: '2026-01-01' },
+				}),
+			});
+			expect(message).toBe('Start Date must not be after End Date');
+		},
+	);
+
 	it('accepts a bare ID, as an expression or an AI agent gives it', async () => {
 		const { options } = await run({ parameters: params('get', { categoryId: 3 }) });
 		expect(options.url).toBe(`${API}/categories/3`);

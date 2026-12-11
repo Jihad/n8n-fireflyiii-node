@@ -310,6 +310,19 @@ describe('Bill: Get and Get Many', () => {
 		},
 	);
 
+	it.each([['get'], ['getAll']])(
+		'%s refuses a range that ends before it starts',
+		async (operation) => {
+			const message = await refusal({
+				parameters: params(operation, {
+					billId: picked('3'),
+					options: { startDate: '2026-03-01', endDate: '2026-01-01' },
+				}),
+			});
+			expect(message).toBe('Start Date must not be after End Date');
+		},
+	);
+
 	it('lists all bills, 50 by default, or every page', async () => {
 		const { json, options } = await run({
 			parameters: params('getAll'),
