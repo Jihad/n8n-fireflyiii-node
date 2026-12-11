@@ -100,6 +100,18 @@ describe('closeRange', () => {
 		expect(closeRange({ end: '2026-03-31' })).toEqual({ start: EARLIEST_DATE, end: '2026-03-31' });
 	});
 
+	// With the furthest date on the other side the range would be turned around.
+	it('makes an end beyond those dates both ends of the range', () => {
+		expect(closeRange({ start: '2040-01-01' })).toEqual({
+			start: '2040-01-01',
+			end: '2040-01-01 23:59:59',
+		});
+		expect(closeRange({ end: '1965-05-05' })).toEqual({
+			start: '1965-05-05',
+			end: '1965-05-05 23:59:59',
+		});
+	});
+
 	it('keeps a range that has both ends', () => {
 		const range = { start: '2026-03-01', end: '2026-03-31' };
 		expect(closeRange(range)).toEqual(range);

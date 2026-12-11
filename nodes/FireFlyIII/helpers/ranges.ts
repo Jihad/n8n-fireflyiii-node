@@ -77,10 +77,16 @@ export function readDateRange(
  * Gives a range both of its ends, for the lists that answer 422 to a range
  * with one end (seen on 6.4.0 and 6.7.17). The end that is missing becomes the
  * earliest or the latest date Firefly III accepts. A range of one day gets an
- * end time, because 6.7.17 wants the end to lie after the start.
+ * end time, because 6.7.17 wants the end to lie after the start. An end that
+ * was given and lies beyond those two dates becomes both ends, so that the
+ * range is never turned around.
  */
 export function closeRange(range: DateRange): Required<DateRange> {
-	const start = range.start ?? EARLIEST_DATE;
-	const end = range.end ?? LATEST_DATE;
+	const start =
+		range.start ??
+		(range.end !== undefined && range.end < EARLIEST_DATE ? range.end : EARLIEST_DATE);
+	const end =
+		range.end ??
+		(range.start !== undefined && range.start > LATEST_DATE ? range.start : LATEST_DATE);
 	return { start, end: start === end ? `${end} 23:59:59` : end };
 }

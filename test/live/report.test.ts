@@ -302,6 +302,21 @@ describe.each(servers)('Report on Firefly III $version', (server) => {
 			expect(csv.trim().split('\n').length).toBeGreaterThan(5);
 		});
 
+		it('exports from a Start Date later than the End Date the node would add', async () => {
+			// No transaction can be that late, and the export is empty, not refused.
+			const item = await exported({
+				dataToExport: 'transactions',
+				filters: { accountIds: checking, startDate: '2040-01-01' },
+			});
+			expect(item.json.rows).toBe(0);
+			// What the node guards against: the end it adds to other ranges lies before this start.
+			const bare = await firefly.api(
+				'GET',
+				`data/export/transactions?accounts=${checking}&start=2040-01-01&end=2038-01-16`,
+			);
+			expect(bare.status).toBe(422);
+		});
+
 		it('exports the last twelve months when no date is given', async () => {
 			expect(await transactions({ accountIds: checking })).toEqual(['Rep last month']);
 		});
