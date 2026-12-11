@@ -7,6 +7,7 @@ import type {
 import { NodeConnectionTypes } from 'n8n-workflow';
 
 import * as account from './actions/account';
+import * as bill from './actions/bill';
 import { router } from './actions/router';
 import * as system from './actions/system';
 import * as transaction from './actions/transaction';
@@ -71,6 +72,11 @@ export class Fireflyiii implements INodeType {
 						value: 'account',
 					},
 					{
+						name: 'Bill',
+						value: 'bill',
+						description: 'A recurring expense. Firefly III calls it a subscription.',
+					},
+					{
 						name: 'System',
 						value: 'system',
 					},
@@ -82,6 +88,7 @@ export class Fireflyiii implements INodeType {
 				default: 'transaction',
 			},
 			...account.description,
+			...bill.description,
 			...system.description,
 			...transaction.description,
 		],

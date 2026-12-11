@@ -3,6 +3,7 @@ import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 
 import { readString } from '../helpers/params';
 import * as account from './account';
+import * as bill from './bill';
 import * as system from './system';
 import * as transaction from './transaction';
 
@@ -20,6 +21,7 @@ export type ResourceHandlers = Record<string, OperationHandler>;
 
 export const resources: Record<string, ResourceHandlers> = {
 	account: account.operations,
+	bill: bill.operations,
 	system: system.operations,
 	transaction: transaction.operations,
 };
