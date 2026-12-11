@@ -7,6 +7,7 @@ import type {
 import { NodeConnectionTypes } from 'n8n-workflow';
 
 import * as account from './actions/account';
+import * as attachment from './actions/attachment';
 import * as availableBudget from './actions/availableBudget';
 import * as bill from './actions/bill';
 import * as budget from './actions/budget';
@@ -83,6 +84,11 @@ export class Fireflyiii implements INodeType {
 						value: 'account',
 					},
 					{
+						name: 'Attachment',
+						value: 'attachment',
+						description: 'A file attached to a transaction or to another record',
+					},
+					{
 						name: 'Available Budget',
 						value: 'availableBudget',
 					},
@@ -149,6 +155,7 @@ export class Fireflyiii implements INodeType {
 				default: 'transaction',
 			},
 			...account.description,
+			...attachment.description,
 			...availableBudget.description,
 			...bill.description,
 			...budget.description,

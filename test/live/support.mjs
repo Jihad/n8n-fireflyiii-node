@@ -117,6 +117,29 @@ export function connect(server) {
 		runItems: itemsOf,
 
 		/**
+		 * Sends bytes as the body of a POST, which is how the content of an
+		 * attachment gets to Firefly III.
+		 *
+		 * @param {string} path Below `/api/v1/`, such as `attachments/3/upload`.
+		 * @param {string | Uint8Array} content
+		 * @returns {Promise<void>}
+		 */
+		async upload(path, content) {
+			const response = await fetch(`${server.url}/api/v1/${path}`, {
+				method: 'POST',
+				headers: {
+					accept: 'application/json',
+					authorization: `Bearer ${server.accessToken}`,
+					'content-type': 'application/octet-stream',
+				},
+				body: content,
+			});
+			if (response.status >= 300) {
+				throw new Error(`POST ${path} answered ${response.status}: ${await response.text()}`);
+			}
+		},
+
+		/**
 		 * Runs the node once and returns the error it must fail with.
 		 *
 		 * @param {Json} parameters

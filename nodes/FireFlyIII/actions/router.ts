@@ -9,6 +9,7 @@ import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 import { RecordWithFiles } from '../helpers/files';
 import { readString } from '../helpers/params';
 import * as account from './account';
+import * as attachment from './attachment';
 import * as availableBudget from './availableBudget';
 import * as bill from './bill';
 import * as budget from './budget';
@@ -44,6 +45,7 @@ export type ResourceHandlers = Record<string, OperationHandler>;
 
 export const resources: Record<string, ResourceHandlers> = {
 	account: account.operations,
+	attachment: attachment.operations,
 	availableBudget: availableBudget.operations,
 	bill: bill.operations,
 	budget: budget.operations,
