@@ -107,7 +107,7 @@ export class FireflyiiiTrigger implements INodeType {
 						name: 'The Record',
 						value: 'RELEVANT',
 						description:
-							'The transaction with its splits, the budget or the budget limit the event is about',
+							'The transaction with its splits, the budget or the budget limit the event is about. For a budget limit, newer versions of Firefly III send its budget.',
 					},
 				],
 			},

@@ -55,7 +55,8 @@ export const EVENT_OPTIONS: INodePropertyOptions[] = [
 	{
 		name: 'Budget Limit Created or Updated',
 		value: 'STORE_UPDATE_BUDGET_LIMIT',
-		description: 'An amount was set for a budget in a period, or changed',
+		description:
+			'An amount was set for a budget in a period, or changed. Newer versions of Firefly III send this event when a limit is deleted as well, and send the budget in place of the limit.',
 	},
 	{ name: 'Budget Updated', value: 'UPDATE_BUDGET' },
 	{ name: 'Transaction Created', value: 'STORE_TRANSACTION' },
