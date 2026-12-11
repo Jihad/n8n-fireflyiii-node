@@ -136,7 +136,9 @@ describe.each(servers)('Currency on Firefly III $version', (server) => {
 			expect(euro).toMatchObject({ code: 'EUR', name: 'Euro', primary: true });
 
 			const [primary] = await currency({ operation: 'get', currencyChoice: 'primary' });
-			expect(primary).toEqual(euro);
+			// Without the time of the last change: another test file may touch the
+			// currency between the two reads.
+			expect({ ...primary, updated_at: null }).toEqual({ ...euro, updated_at: null });
 
 			const [selected] = await currency({
 				operation: 'get',
