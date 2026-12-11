@@ -1,3 +1,4 @@
+import type { IDataObject } from 'n8n-workflow';
 import { describe, expect, it } from 'vitest';
 
 import { listSearch } from '../../nodes/FireFlyIII/methods/listSearch';
@@ -16,11 +17,13 @@ describe('picker searches', () => {
 		['searchBudgets', 'budgets'],
 		['searchCategories', 'categories'],
 		['searchCurrencies', 'currencies'],
+		['searchDestinationAccounts', 'accounts'],
 		['searchObjectGroups', 'object-groups'],
 		['searchPiggyBanks', 'piggy-banks'],
 		['searchRecurrences', 'recurring'],
 		['searchRuleGroups', 'rule-groups'],
 		['searchRules', 'rules'],
+		['searchSourceAccounts', 'accounts'],
 		['searchTags', 'tags'],
 		['searchTransactions', 'transactions'],
 	] as const)('%s asks /autocomplete/%s with the typed text', async (method, endpoint) => {
@@ -31,7 +34,7 @@ describe('picker searches', () => {
 	});
 
 	it('covers every search method', () => {
-		expect(Object.keys(listSearch)).toHaveLength(12);
+		expect(Object.keys(listSearch)).toHaveLength(14);
 	});
 
 	it('uses no endpoint that newer Firefly III versions removed', async () => {
@@ -61,6 +64,66 @@ describe('picker searches', () => {
 			{ name: 'Checking (Asset account)', value: '1' },
 			{ name: 'No type', value: '2' },
 		]);
+	});
+
+	describe('accounts of a transaction', () => {
+		async function types(
+			method: 'searchSourceAccounts' | 'searchDestinationAccounts',
+			parameters: IDataObject,
+			pickerPath?: string,
+		) {
+			const { context, requests } = fakeLoadOptions({
+				parameters,
+				pickerPath,
+				reply: () => ({ body: [] }),
+			});
+			await listSearch[method].call(context, '');
+			return new URL(requests[0].options.url).searchParams.get('types');
+		}
+
+		it('narrows the list to the account types the transaction type accepts on that side', async () => {
+			const withdrawal = { type: 'withdrawal' };
+			expect(await types('searchSourceAccounts', withdrawal)).toBe(
+				'Asset account,Loan,Debt,Mortgage',
+			);
+			expect(await types('searchDestinationAccounts', withdrawal)).toBe(
+				'Expense account,Cash account,Loan,Debt,Mortgage',
+			);
+
+			const deposit = { type: 'deposit' };
+			expect(await types('searchSourceAccounts', deposit)).toBe(
+				'Revenue account,Cash account,Loan,Debt,Mortgage',
+			);
+			expect(await types('searchDestinationAccounts', deposit)).toBe(
+				'Asset account,Loan,Debt,Mortgage',
+			);
+
+			expect(await types('searchSourceAccounts', { type: 'reconciliation' })).toBe('Asset account');
+		});
+
+		it('sends the types as one comma-separated value, not as a list', async () => {
+			const { context, requests } = fakeLoadOptions({
+				parameters: { type: 'transfer' },
+				reply: () => ({ body: [] }),
+			});
+			await listSearch.searchSourceAccounts.call(context, 'sav');
+			expect(requests[0].options.url).toBe(
+				'https://firefly.test/api/v1/autocomplete/accounts?types=Asset%20account%2CLoan%2CDebt%2CMortgage&query=sav&limit=50',
+			);
+		});
+
+		it('reads the type next to the picker first, as in Update Fields', async () => {
+			const parameters = { type: 'deposit', updateFields: { type: 'withdrawal' } };
+			expect(await types('searchSourceAccounts', parameters, 'updateFields.source')).toBe(
+				'Asset account,Loan,Debt,Mortgage',
+			);
+		});
+
+		it('does not narrow when the type is unknown or an expression', async () => {
+			expect(await types('searchSourceAccounts', {})).toBeNull();
+			expect(await types('searchSourceAccounts', { type: '={{ $json.type }}' })).toBeNull();
+			expect(await types('searchSourceAccounts', { type: 'constructor' })).toBeNull();
+		});
 	});
 
 	it('uses the currency code as the value and shows it next to the name', async () => {

@@ -27,6 +27,8 @@ export interface FakeSetup {
 	continueOnFail?: boolean;
 	typeVersion?: number;
 	timezone?: string;
+	/** For a picker search: the parameter path of the picker, such as `updateFields.source`. */
+	pickerPath?: string;
 	/** Answers each request. Throw to simulate a failure. */
 	reply?: (request: SentRequest, index: number) => FakeReply | Promise<FakeReply>;
 }
@@ -142,6 +144,16 @@ export function fakeLoadOptions(setup: FakeSetup = {}): {
 	const context = {
 		...shared,
 		getNodeParameter: (name: string, fallback?: unknown) => read(name, 0, fallback),
+		// The parameters as the editor holds them. A path that starts with `&` is
+		// relative to the picker being searched; `pickerPath` says where that is.
+		getCurrentNodeParameter: (path: string) => {
+			const parameters = Array.isArray(setup.parameters)
+				? (setup.parameters[0] ?? {})
+				: (setup.parameters ?? {});
+			if (!path.startsWith('&')) return lookup(parameters, path);
+			const parent = (setup.pickerPath ?? '').split('.').slice(0, -1);
+			return lookup(parameters, [...parent, path.slice(1)].join('.'));
+		},
 	};
 	return { context: context as unknown as ILoadOptionsFunctions, requests };
 }

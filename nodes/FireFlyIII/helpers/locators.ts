@@ -5,6 +5,9 @@ import { describe, isEmpty, isPlainObject } from './params';
 
 const NUMERIC_ID = /^\d+$/;
 
+/** What the mode next to From List takes. */
+export type EnterBy = 'id' | 'code' | 'nameOrId';
+
 export interface LocatorSpec {
 	displayName: string;
 	/** Parameter name, for example `accountId`. */
@@ -15,6 +18,11 @@ export interface LocatorSpec {
 	required?: boolean;
 	displayOptions?: IDisplayOptions;
 	/**
+	 * `id` (the default) is a numeric Firefly III ID. `code` is a currency code.
+	 * `nameOrId` is for tags, which Firefly III finds by either.
+	 */
+	enterBy?: EnterBy;
+	/**
 	 * Adds a By Name mode. Only for fields where Firefly III accepts a name in
 	 * place of an ID and creates the record when it does not exist.
 	 */
@@ -22,7 +30,7 @@ export interface LocatorSpec {
 }
 
 /**
- * A record picker: choose from a searchable list, or give the ID. Every
+ * A record picker: choose from a searchable list, or enter the ID. Every
  * parameter that names an existing Firefly III record is built with this.
  */
 export function recordLocator(spec: LocatorSpec): INodeProperties {
@@ -32,6 +40,7 @@ export function recordLocator(spec: LocatorSpec): INodeProperties {
 		type: 'resourceLocator',
 		default: { mode: 'list', value: '' },
 		required: spec.required ?? true,
+		// Every mode there is. The ones this picker does not offer are removed below.
 		modes: [
 			{
 				displayName: 'From List',
@@ -52,6 +61,18 @@ export function recordLocator(spec: LocatorSpec): INodeProperties {
 				],
 			},
 			{
+				displayName: 'By Code',
+				name: 'code',
+				type: 'string',
+				placeholder: 'e.g. EUR',
+			},
+			{
+				displayName: 'By Name or ID',
+				name: 'nameOrId',
+				type: 'string',
+				placeholder: 'e.g. groceries',
+			},
+			{
 				displayName: 'By Name',
 				name: 'name',
 				type: 'string',
@@ -59,9 +80,9 @@ export function recordLocator(spec: LocatorSpec): INodeProperties {
 			},
 		],
 	};
-	if (spec.allowName !== true) {
-		locator.modes = locator.modes?.filter((mode) => mode.name !== 'name');
-	}
+	const offered = ['list', spec.enterBy ?? 'id', ...(spec.allowName === true ? ['name'] : [])];
+	locator.modes = locator.modes?.filter((mode) => offered.includes(mode.name));
+
 	if (spec.description !== undefined) locator.description = spec.description;
 	if (spec.displayOptions !== undefined) locator.displayOptions = spec.displayOptions;
 	return locator;
@@ -72,18 +93,40 @@ export interface LocatorValue {
 	value: string;
 }
 
+/** A record given by its ID, or by its name where Firefly III accepts one. */
+export interface RecordReference {
+	id?: string;
+	name?: string;
+}
+
+function required(context: IExecuteFunctions, itemIndex: number, label: string) {
+	return new NodeOperationError(context.getNode(), `${label} is required`, {
+		itemIndex,
+		description: `Choose the ${label.toLowerCase()} from the list or enter it.`,
+	});
+}
+
+function notAnId(context: IExecuteFunctions, itemIndex: number, label: string, value: string) {
+	return new NodeOperationError(
+		context.getNode(),
+		`${label} ID must be a whole number, but got "${value}"`,
+		{ itemIndex },
+	);
+}
+
 /**
- * Reads a picker with the mode the user chose. A bare string or number, as an
- * expression or an AI agent may supply, is read as an ID. `label` names the
- * field in the error, for example "Account".
+ * Reads what a picker holds: the mode the user chose and the value. A bare
+ * string or number, as an expression or an AI agent may supply, is read as an
+ * ID. `label` names the field in the error, for example "Account".
+ *
+ * Takes the value itself, so it also reads a picker inside a collection.
  */
-export function readLocator(
+export function asLocator(
 	context: IExecuteFunctions,
-	name: string,
+	raw: unknown,
 	itemIndex: number,
 	label: string,
 ): LocatorValue {
-	const raw: unknown = context.getNodeParameter(name, itemIndex, '');
 	const picked = isPlainObject(raw) && ('__rl' in raw || ('mode' in raw && 'value' in raw));
 	const mode = picked && typeof raw.mode === 'string' ? raw.mode : 'id';
 	const value: unknown = picked ? raw.value : raw;
@@ -99,29 +142,81 @@ export function readLocator(
 	);
 }
 
-/**
- * Reads a picker that must yield a numeric Firefly III ID. `label` names the
- * field in the error, for example "Account".
- */
+/** Reads the picker in the parameter `name`. */
+export function readLocator(
+	context: IExecuteFunctions,
+	name: string,
+	itemIndex: number,
+	label: string,
+): LocatorValue {
+	return asLocator(context, context.getNodeParameter(name, itemIndex, ''), itemIndex, label);
+}
+
+/** The numeric Firefly III ID a picker holds. `undefined` when it is empty. */
+export function asRecordId(
+	context: IExecuteFunctions,
+	raw: unknown,
+	itemIndex: number,
+	label: string,
+): string | undefined {
+	const { value } = asLocator(context, raw, itemIndex, label);
+	if (value === '') return undefined;
+	if (!NUMERIC_ID.test(value)) throw notAnId(context, itemIndex, label, value);
+	return value;
+}
+
+/** The numeric Firefly III ID of the required picker in the parameter `name`. */
 export function readRecordId(
 	context: IExecuteFunctions,
 	name: string,
 	itemIndex: number,
 	label: string,
 ): string {
-	const { value } = readLocator(context, name, itemIndex, label);
-	if (value === '') {
-		throw new NodeOperationError(context.getNode(), `${label} is required`, {
-			itemIndex,
-			description: `Choose the ${label.toLowerCase()} from the list or enter its ID.`,
-		});
-	}
-	if (!NUMERIC_ID.test(value)) {
-		throw new NodeOperationError(
-			context.getNode(),
-			`${label} ID must be a whole number, but got "${value}"`,
-			{ itemIndex },
-		);
-	}
-	return value;
+	const id = asRecordId(context, context.getNodeParameter(name, itemIndex, ''), itemIndex, label);
+	if (id === undefined) throw required(context, itemIndex, label);
+	return id;
+}
+
+/**
+ * What a picker with a By Name mode holds: a name in that mode, an ID in the
+ * others. `undefined` when it is empty.
+ */
+export function asRecordReference(
+	context: IExecuteFunctions,
+	raw: unknown,
+	itemIndex: number,
+	label: string,
+): RecordReference | undefined {
+	const { mode, value } = asLocator(context, raw, itemIndex, label);
+	if (value === '') return undefined;
+	if (mode === 'name') return { name: value };
+	if (!NUMERIC_ID.test(value)) throw notAnId(context, itemIndex, label, value);
+	return { id: value };
+}
+
+/**
+ * What a picker holds when its value is text that is not checked here: a
+ * currency code, or the name or ID of a tag. `undefined` when it is empty.
+ */
+export function asLocatorText(
+	context: IExecuteFunctions,
+	raw: unknown,
+	itemIndex: number,
+	label: string,
+): string | undefined {
+	const { value } = asLocator(context, raw, itemIndex, label);
+	return value === '' ? undefined : value;
+}
+
+/** The text of the required picker in the parameter `name`. */
+export function readLocatorText(
+	context: IExecuteFunctions,
+	name: string,
+	itemIndex: number,
+	label: string,
+): string {
+	const raw: unknown = context.getNodeParameter(name, itemIndex, '');
+	const text = asLocatorText(context, raw, itemIndex, label);
+	if (text === undefined) throw required(context, itemIndex, label);
+	return text;
 }

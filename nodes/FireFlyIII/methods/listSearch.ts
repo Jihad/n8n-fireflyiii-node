@@ -5,6 +5,7 @@ import type {
 	INodeListSearchResult,
 } from 'n8n-workflow';
 
+import { accountTypesFor } from '../actions/transaction/types';
 import { apiRequest } from '../transport';
 import type { QueryParams } from '../transport';
 
@@ -60,6 +61,28 @@ function withDetail(name: unknown, detail: unknown): string {
 	return text(detail) === '' ? text(name) : `${text(name)} (${text(detail)})`;
 }
 
+/**
+ * The transaction type chosen in the form the picker belongs to. It is next to
+ * the picker when both are in Update Fields or in one split, and a parameter
+ * of its own on create. An expression is not a type that can be read here.
+ */
+function transactionType(context: ILoadOptionsFunctions): string | undefined {
+	for (const path of ['&type', 'type']) {
+		const value: unknown = context.getCurrentNodeParameter(path);
+		if (typeof value === 'string' && value !== '' && !value.startsWith('=')) return value;
+	}
+	return undefined;
+}
+
+/** Accounts that a transaction of the chosen type can use on one side. */
+function accountsFor(side: 'source' | 'destination'): ListSearch {
+	return autocompleteSearch({
+		endpoint: 'accounts',
+		label: (row) => withDetail(row.name, row.type),
+		query: (context) => ({ types: accountTypesFor(side, transactionType(context)) }),
+	});
+}
+
 // The `currencies-with-code` and `transactions-with-id` endpoints of older
 // Firefly III versions are not used: they were removed after 6.4.0.
 export const listSearch = {
@@ -70,6 +93,7 @@ export const listSearch = {
 	searchBills: autocompleteSearch({ endpoint: 'bills', label: byName }),
 	searchBudgets: autocompleteSearch({ endpoint: 'budgets', label: byName }),
 	searchCategories: autocompleteSearch({ endpoint: 'categories', label: byName }),
+	searchDestinationAccounts: accountsFor('destination'),
 	searchCurrencies: autocompleteSearch({
 		endpoint: 'currencies',
 		label: (row) => withDetail(row.name, row.code),
@@ -83,6 +107,7 @@ export const listSearch = {
 	searchRecurrences: autocompleteSearch({ endpoint: 'recurring', label: byName }),
 	searchRuleGroups: autocompleteSearch({ endpoint: 'rule-groups', label: byName }),
 	searchRules: autocompleteSearch({ endpoint: 'rules', label: byName }),
+	searchSourceAccounts: accountsFor('source'),
 	searchTags: autocompleteSearch({ endpoint: 'tags', label: (row) => row.name ?? row.tag }),
 	// Each row is one split. The picker selects the transaction it belongs to,
 	// so a transaction with several matching splits is listed once.

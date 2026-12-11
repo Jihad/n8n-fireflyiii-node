@@ -2,7 +2,15 @@ import { NodeOperationError } from 'n8n-workflow';
 import type { IDataObject } from 'n8n-workflow';
 import { describe, expect, it } from 'vitest';
 
-import { readLocator, readRecordId, recordLocator } from '../../nodes/FireFlyIII/helpers/locators';
+import {
+	asLocatorText,
+	asRecordId,
+	asRecordReference,
+	readLocator,
+	readLocatorText,
+	readRecordId,
+	recordLocator,
+} from '../../nodes/FireFlyIII/helpers/locators';
 import { fakeExecute } from '../support/fake-context';
 
 describe('recordLocator', () => {
@@ -42,6 +50,25 @@ describe('recordLocator', () => {
 		expect(locator.required).toBe(false);
 		expect(locator.description).toBe('The category');
 		expect(locator.displayOptions).toEqual({ show: { resource: ['transaction'] } });
+	});
+
+	it('takes a currency by code and a tag by name or ID instead of By ID', () => {
+		const currency = recordLocator({
+			displayName: 'Currency',
+			name: 'currency',
+			searchListMethod: 'searchCurrencies',
+			enterBy: 'code',
+		});
+		expect(currency.modes?.map((mode) => mode.displayName)).toEqual(['From List', 'By Code']);
+		expect(currency.modes?.[1].validation).toBeUndefined();
+
+		const tag = recordLocator({
+			displayName: 'Tag',
+			name: 'tag',
+			searchListMethod: 'searchTags',
+			enterBy: 'nameOrId',
+		});
+		expect(tag.modes?.map((mode) => mode.displayName)).toEqual(['From List', 'By Name or ID']);
 	});
 
 	it('accepts only digits in By ID', () => {
@@ -119,5 +146,50 @@ describe('readRecordId', () => {
 	it.each(['../budgets/1', 'abc', '1 2', '1.5'])('rejects %j', (value) => {
 		expect(() => read(value)).toThrow(NodeOperationError);
 		expect(() => read(value)).toThrow('Account ID must be a whole number');
+	});
+});
+
+describe('pickers inside a collection', () => {
+	const { context } = fakeExecute();
+
+	it('asRecordId reads the value itself and is undefined when nothing was entered', () => {
+		expect(asRecordId(context, { __rl: true, mode: 'list', value: '12' }, 0, 'Budget')).toBe('12');
+		expect(asRecordId(context, 12, 0, 'Budget')).toBe('12');
+		expect(asRecordId(context, { __rl: true, mode: 'id', value: '' }, 0, 'Budget')).toBeUndefined();
+		expect(asRecordId(context, undefined, 0, 'Budget')).toBeUndefined();
+		expect(() => asRecordId(context, 'Food', 0, 'Budget')).toThrow(
+			'Budget ID must be a whole number, but got "Food"',
+		);
+	});
+
+	it('asRecordReference gives a name in By Name mode and an ID otherwise', () => {
+		const read = (raw: IDataObject | string) => asRecordReference(context, raw, 0, 'Category');
+		expect(read({ __rl: true, mode: 'name', value: ' Groceries ' })).toEqual({ name: 'Groceries' });
+		// A name made of digits is still a name in that mode.
+		expect(read({ __rl: true, mode: 'name', value: '2026' })).toEqual({ name: '2026' });
+		expect(read({ __rl: true, mode: 'list', value: '4' })).toEqual({ id: '4' });
+		expect(read('4')).toEqual({ id: '4' });
+		expect(read({ __rl: true, mode: 'name', value: '' })).toBeUndefined();
+		expect(() => read({ __rl: true, mode: 'id', value: 'Groceries' })).toThrow(
+			'Category ID must be a whole number, but got "Groceries"',
+		);
+	});
+
+	it('asLocatorText returns a code or a tag name unchecked', () => {
+		expect(
+			asLocatorText(context, { __rl: true, mode: 'code', value: ' EUR ' }, 0, 'Currency'),
+		).toBe('EUR');
+		expect(asLocatorText(context, '#vacation', 0, 'Tag')).toBe('#vacation');
+		expect(asLocatorText(context, '', 0, 'Tag')).toBeUndefined();
+	});
+
+	it('readLocatorText requires a value', () => {
+		const filled = fakeExecute({
+			parameters: { tag: { __rl: true, mode: 'nameOrId', value: 'a/b' } },
+		});
+		expect(readLocatorText(filled.context, 'tag', 0, 'Tag')).toBe('a/b');
+		expect(() => readLocatorText(fakeExecute().context, 'tag', 0, 'Tag')).toThrow(
+			'Tag is required',
+		);
 	});
 });
