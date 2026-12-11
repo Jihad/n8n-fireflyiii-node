@@ -10,6 +10,7 @@ import * as account from './actions/account';
 import * as bill from './actions/bill';
 import * as category from './actions/category';
 import * as budget from './actions/budget';
+import * as budgetLimit from './actions/budgetLimit';
 import { router } from './actions/router';
 import * as rule from './actions/rule';
 import * as ruleGroup from './actions/ruleGroup';
@@ -99,6 +100,10 @@ export class Fireflyiii implements INodeType {
 						value: 'budget',
 					},
 					{
+						name: 'Budget Limit',
+						value: 'budgetLimit',
+					},
+					{
 						name: 'System',
 						value: 'system',
 					},
@@ -119,6 +124,7 @@ export class Fireflyiii implements INodeType {
 			...rule.description,
 			...ruleGroup.description,
 			...budget.description,
+			...budgetLimit.description,
 			...system.description,
 			...tag.description,
 			...transaction.description,
