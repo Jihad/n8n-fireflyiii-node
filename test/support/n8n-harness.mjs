@@ -366,6 +366,203 @@ export async function searchList(setup, method, filter) {
 	}
 }
 
+// The trigger node. n8n runs its three lifecycle methods when a workflow is
+// activated, deactivated or listens for a test event, and its `webhook` method
+// for every request to the address of the node.
+const { HookContext, WebhookContext } = require('n8n-core');
+const { FireflyiiiTrigger } = require('../../dist/nodes/FireFlyIII/FireflyiiiTrigger.node.js');
+
+/**
+ * @typedef {object} TriggerSetup
+ * @property {'accessToken' | 'oAuth2'} [authentication] Defaults to the node's own default.
+ * @property {Record<string, unknown>} credentials The decrypted credential, as n8n would hand it over.
+ * @property {Record<string, unknown>} [parameters] Node parameters besides `authentication`.
+ * @property {Record<string, unknown>} [staticData] The static data of the workflow before the
+ *   run. It is not changed: each run returns what it leaves behind.
+ * @property {string} [webhookBaseUrl] Where n8n says its production webhooks are.
+ * @property {string} [webhookTestBaseUrl] Where n8n says its test webhooks are.
+ * @property {string} [workflowName]
+ */
+
+/**
+ * @param {TriggerSetup} setup
+ * @param {boolean} isTest Whether n8n is listening for a test event.
+ */
+function buildTrigger(setup, isTest) {
+	const built = build({ ...setup, parameters: {} });
+	const nodeType = new FireflyiiiTrigger();
+	const name = nodeType.description.defaults.name;
+	const workflow = new Workflow({
+		id: 'workflow',
+		name: setup.workflowName ?? 'Test workflow',
+		nodes: [
+			{
+				id: 'firefly-trigger',
+				name,
+				type: 'n8n-nodes-fireflyiii.fireflyiiiTrigger',
+				typeVersion: 1,
+				position: [0, 0],
+				// n8n gives every node with a webhook an ID of its own, for its address.
+				webhookId: 'trigger-webhook-id',
+				parameters: {
+					...(setup.authentication === undefined ? {} : { authentication: setup.authentication }),
+					...setup.parameters,
+				},
+				credentials: {
+					[CREDENTIAL_TYPES[setup.authentication ?? 'accessToken']]: {
+						id: '1',
+						name: 'Test credential',
+					},
+				},
+			},
+		],
+		connections: {},
+		active: !isTest,
+		nodeTypes: {
+			getByName: () => nodeType,
+			getByNameAndVersion: () => nodeType,
+			getKnownTypes: () => ({}),
+		},
+		staticData: structuredClone(setup.staticData ?? {}),
+		settings: {},
+	});
+	const additionalData = {
+		...built.additionalData,
+		webhookBaseUrl: setup.webhookBaseUrl ?? 'http://n8n.test/webhook',
+		webhookTestBaseUrl: setup.webhookTestBaseUrl ?? 'http://n8n.test/webhook-test',
+	};
+	const webhookData = {
+		httpMethod: 'POST',
+		node: name,
+		path: 'trigger-webhook-id/webhook',
+		webhookDescription: nodeType.description.webhooks[0],
+		workflowId: workflow.id,
+		workflowExecuteAdditionalData: additionalData,
+		isTest,
+	};
+	return { nodeType, workflow, node: workflow.getNode(name), additionalData, webhookData };
+}
+
+/**
+ * @typedef {object} HookRun
+ * @property {boolean} [result] What the method returned.
+ * @property {NodeFailure} [error] Present when the method threw.
+ * @property {string} url The address n8n gave the node for its webhook.
+ * @property {Record<string, any>} staticData The static data of the workflow after the run.
+ * @property {boolean} staticDataChanged Whether n8n saw a change, which is when it saves the data.
+ */
+
+/**
+ * Runs one lifecycle method of the built trigger node inside n8n-core's real
+ * hook context. n8n runs `checkExists` and, if that says no, `create` when a
+ * workflow is activated, and `delete` when it is deactivated. With `isTest` it
+ * is the run of "Listen for test event": the mode is `manual` and the address
+ * is the test address.
+ *
+ * @param {TriggerSetup} setup
+ * @param {'checkExists' | 'create' | 'delete'} method
+ * @param {{ isTest?: boolean }} [options]
+ * @returns {Promise<HookRun>}
+ */
+export async function runHook(setup, method, options = {}) {
+	const isTest = options.isTest === true;
+	const { nodeType, workflow, node, additionalData, webhookData } = buildTrigger(setup, isTest);
+	const context = new HookContext(
+		workflow,
+		node,
+		additionalData,
+		isTest ? 'manual' : 'trigger',
+		'activate',
+		webhookData,
+	);
+	const after = () => ({
+		url: context.getNodeWebhookUrl('default'),
+		staticData: JSON.parse(JSON.stringify(workflow.staticData)),
+		staticDataChanged: workflow.staticData.__dataChanged === true,
+	});
+	try {
+		const result = await nodeType.webhookMethods.default[method].call(context);
+		return { result, ...after() };
+	} catch (error) {
+		return { error: describeError(error), ...after() };
+	}
+}
+
+/**
+ * @typedef {object} WebhookRun
+ * @property {Array<Record<string, unknown>>} [items] The JSON of the items the workflow starts
+ *   with. Absent when the node did not start it.
+ * @property {{ status?: number, body?: unknown }} [response] What the node itself answered.
+ *   Absent when it left the answer to n8n, which then says 200.
+ * @property {NodeFailure} [error] Present when the node threw.
+ */
+
+/**
+ * Hands one request to the `webhook` method of the built trigger node, inside
+ * n8n-core's real webhook context. n8n's own HTTP layer is not part of this:
+ * the request is what n8n would have read, with the body as bytes and parsed.
+ *
+ * @param {TriggerSetup} setup
+ * @param {{ headers?: Record<string, string>, rawBody: Buffer | string }} request
+ * @param {{ isTest?: boolean }} [options]
+ * @returns {Promise<WebhookRun>}
+ */
+export async function runWebhook(setup, request, options = {}) {
+	const isTest = options.isTest === true;
+	const { nodeType, workflow, node, additionalData, webhookData } = buildTrigger(setup, isTest);
+	const headers = Object.fromEntries(
+		Object.entries(request.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]),
+	);
+	const rawBody = Buffer.from(request.rawBody);
+	let body = {};
+	try {
+		body = JSON.parse(rawBody.toString('utf8'));
+	} catch {
+		// n8n leaves the body empty when it is not what the content type says.
+	}
+	const httpRequest = {
+		method: 'POST',
+		headers,
+		header: (name) => headers[String(name).toLowerCase()],
+		rawBody,
+		body,
+		query: {},
+		params: {},
+	};
+	/** @type {{ status?: number, body?: unknown }} */
+	const answered = {};
+	const httpResponse = {
+		status(code) {
+			answered.status = code;
+			return httpResponse;
+		},
+		send(content) {
+			answered.body = content;
+			return httpResponse;
+		},
+		end() {
+			return httpResponse;
+		},
+	};
+	const context = new WebhookContext(
+		workflow,
+		node,
+		{ ...additionalData, httpRequest, httpResponse },
+		isTest ? 'manual' : 'trigger',
+		webhookData,
+		[],
+	);
+	try {
+		const result = await nodeType.webhook.call(context);
+		return {
+			items: result.workflowData?.[0]?.map((item) => item.json),
+			response: result.noWebhookResponse === true ? answered : undefined,
+		};
+	} catch (error) {
+		return { error: describeError(error) };
+	}
+}
+
 /**
  * @typedef {object} WorkflowRun
  * @property {NodeFailure} [error] Present when the node failed and stopped the workflow.
