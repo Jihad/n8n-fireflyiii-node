@@ -15,6 +15,8 @@ Install `n8n-nodes-fireflyiii` as the [n8n documentation for community nodes](ht
 
 The node itself runs on n8n 1.85 and later. But n8n 1.85 to 1.92 can no longer install a community node from the interface: their installer also fetches the newest `n8n-workflow`, which those versions cannot build. There, install it by hand in `~/.n8n/nodes` with `npm install n8n-nodes-fireflyiii --legacy-peer-deps` and restart n8n.
 
+Until n8n has verified this package, n8n 3.0 and later install it only when `N8N_UNVERIFIED_PACKAGES_ENABLED=true` is set in the environment of n8n. Without it, the install is refused as "not vetted for installation".
+
 ## Credentials
 
 There are two. Both take the **Base URL** of your Firefly III, for example `https://firefly.example.com`, and both have **Ignore SSL Issues** for a self-signed certificate.

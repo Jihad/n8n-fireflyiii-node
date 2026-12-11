@@ -12,7 +12,7 @@ Version 2 of `n8n-nodes-fireflyiii` is a rewrite. It is not compatible with vers
 ## How to move a workflow
 
 1. Note what each Firefly III node of the workflow does: its resource, its operation and the fields that are filled in.
-2. Update the package.
+2. Update the package, and reload the editor. If it still shows the old node, restart n8n: older versions (seen in 1.93.0) keep the old node loaded until then.
 3. Add a new Firefly III node next to each old one. Look up its action in the tables below, choose the credential, and fill in the fields.
 4. Change the expressions of the nodes that follow: the output has another shape now (see below).
 5. Delete the old node.
