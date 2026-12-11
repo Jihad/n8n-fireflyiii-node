@@ -6,12 +6,25 @@ import { fieldProperties, fieldsToBody } from '../../helpers/fields';
 import { LOCATION_KEYS, checkLocation } from '../../helpers/location';
 import { readLocatorText } from '../../helpers/locators';
 import { simplifyRecord } from '../../helpers/output';
-import { asTraceId, isPlainObject, readCollection } from '../../helpers/params';
+import { asBoolean, asTraceId, isPlainObject, readCollection } from '../../helpers/params';
 import { apiRequest } from '../../transport';
 import { UPDATE_FIELDS, tagLocator } from './fields';
 import { tagSegment } from './segment';
 
 const show = { resource: ['tag'], operation: ['update'] };
+
+/**
+ * Not a field of the API: Firefly III removes the place of a tag on every
+ * update that does not send one, so removing it means sending none.
+ */
+const removeLocation: INodeProperties = {
+	displayName: 'Remove Location',
+	name: 'removeLocation',
+	type: 'boolean',
+	default: false,
+	description:
+		'Whether to remove the place of the tag. Latitude, Longitude and Zoom Level cannot be left empty to do that.',
+};
 
 export const description: INodeProperties[] = [
 	tagLocator(show),
@@ -23,7 +36,9 @@ export const description: INodeProperties[] = [
 		default: {},
 		description: 'Only the fields you add are changed. A field you add and leave empty is cleared.',
 		displayOptions: { show },
-		options: fieldProperties(UPDATE_FIELDS),
+		options: [...fieldProperties(UPDATE_FIELDS), removeLocation].sort((a, b) =>
+			a.displayName.localeCompare(b.displayName),
+		),
 	},
 	{
 		displayName: 'Options',
@@ -51,14 +66,11 @@ function locationOf(record: unknown): IDataObject {
 
 export async function execute(this: IExecuteFunctions, itemIndex: number): Promise<IDataObject[]> {
 	const tag = readLocatorText(this, 'tag', itemIndex, 'Tag');
-	const body = fieldsToBody(
-		this,
-		readCollection(this, 'updateFields', itemIndex),
-		UPDATE_FIELDS,
-		itemIndex,
-		{ clearEmpty: true },
-	);
-	if (Object.keys(body).length === 0) {
+	const updateFields = readCollection(this, 'updateFields', itemIndex);
+	const body = fieldsToBody(this, updateFields, UPDATE_FIELDS, itemIndex, { clearEmpty: true });
+	const remove =
+		asBoolean(this, updateFields.removeLocation, itemIndex, 'Remove Location') === true;
+	if (Object.keys(body).length === 0 && !remove) {
 		throw new NodeOperationError(this.getNode(), 'Add at least one field to Update Fields', {
 			itemIndex,
 			description: 'Nothing was sent to Firefly III, because there is nothing to change.',
@@ -66,6 +78,16 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 	}
 
 	checkLocation(this, body, itemIndex);
+	if (remove && body.latitude !== undefined) {
+		throw new NodeOperationError(
+			this.getNode(),
+			'Remove Location cannot be used together with a new location',
+			{
+				itemIndex,
+				description: 'Turn Remove Location off, or take out Latitude, Longitude and Zoom Level.',
+			},
+		);
+	}
 
 	const options = readCollection(this, 'options', itemIndex);
 	const traceId = asTraceId(this, options.traceId, itemIndex);
@@ -73,7 +95,7 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 
 	// Firefly III removes the place of a tag on every update that does not send
 	// one (6.4.0 and 6.7.17), so the node sends back the one the tag has.
-	if (body.latitude === undefined) {
+	if (body.latitude === undefined && !remove) {
 		const current = await apiRequest(this, {
 			method: 'GET',
 			path: ['tags', segment],

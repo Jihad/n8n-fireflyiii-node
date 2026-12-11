@@ -235,6 +235,17 @@ describe.each(servers)('Tag on Firefly III $version', (server) => {
 			expect(await placeOf(id)).toEqual(noPlace);
 		});
 
+		it('removes the place of a tag on request, and nothing else', async () => {
+			const id = await created('tagx-unplaced', { ...place, description: 'Keep me' });
+			await tag({
+				operation: 'update',
+				tag: byName('tagx-unplaced'),
+				updateFields: { removeLocation: true },
+			});
+			expect(await placeOf(id)).toEqual(noPlace);
+			expect(await stored(id)).toMatchObject({ tag: 'tagx-unplaced', description: 'Keep me' });
+		});
+
 		it('moves a place as a whole, and refuses part of one', async () => {
 			const id = await created('tagx-moved', place);
 			await tag({

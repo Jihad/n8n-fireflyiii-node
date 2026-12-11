@@ -134,6 +134,7 @@ describe('Tag: what the form offers', () => {
 			'description',
 			'latitude',
 			'longitude',
+			'removeLocation',
 			'tagName',
 			'zoomLevel',
 		]);
@@ -432,6 +433,56 @@ describe('Tag: Update', () => {
 		});
 		expect(requests.map(methodAndUrl)).toEqual([`PUT ${API}/tags/vacation`]);
 		expect(requests[0].options.body).toEqual({ latitude: 52.37, longitude: 4.89, zoom_level: 10 });
+	});
+
+	// An update that sends no place removes it, so that is all it takes.
+	it('removes the place by sending none, without reading the old one', async () => {
+		const alone = await run({
+			parameters: params('update', {
+				tag: picked('vacation'),
+				updateFields: { removeLocation: true },
+			}),
+		});
+		expect(alone.requests.map(methodAndUrl)).toEqual([`PUT ${API}/tags/vacation`]);
+		expect(alone.requests[0].options.body).toEqual({});
+
+		const withMore = await run({
+			parameters: params('update', {
+				tag: picked('vacation'),
+				updateFields: { description: 'Summer', removeLocation: true },
+			}),
+		});
+		expect(withMore.requests.map(methodAndUrl)).toEqual([`PUT ${API}/tags/vacation`]);
+		expect(withMore.requests[0].options.body).toEqual({ description: 'Summer' });
+	});
+
+	it('keeps the place when Remove Location is added and left off', async () => {
+		const { requests } = await run({
+			parameters: params('update', {
+				tag: picked('vacation'),
+				updateFields: { description: 'Summer', removeLocation: false },
+			}),
+			reply: () => ({ body: { data: vacation } }),
+		});
+		expect(requests[1].options.body).toMatchObject({ latitude: 51.98, zoom_level: 6 });
+
+		const nothing = await refusal({
+			parameters: params('update', {
+				tag: picked('vacation'),
+				updateFields: { removeLocation: false },
+			}),
+		});
+		expect(nothing).toBe('Add at least one field to Update Fields');
+	});
+
+	it('refuses to remove the place and set a new one at once', async () => {
+		const message = await refusal({
+			parameters: params('update', {
+				tag: picked('vacation'),
+				updateFields: { latitude: 52.37, longitude: 4.89, zoomLevel: 10, removeLocation: true },
+			}),
+		});
+		expect(message).toBe('Remove Location cannot be used together with a new location');
 	});
 
 	it('reads and writes a tag with a slash by its ID', async () => {
