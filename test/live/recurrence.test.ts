@@ -600,6 +600,11 @@ describe.each(servers)('Recurrence on Firefly III $version', (server) => {
 			// Repeat Until left empty sends null, which removes both ends.
 			await recurrence(update(id, { updateFields: { repeatUntil: '' } }));
 			expect(await stored(id)).toMatchObject({ nr_of_repetitions: null, repeat_until: null });
+
+			// One end cleared next to the other one set: the node sends only the one that is set.
+			await recurrence(update(id, { updateFields: { repeatUntil: '2031-01-31' } }));
+			await recurrence(update(id, { updateFields: { repeatUntil: '', nrOfRepetitions: 5 } }));
+			expect(await stored(id)).toMatchObject({ nr_of_repetitions: 5, repeat_until: null });
 		});
 
 		describe('repetitions', () => {

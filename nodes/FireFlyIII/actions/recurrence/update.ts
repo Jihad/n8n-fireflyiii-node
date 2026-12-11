@@ -82,7 +82,18 @@ async function readCurrent(
 		const list: unknown[] = Array.isArray(value) ? value : [];
 		return list.filter(isPlainObject);
 	};
-	return { repetitions: listOf('repetitions'), transactions: listOf('transactions') };
+	const transactions = listOf('transactions');
+	// The update replaces the list. One that came back empty is not what the
+	// recurrence has: Firefly III keeps none without a transaction.
+	if (transactions.length === 0) {
+		throw fail(
+			context,
+			itemIndex,
+			`Firefly III returned the recurrence ${id} without its transactions`,
+			'Nothing was changed: an update would have removed the transactions that were not sent back.',
+		);
+	}
+	return { repetitions: listOf('repetitions'), transactions };
 }
 
 const idOf = (record: IDataObject) =>

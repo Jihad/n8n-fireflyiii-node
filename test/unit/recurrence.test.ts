@@ -544,7 +544,7 @@ describe('Recurrence → Update', () => {
 		expect(await refusal({ parameters: update() })).toBe('There is nothing to update');
 		expect(
 			await refusal({
-				parameters: update({ updateFields: { repeatUntil: '', nrOfRepetitions: 2 } }),
+				parameters: update({ updateFields: { repeatUntil: '2027-01-01', nrOfRepetitions: 2 } }),
 			}),
 		).toBe('Set either Repeat Until or Number of Repetitions, not both');
 		const incomplete = { transaction: [change('', { amount: '1', description: 'New' })] };
@@ -555,6 +555,22 @@ describe('Recurrence → Update', () => {
 		expect(await refusal({ parameters: update({ updateTransactions: removeNew }) })).toBe(
 			'Transaction ID is required to remove a transaction',
 		);
+	});
+
+	// Setting one end removes the other, so the end that was cleared is left out.
+	it('takes an end that is cleared next to one that is set', async () => {
+		const number = await sent(update({ updateFields: { repeatUntil: '', nrOfRepetitions: 2 } }));
+		expect(number.body).toEqual({ nr_of_repetitions: 2, transactions: [{ id: '7' }, { id: '8' }] });
+	});
+
+	// The update replaces the list: sending the new one alone would delete the others.
+	it('refuses a recurrence that comes back without its transactions', async () => {
+		expect(
+			await refusalAfterRead({
+				parameters: update({ updateFields: { title: 'Rent and fee' } }),
+				reply: () => current([]),
+			}),
+		).toBe('Firefly III returned the recurrence 5 without its transactions');
 	});
 
 	it('refuses a transaction of another recurrence, and removing every transaction', async () => {

@@ -8,7 +8,11 @@ import { NodeOperationError } from 'n8n-workflow';
  * the other. Seen on 6.4.0 and 6.7.17.
  */
 export function checkEnds(context: IExecuteFunctions, body: IDataObject, itemIndex: number): void {
-	if ('repeat_until' in body && 'nr_of_repetitions' in body) {
+	// An end that is set removes the other one, so an end that is cleared next
+	// to it says nothing more, and is left out.
+	if (body.repeat_until === null && body.nr_of_repetitions != null) delete body.repeat_until;
+	if (body.nr_of_repetitions === null && body.repeat_until != null) delete body.nr_of_repetitions;
+	if (body.repeat_until != null && body.nr_of_repetitions != null) {
 		throw new NodeOperationError(
 			context.getNode(),
 			'Set either Repeat Until or Number of Repetitions, not both',
