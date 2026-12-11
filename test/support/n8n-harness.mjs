@@ -11,7 +11,7 @@ process.env.N8N_USER_FOLDER = mkdtempSync(join(tmpdir(), 'n8n-fireflyiii-test-')
 // output. That also keeps a single copy of n8n-workflow in play, so error
 // classes compare equal between n8n-core and the node.
 const require = createRequire(import.meta.url);
-const { Workflow, NodeConnectionTypes } = require('n8n-workflow');
+const { Workflow, NodeConnectionTypes, NodeHelpers } = require('n8n-workflow');
 const {
 	ExecuteContext,
 	ExecutionLifecycleHooks,
@@ -35,6 +35,8 @@ const CREDENTIAL_TYPES = { accessToken: 'fireflyiiiApi', oAuth2: 'fireflyiiiOAut
  * @property {Array<Record<string, unknown>>} [items] Input items. Defaults to one empty item.
  * @property {'stopWorkflow' | 'continueRegularOutput' | 'continueErrorOutput'} [onError]
  * @property {number} [typeVersion] Defaults to 2.
+ * @property {string} [timezone] The timezone of the workflow. Defaults to that of the n8n instance.
+ * @property {string} [pickerPath] For a picker search: where the picker is, such as `parameters.updateFields.source`.
  */
 
 /**
@@ -127,7 +129,7 @@ function build(setup, options = {}) {
 			: {},
 		active: false,
 		nodeTypes,
-		settings: {},
+		settings: setup.timezone === undefined ? {} : { timezone: setup.timezone },
 	});
 
 	// The part of n8n's credentials helper the request helpers call. The token
@@ -272,7 +274,26 @@ export async function callTransport(setup, fn, request, limit) {
  */
 export async function searchList(setup, method, filter) {
 	const { nodeType, node, workflow, additionalData } = build(setup);
-	const context = new LoadOptionsContext(workflow, node, additionalData, '');
+	// The editor sends the parameters as its form holds them, which is the shown
+	// ones with their defaults filled in, and the path of the picker.
+	const currentNodeParameters =
+		NodeHelpers.getNodeParameters(
+			nodeType.description.properties,
+			{
+				...(setup.authentication === undefined ? {} : { authentication: setup.authentication }),
+				...setup.parameters,
+			},
+			true,
+			false,
+			node,
+			nodeType.description,
+		) ?? {};
+	const context = new LoadOptionsContext(
+		workflow,
+		node,
+		{ ...additionalData, currentNodeParameters },
+		setup.pickerPath ?? '',
+	);
 	try {
 		const result = await nodeType.methods.listSearch[method].call(context, filter);
 		return { results: result.results.map(({ name, value }) => ({ name, value })) };
