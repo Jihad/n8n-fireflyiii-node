@@ -7,11 +7,11 @@ import type {
 import { NodeConnectionTypes } from 'n8n-workflow';
 
 import * as account from './actions/account';
-import * as bill from './actions/bill';
-import * as category from './actions/category';
 import * as availableBudget from './actions/availableBudget';
+import * as bill from './actions/bill';
 import * as budget from './actions/budget';
 import * as budgetLimit from './actions/budgetLimit';
+import * as category from './actions/category';
 import { router } from './actions/router';
 import * as rule from './actions/rule';
 import * as ruleGroup from './actions/ruleGroup';
@@ -79,9 +79,21 @@ export class Fireflyiii implements INodeType {
 						value: 'account',
 					},
 					{
+						name: 'Available Budget',
+						value: 'availableBudget',
+					},
+					{
 						name: 'Bill',
 						value: 'bill',
 						description: 'A recurring expense. Firefly III calls it a subscription.',
+					},
+					{
+						name: 'Budget',
+						value: 'budget',
+					},
+					{
+						name: 'Budget Limit',
+						value: 'budgetLimit',
 					},
 					{
 						name: 'Category',
@@ -95,18 +107,6 @@ export class Fireflyiii implements INodeType {
 					{
 						name: 'Rule Group',
 						value: 'ruleGroup',
-					},
-					{
-						name: 'Available Budget',
-						value: 'availableBudget',
-					},
-					{
-						name: 'Budget',
-						value: 'budget',
-					},
-					{
-						name: 'Budget Limit',
-						value: 'budgetLimit',
 					},
 					{
 						name: 'System',
@@ -124,13 +124,13 @@ export class Fireflyiii implements INodeType {
 				default: 'transaction',
 			},
 			...account.description,
+			...availableBudget.description,
 			...bill.description,
+			...budget.description,
+			...budgetLimit.description,
 			...category.description,
 			...rule.description,
 			...ruleGroup.description,
-			...availableBudget.description,
-			...budget.description,
-			...budgetLimit.description,
 			...system.description,
 			...tag.description,
 			...transaction.description,

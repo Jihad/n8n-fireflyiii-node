@@ -3,13 +3,13 @@ import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 
 import { readString } from '../helpers/params';
 import * as account from './account';
+import * as availableBudget from './availableBudget';
 import * as bill from './bill';
+import * as budget from './budget';
+import * as budgetLimit from './budgetLimit';
 import * as category from './category';
 import * as rule from './rule';
 import * as ruleGroup from './ruleGroup';
-import * as availableBudget from './availableBudget';
-import * as budget from './budget';
-import * as budgetLimit from './budgetLimit';
 import * as system from './system';
 import * as tag from './tag';
 import * as transaction from './transaction';
@@ -28,13 +28,13 @@ export type ResourceHandlers = Record<string, OperationHandler>;
 
 export const resources: Record<string, ResourceHandlers> = {
 	account: account.operations,
+	availableBudget: availableBudget.operations,
 	bill: bill.operations,
+	budget: budget.operations,
+	budgetLimit: budgetLimit.operations,
 	category: category.operations,
 	rule: rule.operations,
 	ruleGroup: ruleGroup.operations,
-	availableBudget: availableBudget.operations,
-	budget: budget.operations,
-	budgetLimit: budgetLimit.operations,
 	system: system.operations,
 	tag: tag.operations,
 	transaction: transaction.operations,
