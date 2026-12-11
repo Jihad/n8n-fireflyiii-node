@@ -6,6 +6,7 @@ import type {
 } from 'n8n-workflow';
 import { NodeConnectionTypes } from 'n8n-workflow';
 
+import * as account from './actions/account';
 import { router } from './actions/router';
 import * as system from './actions/system';
 import * as transaction from './actions/transaction';
@@ -66,6 +67,10 @@ export class Fireflyiii implements INodeType {
 				noDataExpression: true,
 				options: [
 					{
+						name: 'Account',
+						value: 'account',
+					},
+					{
 						name: 'System',
 						value: 'system',
 					},
@@ -76,6 +81,7 @@ export class Fireflyiii implements INodeType {
 				],
 				default: 'transaction',
 			},
+			...account.description,
 			...system.description,
 			...transaction.description,
 		],

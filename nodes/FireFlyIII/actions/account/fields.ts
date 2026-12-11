@@ -1,0 +1,348 @@
+import type { Field } from '../../helpers/fields';
+import { recordLocator } from '../../helpers/locators';
+import { TYPE_OPTIONS } from './types';
+
+/**
+ * The fields of an account, each declared once: the parameter the user sees
+ * and the key Firefly III takes. Create and update are built from these lists.
+ * Where the server accepts different values on the two, each has its own field.
+ */
+
+export const nameField: Field = {
+	property: {
+		displayName: 'Name',
+		name: 'name',
+		type: 'string',
+		default: '',
+		placeholder: 'e.g. Checking account',
+	},
+	kind: 'text',
+	api: 'name',
+};
+
+/** Create only: the update endpoint does not take a type. */
+export const typeField: Field = {
+	property: {
+		displayName: 'Type',
+		name: 'type',
+		type: 'options',
+		options: TYPE_OPTIONS,
+		default: 'asset',
+	},
+	kind: 'option',
+	api: 'type',
+};
+
+export const accountRoleField: Field = {
+	property: {
+		displayName: 'Account Role',
+		name: 'accountRole',
+		type: 'options',
+		options: [
+			{ name: 'Cash Wallet', value: 'cashWalletAsset' },
+			{ name: 'Credit Card', value: 'ccAsset' },
+			{ name: 'Default', value: 'defaultAsset' },
+			{ name: 'Savings', value: 'savingAsset' },
+			{ name: 'Shared', value: 'sharedAsset' },
+		],
+		default: 'defaultAsset',
+		description: 'What an asset account is used for',
+	},
+	kind: 'option',
+	api: 'account_role',
+};
+
+export const creditCardTypeField: Field = {
+	property: {
+		displayName: 'Card Type',
+		name: 'creditCardType',
+		type: 'options',
+		options: [
+			{
+				name: 'Monthly Full',
+				value: 'monthlyFull',
+				description: 'The full balance is paid every month',
+			},
+		],
+		default: 'monthlyFull',
+		description: 'How a credit card is paid off',
+	},
+	kind: 'option',
+	api: 'credit_card_type',
+};
+
+export const monthlyPaymentDateField: Field = {
+	property: {
+		displayName: 'Monthly Payment Date',
+		name: 'monthlyPaymentDate',
+		type: 'dateTime',
+		default: '',
+		description: 'The day the bank collects the payment for a credit card',
+	},
+	kind: 'date',
+	api: 'monthly_payment_date',
+};
+
+export const liabilityTypeField: Field = {
+	property: {
+		displayName: 'Liability Type',
+		name: 'liabilityType',
+		type: 'options',
+		options: [
+			{ name: 'Debt', value: 'debt' },
+			{ name: 'Loan', value: 'loan' },
+			{ name: 'Mortgage', value: 'mortgage' },
+		],
+		default: 'loan',
+	},
+	kind: 'option',
+	api: 'liability_type',
+};
+
+/** Create only: the update endpoint does not take a direction. */
+export const liabilityDirectionField: Field = {
+	property: {
+		displayName: 'Liability Direction',
+		name: 'liabilityDirection',
+		type: 'options',
+		options: [
+			{ name: 'Credit', value: 'credit', description: 'Somebody owes you this amount' },
+			{ name: 'Debit', value: 'debit', description: 'You owe this amount' },
+		],
+		default: 'debit',
+	},
+	kind: 'option',
+	api: 'liability_direction',
+};
+
+export const interestField: Field = {
+	property: {
+		displayName: 'Interest',
+		name: 'interest',
+		type: 'string',
+		default: '',
+		placeholder: 'e.g. 5.3',
+		description: 'The interest rate of a liability, in percent',
+	},
+	kind: 'text',
+	api: 'interest',
+};
+
+// Firefly III validates the interest period against two different lists. On
+// create, 6.4.0 takes the five values below; `daily` came later and is left out
+// so that no value offered fails on a supported version.
+export const createInterestPeriodField: Field = {
+	property: {
+		displayName: 'Interest Period',
+		name: 'interestPeriod',
+		type: 'options',
+		options: [
+			{ name: 'Half-Yearly', value: 'half-year' },
+			{ name: 'Monthly', value: 'monthly' },
+			{ name: 'Quarterly', value: 'quarterly' },
+			{ name: 'Weekly', value: 'weekly' },
+			{ name: 'Yearly', value: 'yearly' },
+		],
+		default: 'monthly',
+		description: 'The period the interest rate of a liability is charged over',
+	},
+	kind: 'option',
+	api: 'interest_period',
+};
+
+// On update the server takes these three values and no others.
+export const updateInterestPeriodField: Field = {
+	property: {
+		displayName: 'Interest Period',
+		name: 'interestPeriod',
+		type: 'options',
+		options: [
+			{ name: 'Daily', value: 'daily' },
+			{ name: 'Monthly', value: 'monthly' },
+			{ name: 'Yearly', value: 'yearly' },
+		],
+		default: 'monthly',
+		description: 'The period the interest rate of a liability is charged over',
+	},
+	kind: 'option',
+	api: 'interest_period',
+};
+
+/**
+ * Create: what goes in Additional Fields, the other fields being parameters of
+ * their own. Update takes every one of them too.
+ */
+export const ADDITIONAL_FIELDS: Field[] = [
+	{
+		property: {
+			displayName: 'Account Number',
+			name: 'accountNumber',
+			type: 'string',
+			default: '',
+			placeholder: 'e.g. 7009312345678',
+		},
+		kind: 'text',
+		api: 'account_number',
+	},
+	{
+		property: {
+			displayName: 'Active',
+			name: 'active',
+			type: 'boolean',
+			default: true,
+			description: 'Whether the account is in use',
+		},
+		kind: 'boolean',
+		api: 'active',
+	},
+	{
+		property: {
+			displayName: 'BIC',
+			name: 'bic',
+			type: 'string',
+			default: '',
+			placeholder: 'e.g. BOFAUS3N',
+		},
+		kind: 'text',
+		api: 'bic',
+	},
+	{
+		property: recordLocator({
+			displayName: 'Currency',
+			name: 'currency',
+			searchListMethod: 'searchCurrencies',
+			enterBy: 'code',
+			required: false,
+			description: 'The currency the account is kept in',
+		}),
+		kind: 'code',
+		api: 'currency_code',
+	},
+	{
+		property: {
+			displayName: 'IBAN',
+			name: 'iban',
+			type: 'string',
+			default: '',
+			placeholder: 'e.g. GB98MIDL07009312345678',
+		},
+		kind: 'text',
+		api: 'iban',
+	},
+	{
+		property: {
+			displayName: 'Include in Net Worth',
+			name: 'includeNetWorth',
+			type: 'boolean',
+			default: true,
+			description: 'Whether the balance of the account counts towards your net worth',
+		},
+		kind: 'boolean',
+		api: 'include_net_worth',
+	},
+	{
+		property: {
+			displayName: 'Latitude',
+			name: 'latitude',
+			type: 'number',
+			default: 0,
+			description: 'Latitude of the place the account belongs to, between -90 and 90',
+		},
+		kind: 'number',
+		api: 'latitude',
+	},
+	{
+		property: {
+			displayName: 'Longitude',
+			name: 'longitude',
+			type: 'number',
+			default: 0,
+			description: 'Longitude of the place the account belongs to, between -180 and 180',
+		},
+		kind: 'number',
+		api: 'longitude',
+	},
+	{
+		property: {
+			displayName: 'Notes',
+			name: 'notes',
+			type: 'string',
+			typeOptions: { rows: 4 },
+			default: '',
+		},
+		kind: 'text',
+		api: 'notes',
+	},
+	{
+		property: {
+			displayName: 'Opening Balance',
+			name: 'openingBalance',
+			type: 'string',
+			default: '',
+			placeholder: 'e.g. 1250.00',
+			description: 'The amount the account held when you started to track it',
+		},
+		kind: 'amount',
+		api: 'opening_balance',
+	},
+	{
+		property: {
+			displayName: 'Opening Balance Date',
+			name: 'openingBalanceDate',
+			type: 'dateTime',
+			default: '',
+			description: 'The day the account held the opening balance',
+		},
+		kind: 'date',
+		api: 'opening_balance_date',
+	},
+	{
+		property: {
+			displayName: 'Order',
+			name: 'order',
+			type: 'number',
+			default: 1,
+			description: 'The position of the account in lists',
+		},
+		kind: 'integer',
+		api: 'order',
+	},
+	{
+		property: {
+			displayName: 'Virtual Balance',
+			name: 'virtualBalance',
+			type: 'string',
+			default: '',
+			placeholder: 'e.g. 500.00',
+			description: 'An amount Firefly III adds to the balance it shows, such as a credit limit',
+		},
+		kind: 'amount',
+		api: 'virtual_balance',
+	},
+	{
+		property: {
+			displayName: 'Zoom Level',
+			name: 'zoomLevel',
+			type: 'number',
+			default: 6,
+			description: 'How far the map of the place of the account is zoomed in',
+		},
+		kind: 'integer',
+		api: 'zoom_level',
+	},
+];
+
+/**
+ * Update: every field the endpoint takes. The type and the liability direction
+ * are not among them.
+ */
+export const UPDATE_FIELDS: Field[] = [
+	nameField,
+	...ADDITIONAL_FIELDS,
+	accountRoleField,
+	creditCardTypeField,
+	monthlyPaymentDateField,
+	liabilityTypeField,
+	interestField,
+	updateInterestPeriodField,
+];
