@@ -589,6 +589,20 @@ describe('Recurrence → Update', () => {
 	});
 
 	// Taken for an empty list, the update would go out without the changes.
+	it('refuses a list that an expression replaced with something that is not one', async () => {
+		const asList = [{ transactionId: '7', remove: true }] as unknown as IDataObject;
+		expect(
+			await refusal({
+				parameters: update({ updateFields: { title: 'Rent' }, updateTransactions: asList }),
+			}),
+		).toBe('Transactions must be the list the form builds, but got a list');
+		expect(
+			await refusal({
+				parameters: update({ updateFields: { title: 'Rent' }, updateRepetitions: asList }),
+			}),
+		).toBe('Repetitions must be the list the form builds, but got a list');
+	});
+
 	// Setting one end removes the other, so the end that was cleared is left out.
 	it('takes an end that is cleared next to one that is set', async () => {
 		const number = await sent(update({ updateFields: { repeatUntil: '', nrOfRepetitions: 2 } }));

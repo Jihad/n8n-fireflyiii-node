@@ -5,6 +5,7 @@ import type { ShowFor } from '../../helpers/descriptions';
 import {
 	asBoolean,
 	asDate,
+	asRows,
 	describe,
 	isEmpty,
 	isPlainObject,
@@ -325,16 +326,7 @@ function readFormEntries(
 	part: Part,
 ): IDataObject[] {
 	const raw: unknown = context.getNodeParameter(name, itemIndex, {});
-	const entries: unknown = isPlainObject(raw) ? raw[part] : undefined;
-	if (entries === undefined || entries === null) return [];
-	const list: unknown[] = Array.isArray(entries) ? entries : [entries];
-	if (!list.every(isPlainObject)) {
-		throw fail(
-			context,
-			itemIndex,
-			`${NAMES[part]}s must be a list of ${part}s, but got ${describe(entries)}`,
-		);
-	}
+	const list = asRows(context, raw, part, itemIndex, `${NAMES[part]}s`);
 	return list.map((entry) => {
 		const options = isPlainObject(entry.options) ? entry.options : {};
 		const converted: IDataObject = { type: entry.type, value: entry.value };

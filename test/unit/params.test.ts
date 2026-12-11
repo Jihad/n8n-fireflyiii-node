@@ -8,9 +8,11 @@ import {
 	asDateTime,
 	asIdList,
 	asOption,
+	asRows,
 	asTraceId,
 	readBoolean,
 	readCollection,
+	readJsonList,
 	readLimit,
 	readNumber,
 	readOption,
@@ -197,6 +199,28 @@ describe('value coercers', () => {
 		);
 	});
 
+	it('reads the rows of a list the form builds, and refuses what an expression put in its place', () => {
+		const { context } = fakeExecute({});
+		const rows = (raw: unknown) => asRows(context, raw, 'row', 0, 'Rows');
+		expect(rows(undefined)).toEqual([]);
+		expect(rows({})).toEqual([]);
+		expect(rows({ row: [{ a: 1 }, { a: 2 }] })).toEqual([{ a: 1 }, { a: 2 }]);
+		expect(rows({ row: { a: 1 } })).toEqual([{ a: 1 }]);
+		// Taken for an empty list, an update would leave the rows out without a word.
+		expect(thrown(() => rows([{ a: 1 }])).message).toBe(
+			'Rows must be the list the form builds, but got a list',
+		);
+		expect(thrown(() => rows({ rows: [{ a: 1 }] })).message).toBe(
+			'Rows must be the list the form builds, but got an object',
+		);
+		expect(thrown(() => rows('[]')).message).toBe(
+			'Rows must be the list the form builds, but got "[]"',
+		);
+		expect(thrown(() => rows({ row: ['a'] })).message).toBe(
+			'Rows must be a list of rows, but got a list',
+		);
+	});
+
 	it('read a list of IDs from text, a number or a list', () => {
 		expect(asIdList(context, undefined, 0, 'Account IDs')).toEqual([]);
 		expect(asIdList(context, ' ', 0, 'Account IDs')).toEqual([]);
@@ -238,5 +262,34 @@ describe('value coercers', () => {
 		const error = thrown(() => asTraceId(context, 'abc', 3));
 		expect(error.message).toBe('Trace ID must be a UUID, but got "abc"');
 		expect(error.context.itemIndex).toBe(3);
+	});
+});
+
+describe('readJsonList', () => {
+	const list = (value: unknown) =>
+		readJsonList(withParameters({ a: value as IDataObject[string] }), 'a', 0, 'A', '[{}]');
+
+	it('reads a list from text, from a list and from one object', () => {
+		expect(list('[{ "a": 1 }, { "a": 2 }]')).toEqual([{ a: 1 }, { a: 2 }]);
+		expect(list([{ a: 1 }])).toEqual([{ a: 1 }]);
+		expect(list({ a: 1 })).toEqual([{ a: 1 }]);
+		expect(list('{ "a": 1 }')).toEqual([{ a: 1 }]);
+	});
+
+	// An expression that finds nothing gives undefined or null, not an empty text.
+	it('is empty when nothing was entered and when an expression found nothing', () => {
+		expect(list('')).toEqual([]);
+		expect(list('  ')).toEqual([]);
+		expect(list(undefined)).toEqual([]);
+		expect(list(null)).toEqual([]);
+	});
+
+	it('refuses what is not a list of objects, and names the entry', () => {
+		expect(thrown(() => list('[')).message).toBe('A is not valid JSON');
+		expect(thrown(() => list('null')).message).toBe('A must be a list of objects, but got null');
+		expect(thrown(() => list(5)).message).toBe('A must be a list of objects, but got "5"');
+		expect(thrown(() => list('[{}, "x"]')).message).toBe(
+			'A must be a list of objects, but entry 2 is "x"',
+		);
 	});
 });

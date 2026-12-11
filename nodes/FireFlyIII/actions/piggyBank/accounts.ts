@@ -2,7 +2,7 @@ import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workfl
 import { NodeOperationError } from 'n8n-workflow';
 
 import { asRecordId, recordLocator } from '../../helpers/locators';
-import { asAmount, describe, isPlainObject } from '../../helpers/params';
+import { asAmount, asRows, isPlainObject } from '../../helpers/params';
 
 /**
  * The accounts a piggy bank saves in: a list, each entry with the account and
@@ -68,16 +68,7 @@ export function asAccounts(
 	raw: unknown,
 	itemIndex: number,
 ): IDataObject[] {
-	const entries: unknown = isPlainObject(raw) ? raw.account : undefined;
-	if (entries === undefined || entries === null) return [];
-	const list: unknown[] = Array.isArray(entries) ? entries : [entries];
-	if (!list.every(isPlainObject)) {
-		throw fail(
-			context,
-			itemIndex,
-			`Accounts must be a list of accounts, but got ${describe(entries)}`,
-		);
-	}
+	const list = asRows(context, raw, 'account', itemIndex, 'Accounts');
 
 	const seen = new Set<string>();
 	return list.map((entry, index) => {

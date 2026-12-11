@@ -398,7 +398,7 @@ describe('Transaction: Create', () => {
 		expect(text.message).toBe('Splits (JSON) must be a list of objects, but got "a"');
 
 		const mixed = await failure({ operation: 'create', inputMode: 'json', splitsJson: '[1]' });
-		expect(mixed.message).toBe('Splits (JSON) must be a list of objects, but got a list');
+		expect(mixed.message).toBe('Splits (JSON) must be a list of objects, but entry 1 is "1"');
 
 		const empty = await failure({ operation: 'create', inputMode: 'json', splitsJson: '[]' });
 		expect(empty.message).toBe('A transaction needs at least one split');

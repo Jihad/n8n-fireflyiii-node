@@ -1,7 +1,7 @@
 import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
-import { asDate, asOption, describe, isEmpty, isPlainObject } from '../../helpers/params';
+import { asDate, asOption, asRows, describe, isEmpty } from '../../helpers/params';
 
 /**
  * When a recurrence repeats. Firefly III takes each repetition as a type and a
@@ -237,16 +237,7 @@ export function readRepetitions(
 	itemIndex: number,
 ): IDataObject[] {
 	const raw: unknown = context.getNodeParameter(name, itemIndex, {});
-	const entries: unknown = isPlainObject(raw) ? raw.repetition : undefined;
-	if (entries === undefined || entries === null) return [];
-	const list: unknown[] = Array.isArray(entries) ? entries : [entries];
-	if (!list.every(isPlainObject)) {
-		throw fail(
-			context,
-			itemIndex,
-			`Repetitions must be a list of repetitions, but got ${describe(entries)}`,
-		);
-	}
+	const list = asRows(context, raw, 'repetition', itemIndex, 'Repetitions');
 
 	return list.map((entry, index) => {
 		const where = list.length > 1 ? ` in repetition ${index + 1}` : '';

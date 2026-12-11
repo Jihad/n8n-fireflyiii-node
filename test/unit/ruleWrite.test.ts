@@ -459,18 +459,24 @@ describe('Rule: Create', () => {
 					[{ id: '310', type: 'clear_notes', value: '', order: 2, active: true }],
 				),
 			});
-			expect(options.body).toMatchObject({
-				triggers: [
-					{
-						type: 'has_no_category',
-						value: 'true',
-						prohibited: false,
-						active: true,
-						stop_processing: false,
-					},
-				],
-				actions: [{ type: 'clear_notes', value: null, active: true }],
-			});
+			// Compared as a whole: a key that was left in must make this fail.
+			const body = options.body as IDataObject;
+			expect(body.triggers).toEqual([
+				{
+					type: 'has_no_category',
+					value: 'true',
+					prohibited: false,
+					active: true,
+					stop_processing: false,
+				},
+			]);
+			expect(body.actions).toEqual([{ type: 'clear_notes', value: null, active: true }]);
+		});
+
+		it('says which entry of a list is not an object', async () => {
+			expect(await refusal({ parameters: json('[{ "type": "exists" }, null]', '[]') })).toBe(
+				'Triggers (JSON) must be a list of objects, but entry 2 is null',
+			);
 		});
 
 		it('does not read the lists of fields', async () => {
@@ -525,6 +531,30 @@ describe('Rule: Update', () => {
 		expect(options.headers).toMatchObject({ 'Content-Type': 'application/json' });
 		expect(options.body).toEqual({ title: 'Food' });
 		expect(json).toEqual([simplified]);
+	});
+
+	// An expression that finds nothing leaves a list as it is, as an empty field does.
+	it('keeps a list whose JSON comes from an expression without a result', async () => {
+		const { options } = await run({
+			parameters: update({
+				ruleInputMode: 'json',
+				triggersJson: undefined,
+				actionsJson: null,
+				updateFields: { title: 'Food' },
+			}),
+		});
+		expect(options.body).toEqual({ title: 'Food' });
+	});
+
+	it('refuses a list of rows that an expression replaced with something else', async () => {
+		expect(
+			await refusal({
+				parameters: update({
+					updateFields: { title: 'Food' },
+					triggers: [{ type: 'exists' }] as unknown as IDataObject,
+				}),
+			}),
+		).toBe('Triggers must be the list the form builds, but got a list');
 	});
 
 	it('sends every field under the key Firefly III takes', async () => {

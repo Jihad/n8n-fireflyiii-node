@@ -140,6 +140,42 @@ export function readCollection(
 	return isPlainObject(value) ? value : {};
 }
 
+/**
+ * The rows of a list the form builds (a fixed collection), which n8n stores as
+ * `{ <key>: [ ... ] }`. Empty when nothing was added. Anything else can only
+ * come from an expression in place of the whole list, and is refused: taken
+ * for an empty list, an update would leave the rows out without a word.
+ * `label` is the plural name of the list, such as Transactions.
+ */
+export function asRows(
+	context: IExecuteFunctions,
+	raw: unknown,
+	key: string,
+	itemIndex: number,
+	label: string,
+): IDataObject[] {
+	if (isEmpty(raw)) return [];
+	const entries: unknown = isPlainObject(raw) ? raw[key] : undefined;
+	if (entries === undefined || entries === null) {
+		if (isPlainObject(raw) && Object.keys(raw).length === 0) return [];
+		throw fail(
+			context,
+			itemIndex,
+			`${label} must be the list the form builds, but got ${describe(raw)}`,
+			`From an expression, the list has the form { "${key}": [ … ] }.`,
+		);
+	}
+	const list: unknown[] = Array.isArray(entries) ? entries : [entries];
+	if (!list.every(isPlainObject)) {
+		throw fail(
+			context,
+			itemIndex,
+			`${label} must be a list of ${label.toLowerCase()}, but got ${describe(entries)}`,
+		);
+	}
+	return list;
+}
+
 /** The parsed text, or `undefined` when it is not JSON. `null` is valid JSON, so it is wrapped. */
 function parseJson(text: string): { value: unknown } | undefined {
 	try {
@@ -152,7 +188,8 @@ function parseJson(text: string): { value: unknown } | undefined {
 /**
  * Reads a JSON parameter that holds a list of objects, given as text or as the
  * result of an expression. One object alone counts as a list of one. Empty
- * when nothing was entered.
+ * when nothing was entered, and when an expression found nothing: that is how
+ * an update leaves a list as it is.
  */
 export function readJsonList(
 	context: IExecuteFunctions,
@@ -162,9 +199,9 @@ export function readJsonList(
 	example: string,
 ): IDataObject[] {
 	const raw: unknown = context.getNodeParameter(name, itemIndex, '');
+	if (isEmpty(raw)) return [];
 	let value = raw;
 	if (typeof raw === 'string') {
-		if (raw.trim() === '') return [];
 		const parsed = parseJson(raw);
 		if (parsed === undefined) {
 			throw fail(
@@ -177,15 +214,23 @@ export function readJsonList(
 		value = parsed.value;
 	}
 
-	const list: unknown[] = isPlainObject(value) ? [value] : Array.isArray(value) ? value : [];
-	if ((!Array.isArray(value) && !isPlainObject(value)) || !list.every(isPlainObject)) {
+	if (!Array.isArray(value) && !isPlainObject(value)) {
 		throw fail(
 			context,
 			itemIndex,
 			`${label} must be a list of objects, but got ${describe(value)}`,
 		);
 	}
-	return list;
+	const list: unknown[] = Array.isArray(value) ? value : [value];
+	const wrong = list.findIndex((entry) => !isPlainObject(entry));
+	if (wrong !== -1) {
+		throw fail(
+			context,
+			itemIndex,
+			`${label} must be a list of objects, but entry ${wrong + 1} is ${describe(list[wrong])}`,
+		);
+	}
+	return list.filter(isPlainObject);
 }
 
 /**

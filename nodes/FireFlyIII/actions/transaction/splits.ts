@@ -3,7 +3,7 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import type { ShowFor } from '../../helpers/descriptions';
 import { asRecordId } from '../../helpers/locators';
-import { describe, isPlainObject, readJsonList, readString } from '../../helpers/params';
+import { asRows, describe, isPlainObject, readJsonList, readString } from '../../helpers/params';
 import { toAmount, toList } from '../../helpers/values';
 
 /**
@@ -130,12 +130,7 @@ export function readSplitEntries(
 	nested: string,
 ): IDataObject[] {
 	const raw: unknown = context.getNodeParameter(name, itemIndex, {});
-	const entries: unknown = isPlainObject(raw) ? raw.split : undefined;
-	if (entries === undefined || entries === null) return [];
-	const list: unknown[] = Array.isArray(entries) ? entries : [entries];
-	if (!list.every(isPlainObject)) {
-		throw fail(context, itemIndex, `Splits must be a list of splits, but got ${describe(entries)}`);
-	}
+	const list = asRows(context, raw, 'split', itemIndex, 'Splits');
 	return list.map((entry) => {
 		const inner = entry[nested];
 		return { ...entry, ...(isPlainObject(inner) ? inner : {}) };

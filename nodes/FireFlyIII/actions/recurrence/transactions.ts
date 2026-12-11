@@ -3,7 +3,7 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import { fieldProperties, fieldsToBody, requireFields } from '../../helpers/fields';
 import { asRecordId } from '../../helpers/locators';
-import { asBoolean, describe, isPlainObject } from '../../helpers/params';
+import { asBoolean, asRows, isPlainObject } from '../../helpers/params';
 import { TRANSACTION_FIELDS, TRANSACTION_OPTIONAL, TRANSACTION_REQUIRED } from './fields';
 
 /**
@@ -119,16 +119,7 @@ function readEntries(
 	nested: string,
 ): IDataObject[] {
 	const raw: unknown = context.getNodeParameter(name, itemIndex, {});
-	const entries: unknown = isPlainObject(raw) ? raw.transaction : undefined;
-	if (entries === undefined || entries === null) return [];
-	const list: unknown[] = Array.isArray(entries) ? entries : [entries];
-	if (!list.every(isPlainObject)) {
-		throw fail(
-			context,
-			itemIndex,
-			`Transactions must be a list of transactions, but got ${describe(entries)}`,
-		);
-	}
+	const list = asRows(context, raw, 'transaction', itemIndex, 'Transactions');
 	return list.map((entry) => {
 		const inner = entry[nested];
 		return { ...entry, ...(isPlainObject(inner) ? inner : {}) };
