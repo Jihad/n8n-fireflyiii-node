@@ -1,5 +1,4 @@
 import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workflow';
-import { NodeOperationError } from 'n8n-workflow';
 
 import { traceIdOption } from '../../helpers/descriptions';
 import {
@@ -9,9 +8,9 @@ import {
 	readCollection,
 	readOption,
 } from '../../helpers/params';
-import { asQueryDate, isAfter, startAfterEnd } from '../../helpers/ranges';
 import { apiRequest } from '../../transport';
 import type { QueryParams } from '../../transport';
+import { readDays } from './days';
 
 const show = { resource: ['report'], operation: ['getInsight'] };
 
@@ -316,30 +315,6 @@ export const description: INodeProperties[] = [
 	},
 ];
 
-function fail(context: IExecuteFunctions, itemIndex: number, message: string, text?: string) {
-	return new NodeOperationError(context.getNode(), message, { itemIndex, description: text });
-}
-
-/** One end of the range. Firefly III answers 422 without either of them. */
-function readDay(
-	context: IExecuteFunctions,
-	name: string,
-	itemIndex: number,
-	label: string,
-): string {
-	const value: unknown = context.getNodeParameter(name, itemIndex, '');
-	const day = asQueryDate(context, value, itemIndex, label);
-	if (day === undefined) {
-		throw fail(
-			context,
-			itemIndex,
-			`${label} is required`,
-			'An insight covers the days between a Start Date and an End Date.',
-		);
-	}
-	return day;
-}
-
 /**
  * The sums Firefly III works out for a range of days. They are rows of a
  * table, not records: there is no Output to choose, and every row is returned
@@ -365,10 +340,11 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 	);
 	const group = scope.groups.find((candidate) => candidate.value === groupValue) ?? CATEGORY;
 
-	const start = readDay(this, 'startDate', itemIndex, 'Start Date');
-	const end = readDay(this, 'endDate', itemIndex, 'End Date');
-	// The server's own answer to this is "validation.after_or_equal".
-	if (isAfter(start, end)) throw startAfterEnd(this, itemIndex);
+	const { start, end } = readDays(
+		this,
+		itemIndex,
+		'An insight covers the days between a Start Date and an End Date.',
+	);
 
 	const filters = readCollection(this, 'filters', itemIndex);
 	const query: QueryParams = {
