@@ -1,11 +1,14 @@
 import type { INodeProperties } from 'n8n-workflow';
 
 import type { ResourceHandlers } from '../router';
+import * as create from './create';
+import * as deleteRule from './delete';
 import * as get from './get';
 import * as getAll from './getAll';
 // Not test.ts: the n8n lint rules take a file of that name for a leftover.
 import * as test from './testRule';
 import * as trigger from './trigger';
+import * as update from './update';
 
 export const description: INodeProperties[] = [
 	{
@@ -15,6 +18,18 @@ export const description: INodeProperties[] = [
 		noDataExpression: true,
 		displayOptions: { show: { resource: ['rule'] } },
 		options: [
+			{
+				name: 'Create',
+				value: 'create',
+				description: 'Create a rule from triggers and actions',
+				action: 'Create a rule',
+			},
+			{
+				name: 'Delete',
+				value: 'delete',
+				description: 'Delete a rule',
+				action: 'Delete a rule',
+			},
 			{
 				name: 'Get',
 				value: 'get',
@@ -39,18 +54,30 @@ export const description: INodeProperties[] = [
 				description: 'Run a rule on existing transactions. Without filters it runs on all of them.',
 				action: 'Trigger a rule',
 			},
+			{
+				name: 'Update',
+				value: 'update',
+				description: 'Change a rule, or replace its triggers or its actions',
+				action: 'Update a rule',
+			},
 		],
 		default: 'getAll',
 	},
+	...create.description,
+	...deleteRule.description,
 	...get.description,
 	...getAll.description,
 	...test.description,
 	...trigger.description,
+	...update.description,
 ];
 
 export const operations: ResourceHandlers = {
+	create: create.execute,
+	delete: deleteRule.execute,
 	get: get.execute,
 	getAll: getAll.execute,
 	test: test.execute,
 	trigger: trigger.execute,
+	update: update.execute,
 };

@@ -117,7 +117,7 @@ describe.each(kinds)('$label', ({ resource, picker, label, path, record, simplif
 		params(operation, { [picker]: picked('7'), ...rest });
 
 	describe('what the form offers', () => {
-		it('registers Get, Get Many, Test and Trigger', () => {
+		it('registers the seven operations', () => {
 			const operation = properties.find(
 				(property) =>
 					property.name === 'operation' &&
@@ -125,10 +125,13 @@ describe.each(kinds)('$label', ({ resource, picker, label, path, record, simplif
 			);
 			const options = (operation?.options ?? []) as INodePropertyOptions[];
 			expect(options.map((option) => [option.name, option.value, option.action])).toEqual([
+				['Create', 'create', `Create a ${noun}`],
+				['Delete', 'delete', `Delete a ${noun}`],
 				['Get', 'get', `Get a ${noun}`],
 				['Get Many', 'getAll', `Get many ${noun}s`],
 				['Test', 'test', `Test a ${noun}`],
 				['Trigger', 'trigger', `Trigger a ${noun}`],
+				['Update', 'update', `Update a ${noun}`],
 			]);
 		});
 
