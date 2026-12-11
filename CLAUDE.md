@@ -58,6 +58,7 @@ nodes/FireFlyIII/
     fields.ts                 field tables: parameter, API key, conversion and clearing rule
     locators.ts               record picker factory and readers
     output.ts                 Simplified / Raw / Selected Fields
+    location.ts               latitude, longitude and zoom level come together (accounts, tags)
     params.ts                 typed parameter readers that name the field in their error
     values.ts                 dates, amounts, lists (pure functions)
 credentials/
@@ -82,6 +83,7 @@ test/
 - **The fields of a resource are declared once, in a field table** (`helpers/fields.ts`). A field that was added and left empty is cleared the way its `clear` rule says: `null` by default, a special value, or a refusal when the server cannot clear it. Take the rule from a real server, not from the specification.
 - **An options parameter never shares its name with one that offers other values**, in the same place of another resource or operation. n8n keeps the value when the user switches, and it would not be among the new options.
 - **No secret and no request address in an error message.**
+- **No source file is named `test.ts`.** The n8n lint rules take it for a leftover. The Test operations are `testRule.ts` and `testRuleGroup.ts`.
 - **No new runtime dependencies**, and none of Node's built-in modules (`node:*` imports) or the globals `process`, `setTimeout` and `globalThis`: the n8n lint rules forbid them in every `.ts` file of the package. Test support that needs them is written as `.mjs`.
 - Throw `NodeOperationError` or `NodeApiError` with `itemIndex`. Inside a `catch`, the lint rules do not allow `throw error` or `throw new Error()`.
 
@@ -112,7 +114,11 @@ Checked against n8n-core 3.5.5; see the design, section 7.
 - **Updating splits.** Newer versions (seen on 6.7.17) answer 422 to two or more splits without `group_title`, even when the transaction has one. A new split needs `type`. A new split that lacks an account its type needs is dropped, and the answer is still 200. Splits come back in another order than they were sent.
 - **Clearing a field on update.** `null` clears most fields and `[]` clears tags. It is refused or ignored for a transaction's date, amount, description and currencies, and for an account's name, currency, interest, monthly payment date and opening balance date. Only `foreign_amount: "0"` removes a foreign amount, together with its currency.
 - **Lists of an account and of a bill.** Newer versions read `types` instead of `type`, return every type without it (`types=default` gives withdrawals, deposits and transfers), and answer 422 to a date range with one end or with the same day at both ends. `/recurrences/{id}/transactions` on 6.4.0 returns every transaction when the recurrence has created none.
-- **A tag name with a slash** cannot be used in a path, encoded or not. Use the tag's ID.
+- **Tags in a path.** `/tags/{x}` looks for a tag named x before it tries the ID x, so the tag picker stores the name. A name with a slash cannot be used in a path, encoded or not: `actions/tag/segment.ts` looks up its ID, and refuses when another tag is named like that ID.
+- **Updating a tag** removes its location unless the location is sent again. Accounts keep theirs.
+- **Category sums** (`spent`, `earned`, `transferred`) are reported only when both `start` and `end` are given, on Get and on the list. One end alone gives `null` without an error.
+- **Bills.** `repeat_freq` takes `weekly`, `monthly`, `quarterly`, `half-year` and `yearly`. A bill created without `active` is inactive. `order` is ignored on create. An end date or an extension date cannot be removed, and 6.4.0 cannot clear the notes. Payment dates need `start` and `end` together; newer versions answer 422 to the same day at both ends unless `end` is `YYYY-MM-DD 23:59:59`.
+- **Rules and rule groups.** Test and trigger read `start`, `end` and `accounts[]` from the query string only; dates in a body are ignored and the rule runs on everything. `accounts=1,2` gives HTTP 500. A test ignores `limit` and `page`, and on 6.4.0 it finds nothing without accounts. A group without rules gives HTTP 500.
 - **Accounts.** `liability_direction` is accepted on update, and a new opening balance for a liability without it gives HTTP 500. Latitude, longitude and zoom level are stored only together. The account number is searched as a whole.
 - **A fresh server for tests.** Newer versions need `php artisan passport:client --personal` before a personal access token can be created.
 - **Dates.** `YYYY-MM-DD` for date fields; ISO 8601 with offset for the transaction date.
