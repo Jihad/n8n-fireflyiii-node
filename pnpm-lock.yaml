@@ -24,7 +24,7 @@ importers:
         specifier: ^4.0.2
         version: 4.0.2
       n8n-workflow:
-        specifier: ^1.114.0
+        specifier: '*'
         version: 1.114.0
       prettier:
         specifier: ^3.3.2
