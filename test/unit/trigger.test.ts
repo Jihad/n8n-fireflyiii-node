@@ -763,6 +763,15 @@ describe('output', () => {
 		expect(item).not.toHaveProperty('links');
 		expect(item).not.toHaveProperty('group_title');
 		expect(split).not.toHaveProperty('notes');
+		// Where the API has null for a split without budget, category, bill or
+		// foreign currency, a message has an empty text. Neither is an ID.
+		const sent = (parsed(messages.transactionStored).content as IDataObject)
+			.transactions as IDataObject[];
+		for (const key of ['bill_id', 'budget_id', 'category_id', 'foreign_currency_id']) {
+			expect(sent[0][key], key).toBe('');
+			expect(split, key).not.toHaveProperty(key);
+		}
+		expect(JSON.stringify(simplified(messages.twoSplitsStored, true))).not.toContain('_id":""');
 	});
 
 	it('gives one item for a transaction with two splits', () => {

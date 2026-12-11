@@ -34,6 +34,21 @@ function messageFields(message: IDataObject): IDataObject {
 }
 
 /**
+ * Removes the IDs that are an empty text. Where a split has no budget,
+ * category, bill or foreign currency, a message says `budget_id: ""`, and the
+ * API says `null`, which Simplified leaves out.
+ */
+function withoutEmptyIds(split: unknown): unknown {
+	if (!isPlainObject(split)) return split;
+	const fields: IDataObject = {};
+	for (const [key, value] of Object.entries(split)) {
+		if (value === '' && key.endsWith('_id')) continue;
+		fields[key] = value;
+	}
+	return fields;
+}
+
+/**
  * A record of a message as the action node returns one: without the keys that
  * are `null`, without `links`, and with its ID as text.
  */
@@ -42,6 +57,9 @@ function simplifyContent(record: IDataObject): IDataObject {
 	const fields = simplifyRecord(record);
 	delete fields.links;
 	if (typeof fields.id === 'number') fields.id = String(fields.id);
+	if (Array.isArray(fields.transactions)) {
+		fields.transactions = (fields.transactions as unknown[]).map(withoutEmptyIds) as IDataObject[];
+	}
 	return fields;
 }
 
