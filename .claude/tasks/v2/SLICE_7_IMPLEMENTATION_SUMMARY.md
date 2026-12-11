@@ -45,6 +45,27 @@ Clean containers, driven through the REST routes that "Settings > Community node
 | | A first install by the name alone | 2.0.0, and the same is served |
 | 1.93.0 | The beta after uninstalling 1.1.1; the update from 1.1.1 to 2.0.0 | Installed both times. n8n goes on serving the node of version 1 until it restarts, because the file has the same path. After a restart it serves version 2. |
 
+## After the release: 2.0.1 (2026-12-12)
+
+The owner tried to submit the package. n8n's Creator Portal sends a token that confirms the ownership to the author's address in the package, which was a GitHub no-reply address, and mail to such an address is not delivered. 2.0.1 (`50b6cdd`, tag `v2.0.1`) names the address of the owner's npm account, which npm already showed as the maintainer's. With it went what a check against n8n's verification and UX guidelines found:
+
+| Rule of the guidelines | State |
+|---|---|
+| An action has no article ("Create account") | 76 labels changed; `test/unit/node.test.ts` now refuses an article |
+| The description of an operation includes its resource | 9 descriptions changed |
+| The documentation has example workflows | Three in the README; the one that is printed as JSON is run by `test/integration/readme.test.ts` |
+| Title Case labels, sentence case descriptions, "Whether" for a switch, "e.g." placeholders, From List first in a record picker (1,061 properties read by a script) | No finding |
+| Delete returns `{ "deleted": true }`; Output with Simplified, Raw and Selected Fields; Selected Fields keeps the ID | As built |
+| No runtime dependency, no environment variable, no file access, MIT, provenance | As built; `scan-community-package` passes on the published 2.0.1, provenance included |
+| **Names of parameters and fields in single quotation marks** in messages and descriptions | **Not met.** About 170 messages and many descriptions name a field without them. |
+| **Simplified has at most 10 fields** | **Not met.** Simplified is the whole record without its empty fields, as the design says (section 6). Changing it changes the default output of every operation that reads. |
+
+Other changes of 2.0.1: `LICENSE.md` names the author under n8n's line, and the publish workflow takes the dist-tag `next` away after a stable release (`npm dist-tag rm` through trusted publishing, which needs "Allow npm dist-tag" on the publisher at npmjs.com and npm 11.21 or later; the workflow calls npm 11.21.3 for that step).
+
+Checks before the tag: format, lint and typecheck pass; `pnpm test` 56 files, 2,014 tests pass; `pnpm test:live` 1,052 pass, 2 skipped (261 s), run before two last touches that change no behaviour (a test expectation and the line breaks of one description); the scan passed. After it: the publish workflow and the CI succeeded, npm lists `latest: 2.0.1` and no `next`, and the scan of the published package passed with provenance.
+
+The issues #5, #11, #14, #15 and #16 were answered and closed, and the branch `v2` was deleted, on the owner's word.
+
 ## What the release taught
 
 - **n8n 3 refuses a package it has not verified.** `N8N_UNVERIFIED_PACKAGES_ENABLED` is `false` unless set since 3.0.0 (read in the source of 2.0.0 to 3.5.6, seen in 3.5.6). The README says so. Until n8n has verified the package, nobody on a default n8n 3 can install it.
@@ -60,10 +81,6 @@ Clean containers, driven through the REST routes that "Settings > Community node
 ## Still open
 
 - **The submission for verification**, in the n8n Creator Portal (`https://creators.n8n.io/nodes`), with the owner's account. n8n says a review can take up to four weeks.
-- **Example workflows.** n8n's verification guidelines ask the documentation for usage, authentication and example workflows. The README has no example workflow.
-- **`LICENSE.md`** is the MIT licence, with the copyright line of n8n's starter ("Copyright 2022 n8n").
+- **The two rules of the UX guidelines that are not met** (above): the quotation marks, and the 10 fields of Simplified, which is the owner's decision.
 - **Not seen in the editor**: the forms of both nodes, the record pickers, what the editor shows when a test event arrives. Not run: OAuth2 from end to end, the node as a tool of an agent, queue mode, x64, and going back from version 2 to 1.1.1.
-- **The issues #5, #11, #14, #15 and #16** are answered by 2.0.0. Nothing was written to them.
-- **The dist-tag `next`** still points to 2.0.0-beta.1. npm is not signed in on this machine.
-- **The branch `v2`** on GitHub is at the release commit and is no longer needed. The CI still names it.
 - The open points of the earlier slices stand; see their summaries.
