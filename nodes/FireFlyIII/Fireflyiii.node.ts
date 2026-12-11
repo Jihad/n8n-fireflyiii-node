@@ -13,6 +13,7 @@ import * as budget from './actions/budget';
 import * as budgetLimit from './actions/budgetLimit';
 import * as category from './actions/category';
 import * as objectGroup from './actions/objectGroup';
+import * as piggyBank from './actions/piggyBank';
 import { router } from './actions/router';
 import * as rule from './actions/rule';
 import * as ruleGroup from './actions/ruleGroup';
@@ -107,6 +108,11 @@ export class Fireflyiii implements INodeType {
 							'A named group of bills or piggy banks. Firefly III creates one when a bill or a piggy bank names a group that does not exist.',
 					},
 					{
+						name: 'Piggy Bank',
+						value: 'piggyBank',
+						description: 'A savings goal: money set aside in one or more of your accounts',
+					},
+					{
 						name: 'Rule',
 						value: 'rule',
 						description: 'Changes transactions that match its conditions',
@@ -137,6 +143,7 @@ export class Fireflyiii implements INodeType {
 			...budgetLimit.description,
 			...category.description,
 			...objectGroup.description,
+			...piggyBank.description,
 			...rule.description,
 			...ruleGroup.description,
 			...system.description,

@@ -87,6 +87,9 @@ function accountsFor(side: 'source' | 'destination'): ListSearch {
 	});
 }
 
+/** The account types a piggy bank can save in, as `/autocomplete/accounts` takes them in `types`. */
+const PIGGY_BANK_ACCOUNT_TYPES = 'Asset account,Loan,Debt,Mortgage';
+
 // The `currencies-with-code` and `transactions-with-id` endpoints of older
 // Firefly III versions are not used: they were removed after 6.4.0.
 export const listSearch = {
@@ -106,6 +109,13 @@ export const listSearch = {
 	searchObjectGroups: autocompleteSearch({
 		endpoint: 'object-groups',
 		label: (row) => row.title ?? row.name,
+	}),
+	// A piggy bank saves in asset accounts and liabilities. Firefly III answers
+	// HTTP 500 to an expense or a revenue account.
+	searchPiggyBankAccounts: autocompleteSearch({
+		endpoint: 'accounts',
+		label: (row) => withDetail(row.name, row.type),
+		query: () => ({ types: PIGGY_BANK_ACCOUNT_TYPES }),
 	}),
 	searchPiggyBanks: autocompleteSearch({ endpoint: 'piggy-banks', label: byName }),
 	searchRecurrences: autocompleteSearch({ endpoint: 'recurring', label: byName }),

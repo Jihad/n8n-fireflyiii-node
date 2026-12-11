@@ -219,6 +219,22 @@ describe('fieldsToBody', () => {
 		expect(body({ notes: '', amount: '' }, false)).toEqual({});
 	});
 
+	// A piggy bank leaves its object group through the key that takes the title.
+	it('sends the clearing value under another key when the field names one', () => {
+		const category = fields.find((field) => field.property.name === 'category');
+		if (category === undefined) throw new Error('The Category field is missing');
+		const special = [{ ...category, clearKey: 'category_name' }];
+		const body = (values: IDataObject, clearEmpty: boolean) =>
+			fieldsToBody(context, values, special, 0, { clearEmpty });
+		const picked = (value: string, mode: string) => ({ __rl: true, mode, value });
+
+		expect(body({ category: picked('', 'list') }, true)).toEqual({ category_name: null });
+		// A value still goes under the key of its mode, and create still sends nothing.
+		expect(body({ category: picked('7', 'id') }, true)).toEqual({ category_id: '7' });
+		expect(body({ category: picked('Food', 'name') }, true)).toEqual({ category_name: 'Food' });
+		expect(body({ category: picked('', 'list') }, false)).toEqual({});
+	});
+
 	it('reads a list from text or from a list of text and numbers', () => {
 		expect(create({ tags: ' a, b ,, ' })).toEqual({ tags: ['a', 'b'] });
 		expect(create({ tags: ['a', 7, ' b '] })).toEqual({ tags: ['a', '7', 'b'] });

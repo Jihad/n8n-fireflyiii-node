@@ -34,7 +34,7 @@ describe('picker searches', () => {
 	});
 
 	it('covers every search method', () => {
-		expect(Object.keys(listSearch)).toHaveLength(14);
+		expect(Object.keys(listSearch)).toHaveLength(15);
 	});
 
 	it('uses no endpoint that newer Firefly III versions removed', async () => {
@@ -137,6 +137,20 @@ describe('picker searches', () => {
 			expect(await types('searchSourceAccounts', { type: '={{ $json.type }}' })).toBeNull();
 			expect(await types('searchSourceAccounts', { type: 'constructor' })).toBeNull();
 		});
+	});
+
+	// A piggy bank saves in asset accounts and liabilities: Firefly III answers
+	// HTTP 500 to an expense or a revenue account.
+	it('offers a piggy bank the accounts it can save in, with their type', async () => {
+		const { result, url } = await search(
+			'searchPiggyBankAccounts',
+			[{ id: '1', name: 'Savings', type: 'Asset account' }],
+			'sav',
+		);
+		expect(url).toBe(
+			'https://firefly.test/api/v1/autocomplete/accounts?types=Asset%20account%2CLoan%2CDebt%2CMortgage&query=sav&limit=50',
+		);
+		expect(result.results).toEqual([{ name: 'Savings (Asset account)', value: '1' }]);
 	});
 
 	it('uses the currency code as the value and shows it next to the name', async () => {

@@ -55,6 +55,11 @@ export interface Field {
 	 * the value that clears it, where `null` does not.
 	 */
 	clear?: false | string;
+	/**
+	 * The key the clearing value is sent under, where that is not `api`: a
+	 * piggy bank leaves its object group through the key that takes the title.
+	 */
+	clearKey?: string;
 }
 
 export interface BodyOptions {
@@ -241,7 +246,7 @@ export function fieldsToBody(
 			Object.assign(body, converted);
 		} else if (options.clearEmpty) {
 			const value = emptied(context, field, itemIndex);
-			if (value !== undefined) body[field.api] = value;
+			if (value !== undefined) body[field.clearKey ?? field.api] = value;
 		}
 	}
 	return body;
