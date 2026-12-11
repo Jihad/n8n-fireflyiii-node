@@ -1257,7 +1257,7 @@ export class Fireflyiii implements INodeType {
 					const response = await fireflyApiRequest.call(this, {
 						method: 'POST',
 						endpoint: `/rule-groups/${ruleGroupId}/trigger`,
-						body: {
+						query: {
 							...dateRangeFilters,
 							...parsedAcconuts,
 						},
