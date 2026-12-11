@@ -13,8 +13,13 @@ import { journalOf } from '../transaction/journals';
  * the split that was created first, or the one a Split ID field names. See
  * `../transaction/journals.ts`.
  *
- * The two sides read with a phrase of the link type: the inward transaction
- * "is (partially) refunded by" the outward one, which "(partially) refunds" it.
+ * Which side is which: Firefly III stores `inward_id` as the source of the
+ * link and `outward_id` as its destination, and on the page of the source it
+ * shows the outward phrase of the type. So the inward transaction "(partially)
+ * refunds" the outward one, which "is (partially) refunded by" it. Read in the
+ * source of 6.4.0 and 6.7.17 (`LinkTypeRepository::storeLink`,
+ * `TransactionGroupRepository::getLinks`); the specification says it the other
+ * way round.
  */
 
 export type Side = 'inward' | 'outward';
@@ -33,7 +38,7 @@ export function linkTypeField(show?: ShowFor): Field {
 			name: 'linkType',
 			searchListMethod: 'searchLinkTypes',
 			description:
-				'How the two transactions are related, such as Refund or Paid. The list shows the phrase that reads from the inward transaction to the outward one.',
+				'How the two transactions are related, such as Refund or Paid. The list says what the inward transaction does to the outward one.',
 			required: show !== undefined,
 			...(show === undefined ? {} : { displayOptions: { show } }),
 		}),
@@ -62,8 +67,8 @@ export function transactionPicker(side: Side, show?: ShowFor): INodeProperties {
 	// Inside Update Fields (no `show`) a picker is optional, as for the link type.
 	const description =
 		side === 'inward'
-			? 'The transaction the link points at: the one that "is refunded by" or "is paid for by" the outward transaction'
-			: 'The transaction the link starts from: the one that "refunds" or "pays for" the inward transaction';
+			? 'The transaction the link starts from: the one that "refunds" or "pays for" the outward transaction'
+			: 'The transaction the link points at: the one that "is refunded by" or "is paid for by" the inward transaction';
 	return recordLocator({
 		displayName: `${SIDE_LABEL[side]} Transaction`,
 		name: `${side}Transaction`,

@@ -154,6 +154,23 @@ describe('Transaction Link: what the form offers', () => {
 		]);
 	});
 
+	// Firefly III shows the outward phrase of a type on the inward transaction.
+	it('says which side is which', () => {
+		expect(named('create', 'inwardTransaction')?.description).toContain(
+			'"refunds" or "pays for" the outward transaction',
+		);
+		expect(named('create', 'outwardTransaction')?.description).toContain(
+			'"is refunded by" or "is paid for by" the inward transaction',
+		);
+		const splits = parameters('update', 'updateFields').filter((field) =>
+			field.name.endsWith('SplitId'),
+		);
+		for (const split of splits) expect(split.description).toContain('stays on the split it is on');
+		for (const split of parameters('create', 'additionalFields')) {
+			expect(split.description ?? '').not.toContain('stays on the split');
+		}
+	});
+
 	it('offers every field of a link in Update Fields, each picker optional', () => {
 		expect(namesOf(parameters('update'))).toEqual(['transactionLinkId', 'updateFields', 'options']);
 		const fields = parameters('update', 'updateFields');

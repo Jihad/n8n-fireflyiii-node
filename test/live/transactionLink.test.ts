@@ -112,15 +112,15 @@ describe.each(servers)('Transaction Link on Firefly III $version', (server) => {
 			const found = await firefly.search('searchLinkTypes');
 			expect(found).toEqual(
 				expect.arrayContaining([
-					{ name: 'Related (relates to)', value: '1' },
-					{ name: 'Refund (is (partially) refunded by)', value: '2' },
-					{ name: 'Paid (is (partially) paid for by)', value: '3' },
-					{ name: 'Reimbursement (is (partially) reimbursed by)', value: '4' },
-					{ name: 'Lnk Settles (is settled by)', value: ownType },
+					{ name: 'Related: inward relates to outward', value: '1' },
+					{ name: 'Refund: inward (partially) refunds outward', value: '2' },
+					{ name: 'Paid: inward (partially) pays for outward', value: '3' },
+					{ name: 'Reimbursement: inward (partially) reimburses outward', value: '4' },
+					{ name: 'Lnk Settles: inward settles outward', value: ownType },
 				]),
 			);
 			expect(await firefly.search('searchLinkTypes', 'settles')).toEqual([
-				{ name: 'Lnk Settles (is settled by)', value: ownType },
+				{ name: 'Lnk Settles: inward settles outward', value: ownType },
 			]);
 		});
 	});

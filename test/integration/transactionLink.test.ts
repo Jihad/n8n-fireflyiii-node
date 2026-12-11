@@ -97,8 +97,8 @@ describe('Transaction Link inside n8n', () => {
 	it('searches the link types for the picker in Update Fields', async () => {
 		server.setHandler(() =>
 			page(
-				{ id: '3', attributes: { name: 'Paid', inward: 'is (partially) paid for by' } },
-				{ id: '2', attributes: { name: 'Refund', inward: 'is (partially) refunded by' } },
+				{ id: '3', attributes: { name: 'Paid', outward: '(partially) pays for' } },
+				{ id: '2', attributes: { name: 'Refund', outward: '(partially) refunds' } },
 			),
 		);
 		const found = await searchList(
@@ -110,7 +110,9 @@ describe('Transaction Link inside n8n', () => {
 			'refund',
 		);
 		expect(found.error).toBeUndefined();
-		expect(found.results).toEqual([{ name: 'Refund (is (partially) refunded by)', value: '2' }]);
+		expect(found.results).toEqual([
+			{ name: 'Refund: inward (partially) refunds outward', value: '2' },
+		]);
 		expect(sent()).toEqual(['GET /api/v1/link-types']);
 	});
 });

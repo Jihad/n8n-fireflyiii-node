@@ -114,8 +114,11 @@ function recurrenceAccountsFor(side: 'source' | 'destination'): ListSearch {
 /**
  * Link types have no autocomplete endpoint, so the list of them is read and
  * filtered here. A server has the four it comes with and those a user added.
- * Each entry shows the phrase from the inward side, such as "is (partially)
- * refunded by".
+ *
+ * Each entry says what the inward transaction does to the outward one, such as
+ * "Refund: inward (partially) refunds outward". That is the outward phrase of
+ * the type: Firefly III shows it on the transaction a link was stored with as
+ * `inward_id`. See `actions/transactionLink/fields.ts`.
  */
 async function searchLinkTypes(
 	this: ILoadOptionsFunctions,
@@ -131,7 +134,8 @@ async function searchLinkTypes(
 		if (name === '' || value === '') continue;
 		const words = [name, text(attributes.inward), text(attributes.outward)].join(' ');
 		if (wanted !== '' && !words.toLowerCase().includes(wanted)) continue;
-		results.push({ name: withDetail(name, attributes.inward), value });
+		const phrase = text(attributes.outward);
+		results.push({ name: phrase === '' ? name : `${name}: inward ${phrase} outward`, value });
 	}
 	return { results };
 }

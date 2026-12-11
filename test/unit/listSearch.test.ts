@@ -249,15 +249,15 @@ describe('picker searches', () => {
 			meta: { pagination: { current_page: current, total_pages: total } },
 		});
 
-		it('lists /link-types with the inward phrase, and filters by name or phrase', async () => {
+		it('lists /link-types with what the inward side does to the outward, and filters by name or phrase', async () => {
 			const { result, url } = await search('searchLinkTypes', types());
 			expect(url).toBe('https://firefly.test/api/v1/link-types?limit=100&page=1');
 			expect(result.results).toEqual([
-				{ name: 'Refund (is (partially) refunded by)', value: '2' },
-				{ name: 'Related (relates to)', value: '1' },
+				{ name: 'Refund: inward (partially) refunds outward', value: '2' },
+				{ name: 'Related: inward relates to outward', value: '1' },
 			]);
 			expect((await search('searchLinkTypes', types(), ' REFUNDS ')).result.results).toEqual([
-				{ name: 'Refund (is (partially) refunded by)', value: '2' },
+				{ name: 'Refund: inward (partially) refunds outward', value: '2' },
 			]);
 			expect((await search('searchLinkTypes', types(), 'paid')).result.results).toEqual([]);
 		});
