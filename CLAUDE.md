@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is an n8n community node package that integrates with **Firefly III**, a self-hosted personal finance manager. The node manages transactions, accounts, budgets, categories, tags, rules and other Firefly III resources from n8n workflows.
+This is an n8n community node package that integrates with **Firefly III**, a self-hosted personal finance manager. The node manages transactions, accounts, budgets, categories, tags, rules and other Firefly III resources from n8n workflows. A second node, Firefly III Trigger, starts a workflow when Firefly III sends a webhook message.
 
-**Version 2 is a rewrite in progress on the branch `v2`.** It is not compatible with version 1 (`master`, npm 1.1.x). Slices 0 to 4 are done: the foundation and eighteen resources, which cover everything version 1 did, and writing rules, currencies and exchange rates. Open are slice 5 (attachment upload and download, report summary and chart, transaction links), slice 6 (the trigger node) and slice 7 (the release).
+**Version 2 is a rewrite on the branch `v2`.** It is not compatible with version 1 (`master`, npm 1.1.x). Slices 0 to 6 are built: the foundation, nineteen resources with 95 operations, which cover everything version 1 did and add writing rules, currencies, exchange rates, transaction links, attachment upload and download and the report summary and charts, and the trigger node. Open is slice 7 (the release).
 
 - Design: `.claude/tasks/v2/DESIGN_V2.md` (resources, conventions, transport, slices)
 - Status: `.claude/tasks/v2/SLICE_<n>_IMPLEMENTATION_SUMMARY.md`, one per finished slice
@@ -39,7 +39,7 @@ pnpm test:live      # builds, then runs the node against Firefly III in Docker (
 pnpm dlx @n8n/scan-community-package@1 .   # the checks n8n runs before verifying a package
 ```
 
-Before calling work done, run `pnpm format:check`, `pnpm lint`, `pnpm typecheck` and `pnpm test`. Run `pnpm test:live` as well when a request or a field changed, and before each beta and release. It needs Docker and takes about a minute; `FIREFLY_LIVE_VERSIONS` picks the image tags and `FIREFLY_LIVE_KEEP=1` leaves the servers running.
+Before calling work done, run `pnpm format:check`, `pnpm lint`, `pnpm typecheck` and `pnpm test`. Run `pnpm test:live` as well when a request or a field changed, and before each beta and release. It needs Docker and takes about four minutes; `FIREFLY_LIVE_VERSIONS` picks the image tags and `FIREFLY_LIVE_KEEP=1` leaves the servers running. The servers reach the listener of the webhook tests through `host.docker.internal`, which listens on `0.0.0.0`.
 
 ## Code Layout
 
@@ -47,6 +47,12 @@ Before calling work done, run `pnpm format:check`, `pnpm lint`, `pnpm typecheck`
 icons/fireflyiii.svg          shared by the node and both credentials
 nodes/FireFlyIII/
   Fireflyiii.node.ts          description, methods, execute() → router
+  FireflyiiiTrigger.node.ts   the trigger: description, the webhook's lifecycle methods, webhook()
+  trigger/
+    settings.ts               Events, Payload and Options, read and checked
+    lifecycle.ts              checkExists, create and delete of the webhook in Firefly III; what the node knows of it, in static data
+    receive.ts                one message: signature, age, then the items
+    output.ts                 the Simplified and Raw items of a message
   actions/
     router.ts                 the only item loop: try/catch, continue-on-fail, paired items
     <resource>/index.ts       the resource's Operation options, fields and handlers
@@ -62,6 +68,7 @@ nodes/FireFlyIII/
     location.ts               latitude, longitude and zoom level come together (accounts, tags)
     params.ts                 typed parameter readers that name the field in their error; `asRows` for the rows of a list in the form
     ranges.ts                 Start Date and End Date: read, refuse text that is no date and a start after the end, fill a missing end
+    signature.ts              the Signature header of a webhook message: parse, HMAC SHA3-256, age
     values.ts                 dates, amounts, lists (pure functions)
 credentials/
   FireflyiiiApi.credentials.ts        access token, custom headers, Ignore SSL Issues
@@ -70,7 +77,7 @@ test/
   unit/                       helpers, and the request each action builds (fake context)
   integration/                the built node inside n8n-core against a local mock server
   live/                       the built node against real Firefly III servers (pnpm test:live)
-  support/                    fake-context.ts, mock-server.mjs, n8n-harness.mjs
+  support/                    fake-context.ts, fake-trigger.ts, mock-server.mjs, webhook-routes.mjs, n8n-harness.mjs, trigger.mjs
 .claude/docs/firefly-iii-6.4.0-v1.yaml   OpenAPI spec of Firefly III API v1
 ```
 
@@ -86,7 +93,8 @@ test/
 - **An options parameter never shares its name with one that offers other values**, in the same place of another resource or operation. n8n keeps the value when the user switches, and it would not be among the new options.
 - **No secret and no request address in an error message.**
 - **No source file is named `test.ts`.** The n8n lint rules take it for a leftover. The Test operations are `testRule.ts` and `testRuleGroup.ts`.
-- **No new runtime dependencies**, and none of Node's built-in modules (`node:*` imports) or the globals `process`, `setTimeout` and `globalThis`: the n8n lint rules forbid them in every `.ts` file of the package. Test support that needs them is written as `.mjs`.
+- **No new runtime dependencies**, and none of Node's built-in modules (`node:*` imports) or the globals `process`, `setTimeout` and `globalThis`: the n8n lint rules forbid them in every `.ts` file of the package. The one exception is `node:crypto`, which the rules allow and `helpers/signature.ts` needs. Test support that needs the others is written as `.mjs`. The rule against hard-coded secrets reads test files too, so captured webhook messages are in `test/support/webhook-messages.json`.
+- **The trigger checks the signature of every message, over the bytes that arrived**, never over JSON that was parsed and written again. There is no switch for it. The secret of a webhook is kept in the static data of the workflow only, by the address of the webhook (a workflow has a production and a test address), and the `webhooks` object there is replaced as a whole on each write, which is the change n8n saves. The node never changes or deletes a webhook that sends to another address.
 - Throw `NodeOperationError` or `NodeApiError` with `itemIndex`. Inside a `catch`, the lint rules do not allow `throw error` or `throw new Error()`.
 
 ### Adding a Resource or Operation
@@ -135,6 +143,7 @@ Checked against n8n-core 3.5.5; see the design, section 7.
 - **Recurrences.** Every update must carry `transactions`, each with its ID: one that is not sent back is deleted. Accounts are taken by ID only: a name gives HTTP 500 on 6.4.0 and a cash account on newer versions. A category, budget, bill or piggy bank given by name is ignored. A transfer takes asset accounts only. `repeat_until` and `nr_of_repetitions` exclude each other. A repetition's `moment` is always text. The list takes no filter. Trigger needs `date` in the query and answers with an empty list when nothing was due. A foreign amount that is removed leaves its currency behind, and a new one needs its currency again (422).
 - **Export and insight.** `/data/export/piggy-banks` answers HTTP 500 once a piggy bank exists. The transaction export takes `accounts` as one comma-separated value, needs both ends of a range, and refuses the same day at both ends. `/insight` has 24 pairs of scope and group; the other twelve answer 404. An insight needs `start` and `end`. The CSV files are written as PHP writes them: a quote is doubled, but a quote after a backslash is written once.
 - **Summary and charts.** Both need `start` and `end`, and take no date after 2038-01-16. `/summary/basic` answers 422 to the same day at both ends on 6.4.0 and takes `end` as `YYYY-MM-DD 23:59:59` on both; `currency_code` narrows it on 6.4.0 only, so the node narrows it too. Of the four charts, budget and category overview answer 422 to the same day twice on newer versions and take the end with a time on both; account overview and balance take the same day twice, and 6.4.0 answers HTTP 500 to them when the end has a time. Only those two read `period`, `preselected` and `accounts[]`; `preselected` takes `all`, `assets` and `liabilities` (not `empty`) and wins over `accounts[]` without a word. 6.4.0 gives the account balances by day, whatever the period.
+- **Webhooks.** Off unless turned on: up to 6.4.x with `ALLOW_WEBHOOKS=true` in the environment, in newer versions with the administrator's setting `configuration.allow_webhooks`, of which the variable is only the default. Off, every `/webhooks` address answers a plain 404. Create and update take the lists `triggers`, `responses` and `deliveries`, by name, and an update needs all three every time; the specification lists the singular keys, which give 422. `active` is false unless sent. The title is unique per user (422). The ID of a webhook that is gone gives 404 on 6.4.0 and 401 on newer versions, as a revoked token does, so the node reads the list. Newer versions refuse a URL whose host does not resolve to an IPv4 address on the server (422), and a message whose host does not resolve when it is sent is marked as sent and never arrives. A message is signed in the `Signature` header, `t=<unix seconds>,v1=<hex>`: an HMAC SHA3-256 with the secret of the webhook over the timestamp, a dot and the body, which writes `/` as `\/` and every character outside ASCII as `\uXXXX`. Messages go out at once; one that was refused is sent again only when something else happens or the cron job runs, three times in all, and each attempt has a new timestamp. A webhook for `ANY` names the real event in `trigger`. Newer versions send a deleted transaction without its splits and its `ACCOUNTS` as `[]`. A budget limit: 6.4.0 sends `STORE_UPDATE_BUDGET_LIMIT` with the limit when it is created or changed and nothing when it is deleted; newer versions send it all three times, with the budget and without the limit. In a transaction message `id` and `user` are numbers.
 - **Attachments.** Made in two steps: `POST /attachments` for the record (`filename`, `attachable_type`, `attachable_id`), then `POST /attachments/{id}/upload` for the bytes, as `application/octet-stream` (6.4.0 answers 415 to any other type). `attachable_type` is `Account`, `Bill`, `Budget`, `Category`, `PiggyBank`, `Tag` or `TransactionJournal`, with capitals. `Transaction` is taken too, but it is not the transaction of the API, so the node sends the journal of a split. A tag goes by its ID. The server works the type of a file out from its bytes and answers 422 with `[]` as its whole answer to an empty file and to a type outside its list: CSV, archives, scripts, audio and video, and XML on 6.4.0. Over 100 MB the Docker image answers 413 with a page of nginx (6.7.17) or HTTP 500 "The POST data is too large" (6.4.0). A record without a file answers HTTP 500 to a download. A download says `application/octet-stream` for every file and garbles a name that is not ASCII, while the record has the type and the name; the record keeps a name with its folders, so the node takes the last part. File name, title and notes cannot be cleared. n8n leaves an empty `Buffer` out of a request.
 - **Transaction links.** A link joins two splits (journals), not two transactions: `inward_id` and `outward_id` are journal IDs, and `/transaction-journals/{id}/links` lists the links a journal has on either side. The node calls a journal ID a Split ID, and without one it takes the split with the lowest ID, because the splits of a transaction come back in another order than they were created in. `inward_id` is stored as the source of the link, and Firefly III shows the outward phrase of the type on it: the inward transaction "(partially) refunds" the outward one. The specification says it the other way round. The type goes as `link_type_id`. An update sends the type, both journals and the notes again: 6.4.0 clears notes that are not sent, answers HTTP 500 without a type, and stores the type `0` for `link_type_name` or for notes alone, and such a link answers 404 to everything from then on. The server's check for a duplicate on update is incomplete, so the node reads the links of the new inward split first and refuses. A side that is given again with the transaction it is on keeps its split. Deleting a transaction deletes its links.
 - **Currencies.** The switch for the primary currency is `default`, on create and update; `primary` is ignored. Disabling the primary currency, the only enabled one or one in use gives 409 with an empty body. No field can be cleared. Decimal places go up to 12. Codes keep their case, and `t4c` is not `T4C`. Deleting a currency leaves its exchange rates behind, and every list of rates then answers HTTP 500, so the node refuses to delete a currency that has rates. On 6.4.0 a currency that was created or updated through the API is no longer found by the currency search until an account uses it.
