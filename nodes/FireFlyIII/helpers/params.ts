@@ -1,0 +1,237 @@
+import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
+import { NodeOperationError } from 'n8n-workflow';
+
+import { isDateObject, isUuid, toAmount, toDateString, toDateTimeString } from './values';
+
+/**
+ * Typed parameter readers. A parameter holds whatever an expression evaluated
+ * to, so each reader checks the value at run time and names the field in its
+ * error instead of trusting a cast.
+ */
+
+function fail(
+	context: IExecuteFunctions,
+	itemIndex: number,
+	message: string,
+	description?: string,
+): NodeOperationError {
+	return new NodeOperationError(context.getNode(), message, { itemIndex, description });
+}
+
+/** How an unexpected value is named in an error message. */
+export function describe(value: unknown): string {
+	if (value === null) return 'null';
+	if (Array.isArray(value)) return 'a list';
+	if (typeof value === 'object') return 'an object';
+	return `"${String(value)}"`;
+}
+
+/**
+ * True for a key-value object. The prototype is deliberately not checked: a
+ * value produced by an expression can come from another JavaScript realm.
+ */
+export function isPlainObject(value: unknown): value is IDataObject {
+	return (
+		typeof value === 'object' && value !== null && !Array.isArray(value) && !isDateObject(value)
+	);
+}
+
+/** Nothing entered: no value, or text that is only spaces. */
+export function isEmpty(value: unknown): boolean {
+	return (
+		value === undefined || value === null || (typeof value === 'string' && value.trim() === '')
+	);
+}
+
+/** Text as entered. A number or boolean from an expression is accepted and converted. */
+export function readString(
+	context: IExecuteFunctions,
+	name: string,
+	itemIndex: number,
+	label: string,
+	fallback = '',
+): string {
+	const value: unknown = context.getNodeParameter(name, itemIndex, fallback);
+	if (value === undefined || value === null) return fallback;
+	if (typeof value === 'string') return value;
+	if (typeof value === 'boolean') return String(value);
+	if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+	throw fail(context, itemIndex, `${label} must be text, but got ${describe(value)}`);
+}
+
+export function readRequiredString(
+	context: IExecuteFunctions,
+	name: string,
+	itemIndex: number,
+	label: string,
+): string {
+	const value = readString(context, name, itemIndex, label).trim();
+	if (value === '') throw fail(context, itemIndex, `${label} is required`);
+	return value;
+}
+
+export function readBoolean(
+	context: IExecuteFunctions,
+	name: string,
+	itemIndex: number,
+	label: string,
+	fallback = false,
+): boolean {
+	const value: unknown = context.getNodeParameter(name, itemIndex, fallback);
+	if (isEmpty(value)) return fallback;
+	if (typeof value === 'boolean') return value;
+	if (value === 'true') return true;
+	if (value === 'false') return false;
+	throw fail(context, itemIndex, `${label} must be true or false, but got ${describe(value)}`);
+}
+
+export function readNumber(
+	context: IExecuteFunctions,
+	name: string,
+	itemIndex: number,
+	label: string,
+	fallback: number,
+): number {
+	const value: unknown = context.getNodeParameter(name, itemIndex, fallback);
+	if (isEmpty(value)) return fallback;
+	const number = typeof value === 'string' ? Number(value.trim()) : value;
+	if (typeof number === 'number' && Number.isFinite(number)) return number;
+	throw fail(context, itemIndex, `${label} must be a number, but got ${describe(value)}`);
+}
+
+/** One of a fixed set of values, as offered by an options parameter. */
+export function readOption<T extends string>(
+	context: IExecuteFunctions,
+	name: string,
+	itemIndex: number,
+	label: string,
+	allowed: readonly T[],
+	fallback: T,
+): T {
+	const value: unknown = context.getNodeParameter(name, itemIndex, fallback);
+	if (isEmpty(value)) return fallback;
+	const match = allowed.find((option) => option === value);
+	if (match !== undefined) return match;
+	throw fail(
+		context,
+		itemIndex,
+		`${label} must be one of ${allowed.join(', ')}, but got ${describe(value)}`,
+	);
+}
+
+/** The keys the user added to a collection such as Additional Fields, Filters or Options. */
+export function readCollection(
+	context: IExecuteFunctions,
+	name: string,
+	itemIndex: number,
+): IDataObject {
+	const value: unknown = context.getNodeParameter(name, itemIndex, {});
+	return isPlainObject(value) ? value : {};
+}
+
+/**
+ * Resolves Return All and Limit. `undefined` means every record.
+ */
+export function readLimit(context: IExecuteFunctions, itemIndex: number): number | undefined {
+	if (readBoolean(context, 'returnAll', itemIndex, 'Return All', false)) return undefined;
+	const limit = readNumber(context, 'limit', itemIndex, 'Limit', 50);
+	if (!Number.isInteger(limit) || limit < 1) {
+		throw fail(context, itemIndex, `Limit must be a whole number of 1 or more, but got ${limit}`);
+	}
+	return limit;
+}
+
+/** A switch read from a collection. `undefined` when the user did not add it. */
+export function asBoolean(
+	context: IExecuteFunctions,
+	value: unknown,
+	itemIndex: number,
+	label: string,
+): boolean | undefined {
+	if (isEmpty(value)) return undefined;
+	if (typeof value === 'boolean') return value;
+	if (value === 'true') return true;
+	if (value === 'false') return false;
+	throw fail(context, itemIndex, `${label} must be true or false, but got ${describe(value)}`);
+}
+
+/** A value for a `YYYY-MM-DD` field. `undefined` when the value is empty. */
+export function asDate(
+	context: IExecuteFunctions,
+	value: unknown,
+	itemIndex: number,
+	label: string,
+): string | undefined {
+	if (isEmpty(value)) return undefined;
+	const date = toDateString(value, context.getTimezone());
+	if (date === undefined) {
+		throw fail(
+			context,
+			itemIndex,
+			`${label} must be a date, but got ${describe(value)}`,
+			'Use a date such as 2026-01-31, or an expression such as {{ $today }}.',
+		);
+	}
+	return date;
+}
+
+/** A value for a date-time field. `undefined` when the value is empty. */
+export function asDateTime(
+	context: IExecuteFunctions,
+	value: unknown,
+	itemIndex: number,
+	label: string,
+): string | undefined {
+	if (isEmpty(value)) return undefined;
+	const dateTime = toDateTimeString(value, context.getTimezone());
+	if (dateTime === undefined) {
+		throw fail(
+			context,
+			itemIndex,
+			`${label} must be a date and time, but got ${describe(value)}`,
+			'Use a value such as 2026-01-31T09:30:00, or an expression such as {{ $now }}.',
+		);
+	}
+	return dateTime;
+}
+
+/** An amount as the string Firefly III expects. `undefined` when the value is empty. */
+export function asAmount(
+	context: IExecuteFunctions,
+	value: unknown,
+	itemIndex: number,
+	label: string,
+): string | undefined {
+	if (isEmpty(value)) return undefined;
+	const amount = toAmount(value);
+	if (amount === undefined) {
+		throw fail(
+			context,
+			itemIndex,
+			`${label} must be a number such as 12.50, but got ${describe(value)}`,
+		);
+	}
+	return amount;
+}
+
+/**
+ * The optional Trace ID from an Options collection. Firefly III answers 400 to
+ * anything but a UUID, so it is checked here, per item.
+ */
+export function asTraceId(
+	context: IExecuteFunctions,
+	value: unknown,
+	itemIndex: number,
+): string | undefined {
+	if (isEmpty(value)) return undefined;
+	const text = typeof value === 'string' ? value.trim() : '';
+	if (!isUuid(text)) {
+		throw fail(
+			context,
+			itemIndex,
+			`Trace ID must be a UUID, but got ${describe(value)}`,
+			'Example: 123e4567-e89b-12d3-a456-426614174000. Leave the field empty to send none.',
+		);
+	}
+	return text;
+}

@@ -1,10 +1,8 @@
 {
-	"node": "n8n-nodes-base.Fireflyiii",
-	"nodeVersion": "1.0",
+	"node": "n8n-nodes-fireflyiii.fireflyiii",
+	"nodeVersion": "2.0",
 	"codexVersion": "1.0",
-	"categories": [
-		"Finance & Accounting"
-	],
+	"categories": ["Finance & Accounting"],
 	"resources": {
 		"credentialDocumentation": [
 			{
@@ -13,7 +11,7 @@
 		],
 		"primaryDocumentation": [
 			{
-				"url": "https://docs.firefly-iii.org/"
+				"url": "https://github.com/Jihad/n8n-fireflyiii-node#readme"
 			}
 		]
 	}

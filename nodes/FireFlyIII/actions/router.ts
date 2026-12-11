@@ -1,0 +1,114 @@
+import type { IDataObject, IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
+import { NodeApiError, NodeOperationError } from 'n8n-workflow';
+
+import { readString } from '../helpers/params';
+import * as system from './system';
+
+/**
+ * One operation of one resource. It reads its parameters for the given item,
+ * talks to Firefly III and returns plain records. Turning records into n8n
+ * items is the router's job.
+ */
+export type OperationHandler = (
+	this: IExecuteFunctions,
+	itemIndex: number,
+) => Promise<IDataObject[]>;
+
+export type ResourceHandlers = Record<string, OperationHandler>;
+
+export const resources: Record<string, ResourceHandlers> = {
+	system: system.operations,
+};
+
+type NodeError = NodeApiError | NodeOperationError;
+
+/**
+ * A node placed by version 1 of this package is handed to this code as well,
+ * because a single-version node answers for every saved version. Its
+ * parameters mean something else, so it must stop instead of guessing.
+ */
+function unsupportedVersionError(context: IExecuteFunctions): NodeOperationError | undefined {
+	if (context.getNode().typeVersion >= 2) return undefined;
+	return new NodeOperationError(
+		context.getNode(),
+		'This node was created with n8n-nodes-fireflyiii 1.x and cannot run on version 2',
+		{
+			description:
+				'Replace it with a new Firefly III node, or reinstall n8n-nodes-fireflyiii@1.1.0. See MIGRATION.md in the package repository for the new name of each action.',
+		},
+	);
+}
+
+function findHandler(
+	context: IExecuteFunctions,
+	resource: string,
+	operation: string,
+	itemIndex: number,
+): OperationHandler {
+	const handler = resources[resource]?.[operation];
+	if (handler !== undefined) return handler;
+	throw new NodeOperationError(
+		context.getNode(),
+		`The operation "${operation}" is not supported for the resource "${resource}"`,
+		{ itemIndex },
+	);
+}
+
+/** Makes sure whatever was thrown carries the node and the item it belongs to. */
+function toNodeError(context: IExecuteFunctions, error: unknown, itemIndex: number): NodeError {
+	if (error instanceof NodeApiError || error instanceof NodeOperationError) {
+		error.context.itemIndex ??= itemIndex;
+		return error;
+	}
+	const cause = error instanceof Error ? error : new Error(String(error));
+	return new NodeOperationError(context.getNode(), cause, { itemIndex });
+}
+
+/**
+ * The item a failure leaves behind when the node is set to continue. JSON with
+ * `error` as its only key is what every supported n8n version sends to the
+ * error output and merges with the input item. Other keys are not recognised
+ * by older versions, and setting `error` on the item itself makes newer ones
+ * replace the JSON.
+ */
+function toErrorItem(error: Error, itemIndex: number): INodeExecutionData {
+	return { json: { error: error.message }, pairedItem: { item: itemIndex } };
+}
+
+/** The node's only item loop. Every operation of every resource runs through it. */
+export async function router(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
+	const items = this.getInputData();
+
+	const unsupported = unsupportedVersionError(this);
+	if (unsupported !== undefined) {
+		if (!this.continueOnFail()) throw unsupported;
+		// If the node threw while set to continue, n8n would hand the input items
+		// on unchanged and the workflow would go on as if Firefly III had been
+		// called. Every item becomes an error item instead.
+		return [items.map((_item, itemIndex) => toErrorItem(unsupported, itemIndex))];
+	}
+
+	const returnData: INodeExecutionData[] = [];
+
+	for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
+		try {
+			const resource = readString(this, 'resource', itemIndex, 'Resource');
+			const operation = readString(this, 'operation', itemIndex, 'Operation');
+			const handler = findHandler(this, resource, operation, itemIndex);
+
+			const records = await handler.call(this, itemIndex);
+			for (const json of records) {
+				returnData.push({ json, pairedItem: { item: itemIndex } });
+			}
+		} catch (error) {
+			const nodeError = toNodeError(this, error, itemIndex);
+			if (this.continueOnFail()) {
+				returnData.push(toErrorItem(nodeError, itemIndex));
+				continue;
+			}
+			throw nodeError;
+		}
+	}
+
+	return [returnData];
+}
