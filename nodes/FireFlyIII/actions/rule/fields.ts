@@ -142,18 +142,17 @@ const firesOnUpdateField: Field = {
 	},
 };
 
-// What the node does on Create does not belong in the form of Update.
-const forUpdate = (field: Field): Field =>
-	field.api === 'strict'
-		? {
-				...field,
-				property: {
-					...field.property,
-					description:
-						'Whether a transaction must match every trigger. When off, one trigger is enough.',
-				},
-			}
-		: field;
+// What happens on Create does not belong in the form of Update.
+const UPDATE_DESCRIPTIONS: Record<string, string> = {
+	order: 'The position of the rule in its group, starting at 1',
+	strict: 'Whether a transaction must match every trigger. When off, one trigger is enough.',
+};
+const forUpdate = (field: Field): Field => {
+	const description = UPDATE_DESCRIPTIONS[field.api];
+	return description === undefined
+		? field
+		: { ...field, property: { ...field.property, description } };
+};
 
 /** Update: every field the endpoint takes, besides the triggers and the actions. */
 export const UPDATE_FIELDS: Field[] = [

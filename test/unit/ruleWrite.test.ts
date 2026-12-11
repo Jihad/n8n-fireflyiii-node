@@ -623,6 +623,10 @@ describe('Rule: the Strict field', () => {
 		expect(strictOf('update', 'updateFields')?.description).toBe(
 			'Whether a transaction must match every trigger. When off, one trigger is enough.',
 		);
+		const order = membersOf('rule', 'update', 'updateFields').find(
+			(property) => property.name === 'order',
+		);
+		expect(order?.description).not.toContain('new rule');
 	});
 });
 
