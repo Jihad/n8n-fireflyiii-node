@@ -2,6 +2,15 @@
 
 Notable changes to `n8n-nodes-fireflyiii`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 2.0.2 (2026-12-12)
+
+Nothing changes in what the nodes do. Only the wording of messages and descriptions changes.
+
+### Changed
+
+- **Quotation marks around field names.** A message or a description that names a parameter or a field puts the name in single quotation marks, as n8n's guidelines ask: `'Start Date' must not be after 'End Date'`. A workflow that compares the message of this node with a fixed text has to take the new text.
+- **A record picker is named as it is shown.** `Account ID must be a whole number` now reads `The ID in 'Account' must be a whole number`, because the parameter is called Account.
+
 ## 2.0.1 (2026-12-12)
 
 Nothing changes in what the nodes do.
