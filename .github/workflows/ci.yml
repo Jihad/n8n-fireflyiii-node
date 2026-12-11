@@ -5,7 +5,6 @@ on:
   push:
     branches:
       - master
-      - v2
 
 # Cancel in-progress runs for the same branch or pull request.
 concurrency:
