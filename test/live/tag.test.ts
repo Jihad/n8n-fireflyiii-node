@@ -163,6 +163,39 @@ describe.each(servers)('Tag on Firefly III $version', (server) => {
 				await firefly.api('DELETE', `tags/${shadowsToo}`);
 			}
 		});
+
+		// The search lists at most 50 of the tags that have the text in their
+		// name, in alphabetical order. With more than that before it, the tag
+		// named like the ID is not among them, so the node asks `tags/<ID>` which
+		// tag it reaches. The names here cannot start with "tagx-": they must
+		// sort before a number. The test removes them when it is done.
+		it('is not fooled by a crowd of tags that have the ID in their name', async () => {
+			const slashed = await created('tagx-crowd/a');
+			const crowd: string[] = [];
+			let shadow = '';
+			try {
+				for (let index = 0; index < 51; index++) {
+					const name = `!tagx-crowd-${String(index).padStart(2, '0')}-${slashed}`;
+					crowd.push(await firefly.create('tags', { tag: name }));
+				}
+				shadow = await firefly.create('tags', { tag: slashed });
+
+				const search = await firefly.api('GET', `autocomplete/tags?query=${slashed}&limit=50`);
+				const names = (search.json as Array<{ name: string }>).map((row) => row.name);
+				expect(names).toHaveLength(50);
+				expect(names).not.toContain(slashed);
+
+				const unreachable = await refused({ operation: 'delete', tag: byName('tagx-crowd/a') });
+				expect(unreachable.message).toBe(
+					`The tag "tagx-crowd/a" cannot be reached, because another tag is named like its ID ${slashed}`,
+				);
+				// The tag named like the ID is still there: it is the one `tags/<ID>` reaches.
+				expect(await stored(slashed)).toMatchObject({ tag: slashed });
+			} finally {
+				if (shadow !== '') await firefly.api('DELETE', `tags/${shadow}`);
+				for (const id of crowd) await firefly.api('DELETE', `tags/${id}`);
+			}
+		});
 	});
 
 	describe('Get and Get Many', () => {

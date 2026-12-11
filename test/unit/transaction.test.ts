@@ -1073,8 +1073,11 @@ describe('Transaction: Get Many', () => {
 			{ id: '2', name: 'trips/2026/b', tag: 'trips/2026/b' },
 			{ id: 3, name: 'trips/2026', tag: 'trips/2026' },
 		];
-		const reply = (request: SentRequest): FakeReply =>
-			urlOf(request).includes('/autocomplete/') ? { body: tags } : list();
+		const reply = (request: SentRequest): FakeReply => {
+			if (urlOf(request).includes('/autocomplete/')) return { body: tags };
+			if (urlOf(request).endsWith('/tags/3')) return { body: { data: { type: 'tags', id: '3' } } };
+			return list();
+		};
 
 		const found = await run(
 			{ operation: 'getAll', filterBy: 'tag', tag: picked('trips/2026', 'list') },
@@ -1083,7 +1086,7 @@ describe('Transaction: Get Many', () => {
 		expect(found.requests.map(urlOf)).toEqual([
 			`${BASE}/autocomplete/tags?query=trips%2F2026&limit=50`,
 			// No tag is named like the ID, which Firefly III would take first.
-			`${BASE}/autocomplete/tags?query=3&limit=50`,
+			`${BASE}/tags/3`,
 			`${BASE}/tags/3/transactions?limit=50&page=1`,
 		]);
 

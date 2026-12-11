@@ -76,10 +76,24 @@ const onePage = (...records: IDataObject[]) => ({
 /**
  * Answers the autocomplete with `tags`, and every other request with `data`.
  */
+/**
+ * A server with these tags. The search lists them, and `tags/{x}` finds a tag
+ * named x before the tag with the ID x, as Firefly III does. Any other request
+ * is answered with `data`.
+ */
 const server =
 	(tags: IDataObject[], data: IDataObject = vacation) =>
-	(request: SentRequest): FakeReply =>
-		urlOf(request).includes('/autocomplete/') ? { body: tags } : { body: { data } };
+	(request: SentRequest): FakeReply => {
+		const url = urlOf(request);
+		if (url.includes('/autocomplete/')) return { body: tags };
+		const segment = decodeURIComponent(url.split('/tags/')[1] ?? '');
+		const reached =
+			tags.find((tag) => tag.name === segment) ?? tags.find((tag) => tag.id === segment);
+		if ((request.options.method ?? 'GET') !== 'GET' || reached === undefined) {
+			return { body: { data } };
+		}
+		return { body: { data: { ...data, id: reached.id } } };
+	};
 
 const OPERATIONS = ['create', 'delete', 'get', 'getAll', 'update'];
 
@@ -314,12 +328,13 @@ describe('Tag: Get', () => {
 				{ id: '3', name: 'trips/2026', tag: 'trips/2026' },
 			]),
 		});
+		// The second request asks which tag the ID reaches, the third is the Get itself.
 		expect(requests.map(urlOf)).toEqual([
 			`${API}/autocomplete/tags?query=trips%2F2026&limit=50`,
-			`${API}/autocomplete/tags?query=3&limit=50`,
+			`${API}/tags/3`,
 			`${API}/tags/3`,
 		]);
-		expect(json).toEqual([simplifiedVacation]);
+		expect(json).toEqual([{ ...simplifiedVacation, id: '3' }]);
 	});
 
 	// Firefly III looks a tag up by name before it tries an ID (6.4.0 and 6.7.17).
@@ -335,9 +350,30 @@ describe('Tag: Get', () => {
 		expect(error.message).toBe(
 			'The tag "trips/2026" cannot be reached, because another tag is named like its ID 3',
 		);
+		// Nothing is deleted: the tag that `tags/3` reaches has the ID 9.
 		expect(requests.map(methodAndUrl)).toEqual([
 			`GET ${API}/autocomplete/tags?query=trips%2F2026&limit=50`,
-			`GET ${API}/autocomplete/tags?query=3&limit=50`,
+			`GET ${API}/tags/3`,
+		]);
+	});
+
+	// A search for the ID would list at most 50 of the tags that have it in their
+	// name, and could miss the one named exactly so. The server is asked instead.
+	it('does not rely on a search to learn whether the ID is the name of another tag', async () => {
+		const { context, requests } = fakeExecute({
+			parameters: params('delete', { tag: picked('trips/2026') }),
+			reply: (request) =>
+				urlOf(request).includes('/autocomplete/')
+					? { body: [{ id: '3', name: 'trips/2026', tag: 'trips/2026' }] }
+					: { body: { data: { type: 'tags', id: '59', attributes: { tag: '3' } } } },
+		});
+		const error = await failure(router.call(context));
+		expect(error.message).toBe(
+			'The tag "trips/2026" cannot be reached, because another tag is named like its ID 3',
+		);
+		expect(requests.map(methodAndUrl)).toEqual([
+			`GET ${API}/autocomplete/tags?query=trips%2F2026&limit=50`,
+			`GET ${API}/tags/3`,
 		]);
 	});
 
@@ -495,7 +531,8 @@ describe('Tag: Update', () => {
 		});
 		expect(requests.map(methodAndUrl)).toEqual([
 			`GET ${API}/autocomplete/tags?query=trips%2F2026&limit=50`,
-			`GET ${API}/autocomplete/tags?query=3&limit=50`,
+			// Which tag the ID reaches, then the place the tag has.
+			`GET ${API}/tags/3`,
 			`GET ${API}/tags/3`,
 			`PUT ${API}/tags/3`,
 		]);
