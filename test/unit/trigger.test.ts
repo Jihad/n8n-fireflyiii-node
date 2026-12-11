@@ -619,7 +619,22 @@ describe('webhook title', () => {
 	it('cuts between characters, not inside one', () => {
 		const title = titleOf({ workflowName: '💶'.repeat(300) });
 		expect(Array.from(title)).toHaveLength(255);
-		expect(title).toBe(`n8n: ${'💶'.repeat(244)} (wf1)`);
+		expect(title).toBe(`n8n: ${'💶'.repeat(222)} / Firefly III Trigger (wf1)`);
+	});
+
+	it('cuts the name of the workflow first, so two triggers of one workflow keep two titles', () => {
+		const workflowName = 'x'.repeat(400);
+		const first = titleOf({ workflowName, nodeName: 'On a transaction' });
+		const second = titleOf({ workflowName, nodeName: 'On a budget' });
+		expect(first).toHaveLength(255);
+		expect(first.endsWith('x / On a transaction (wf1)')).toBe(true);
+		expect(second.endsWith('x / On a budget (wf1)')).toBe(true);
+	});
+
+	it('cuts the name of the node as well when it is too long alone', () => {
+		const title = titleOf({ nodeName: 'n'.repeat(300), isTest: true });
+		expect(title).toBe(`n8n: ${'n'.repeat(238)} (wf1, test)`);
+		expect(title).toHaveLength(255);
 	});
 });
 

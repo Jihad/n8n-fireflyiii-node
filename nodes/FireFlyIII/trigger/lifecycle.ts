@@ -93,20 +93,31 @@ function webhookUrl(context: IHookFunctions): string {
 	return url;
 }
 
+/** The start of a text. By character, not by UTF-16 unit: half an emoji is not valid text. */
+function cut(text: string, length: number): string {
+	return Array.from(text).slice(0, Math.max(length, 0)).join('').trim();
+}
+
 /**
  * The title of the webhook in Firefly III, which must be unique there. The
- * test webhook says so, and so never takes the title of the production one. A
- * long name is cut in the middle, so that the part that tells two webhooks
- * apart stays.
+ * test webhook says so, and so never takes the title of the production one.
+ *
+ * When the title would be too long, the name of the workflow is cut first:
+ * the ID of the workflow and the name of the node are what tells two webhooks
+ * apart, the name of the node for two triggers in one workflow.
  */
 export function webhookTitle(context: IHookFunctions): string {
 	const workflow = context.getWorkflow();
-	const name = `${workflow.name ?? 'Workflow'} / ${context.getNode().name}`;
 	const start = 'n8n: ';
-	const end = ` (${workflow.id ?? 'unsaved'}${context.getMode() === 'manual' ? ', test' : ''})`;
-	const room = Math.max(MAX_TITLE_LENGTH - Array.from(start + end).length, 0);
-	// By character, not by UTF-16 unit: half an emoji is not valid text.
-	return `${start}${Array.from(name).slice(0, room).join('').trim()}${end}`;
+	const separator = ' / ';
+	const end = ` (${workflow.id ?? 'unsaved'}${isTestListener(context) ? ', test' : ''})`;
+	const room = MAX_TITLE_LENGTH - Array.from(start + end).length;
+	const node = cut(context.getNode().name, room);
+	const workflowName = cut(
+		workflow.name ?? 'Workflow',
+		room - Array.from(node).length - separator.length,
+	);
+	return `${start}${workflowName === '' ? node : `${workflowName}${separator}${node}`}${end}`;
 }
 
 interface WebhookRecord {
