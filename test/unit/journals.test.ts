@@ -53,6 +53,14 @@ describe('journalOf', () => {
 		expect(await journalOf(context, '5', undefined, 0, undefined, 'Split ID')).toBe('9');
 	});
 
+	it('keeps the split a record is on, when the transaction has it and none was asked for', async () => {
+		const { context } = fakeExecute({ reply: () => transaction('13', '9', '12') });
+		expect(await journalOf(context, '5', undefined, 0, undefined, 'Split ID', '12')).toBe('12');
+		// A split of another transaction is not kept, and one that is asked for wins.
+		expect(await journalOf(context, '5', undefined, 0, undefined, 'Split ID', '40')).toBe('9');
+		expect(await journalOf(context, '5', '13', 0, undefined, 'Split ID', '12')).toBe('13');
+	});
+
 	it('takes the split that was asked for', async () => {
 		const { context } = fakeExecute({ reply: () => transaction('12', '13') });
 		expect(await journalOf(context, '5', '13', 0, undefined, 'Split')).toBe('13');

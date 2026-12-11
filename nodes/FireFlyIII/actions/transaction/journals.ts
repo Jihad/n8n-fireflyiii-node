@@ -58,6 +58,9 @@ export async function journalIdsOf(
  *
  * @param wanted A split ID the user gave, for a transaction with several splits.
  * @param label The name of the field that holds `wanted`, for the error.
+ * @param current The journal a record is on now, for an update. It stays when
+ *   no split was asked for and the transaction has it: naming the transaction
+ *   of a record again must not move the record to another split.
  */
 export async function journalOf(
 	context: IExecuteFunctions,
@@ -66,9 +69,11 @@ export async function journalOf(
 	itemIndex: number,
 	traceId: string | undefined,
 	label: string,
+	current?: string,
 ): Promise<string> {
 	const ids = await journalIdsOf(context, transactionId, itemIndex, traceId);
 	if (wanted === undefined) {
+		if (current !== undefined && ids.includes(current)) return current;
 		return ids.reduce((first, id) => (Number(id) < Number(first) ? id : first));
 	}
 	if (ids.includes(wanted)) return wanted;

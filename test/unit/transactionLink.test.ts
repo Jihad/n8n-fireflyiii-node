@@ -487,6 +487,39 @@ describe('Transaction Link: Update', () => {
 		});
 	});
 
+	// The link 5 is on the split 11 of the transaction 1, and on the split 21.
+	it('leaves a side on its split when its transaction is given again without a split', async () => {
+		const stored = link('5', { inward_id: '12' });
+		const { requests } = await run({
+			parameters: update({ inwardTransaction: picked('1'), outwardTransaction: picked('2') }),
+			reply: server((url, method) => {
+				if (method === 'GET' && url.endsWith('/transaction-links/5'))
+					return { body: { data: stored } };
+				if (url.includes('/transaction-journals/')) return page([stored]);
+				return undefined;
+			}),
+		});
+		// Not the split 11, which was created first.
+		expect(requests[4].options.body).toEqual({
+			link_type_id: '2',
+			inward_id: '12',
+			outward_id: '21',
+			notes: 'kept',
+		});
+	});
+
+	it('takes the split that was created first when a side moves to another transaction', async () => {
+		const { requests } = await run({
+			parameters: update({ outwardTransaction: picked('1') }),
+			reply: server((url, method) =>
+				method === 'GET' && url.endsWith('/transaction-links/5')
+					? { body: { data: link('5', { inward_id: '21', outward_id: '30' }) } }
+					: undefined,
+			),
+		});
+		expect(requests[3].options.body).toMatchObject({ inward_id: '21', outward_id: '11' });
+	});
+
 	it('changes both sides', async () => {
 		const { requests, sent } = await run({
 			parameters: update({ inwardTransaction: picked('2'), outwardTransaction: picked('1') }),

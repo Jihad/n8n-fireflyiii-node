@@ -74,15 +74,22 @@ export function transactionPicker(side: Side, show?: ShowFor): INodeProperties {
 	});
 }
 
-/** The Split ID field of one side, for a transaction with several splits. */
-export function splitProperty(side: Side): INodeProperties {
+/**
+ * The Split ID field of one side, for a transaction with several splits.
+ *
+ * @param onUpdate An update leaves a link on the split it is on, when that is a split of the transaction.
+ */
+export function splitProperty(side: Side, onUpdate = false): INodeProperties {
+	const what = `For an ${side} transaction with several splits: the ID of the split to link, which Firefly III returns as transaction_journal_id.`;
 	return {
 		displayName: `${SIDE_LABEL[side]} Split ID`,
 		name: `${side}SplitId`,
 		type: 'string',
 		default: '',
 		placeholder: 'e.g. 17',
-		description: `For an ${side} transaction with several splits: the ID of the split to link, which Firefly III returns as transaction_journal_id. Without it, the split that was created first is linked.`,
+		description: onUpdate
+			? `${what} Without it, the link stays on the split it is on when that is a split of this transaction, and goes to the split that was created first otherwise.`
+			: `${what} Without it, the split that was created first is linked.`,
 	};
 }
 
@@ -140,12 +147,15 @@ export function readRequiredSide(
 /**
  * The journal of one side: the one that was created first, or the one its
  * Split ID field names when the transaction has it. One read of the transaction.
+ *
+ * @param current The journal the link has on that side now, for an update.
  */
 export async function journalOfSide(
 	context: IExecuteFunctions,
 	reference: SideReference,
 	itemIndex: number,
 	traceId: string | undefined,
+	current?: string,
 ): Promise<string> {
 	return await journalOf(
 		context,
@@ -154,6 +164,7 @@ export async function journalOfSide(
 		itemIndex,
 		traceId,
 		splitLabel(reference.side),
+		current,
 	);
 }
 

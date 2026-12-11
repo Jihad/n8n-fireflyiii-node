@@ -343,6 +343,21 @@ describe.each(servers)('Transaction Link on Firefly III $version', (server) => {
 			expect(await stored(id)).toEqual({ ...before, outward_id: split.journals[1] });
 		});
 
+		it('leaves a side on its split when its transaction is given again without a split', async () => {
+			const [split, other] = [await transaction(2), await transaction()];
+			const record = await created(split, other, '2', { inwardSplitId: split.journals[1] });
+			const id = String(record.id);
+			const before = await stored(id);
+			expect(before).toMatchObject({ inward_id: split.journals[1] });
+			// As a workflow does that fills every field of the link from its data.
+			await update(id, {
+				inwardTransaction: picked(split.id),
+				outwardTransaction: picked(other.id),
+				notes: 'Lnk same split',
+			});
+			expect(await stored(id)).toEqual({ ...(before as Link), notes: 'Lnk same split' });
+		});
+
 		it('removes notes that were added and left empty', async () => {
 			const { id, before } = await scene();
 			const [record] = await update(id, { notes: '' });

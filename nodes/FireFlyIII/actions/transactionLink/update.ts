@@ -39,9 +39,9 @@ export const description: INodeProperties[] = [
 		options: [
 			...fieldProperties(UPDATE_FIELDS),
 			transactionPicker('inward'),
-			splitProperty('inward'),
+			splitProperty('inward', true),
 			transactionPicker('outward'),
-			splitProperty('outward'),
+			splitProperty('outward', true),
 		].sort((a, b) => a.displayName.localeCompare(b.displayName)),
 	},
 	{
@@ -167,16 +167,18 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 	const stored = storedLink(await apiRequest(this, { method: 'GET', path, itemIndex, traceId }));
 
 	const [inward, outward] = sides;
+	// A side that is given again with the transaction it is on keeps its split.
+	const current = (side: Side) => idOf(stored[`${side}_id`]) || undefined;
 	const next: IDataObject = {
 		link_type_id: body.link_type_id ?? storedId(this, stored, 'link_type_id', linkId, itemIndex),
 		inward_id:
 			inward === undefined
 				? storedId(this, stored, 'inward_id', linkId, itemIndex)
-				: await journalOfSide(this, inward, itemIndex, traceId),
+				: await journalOfSide(this, inward, itemIndex, traceId, current('inward')),
 		outward_id:
 			outward === undefined
 				? storedId(this, stored, 'outward_id', linkId, itemIndex)
-				: await journalOfSide(this, outward, itemIndex, traceId),
+				: await journalOfSide(this, outward, itemIndex, traceId, current('outward')),
 		notes: has(body, 'notes') ? body.notes : (stored.notes ?? null),
 	};
 
