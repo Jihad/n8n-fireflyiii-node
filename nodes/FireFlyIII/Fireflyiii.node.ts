@@ -9,6 +9,7 @@ import { NodeConnectionTypes } from 'n8n-workflow';
 import * as account from './actions/account';
 import * as bill from './actions/bill';
 import * as category from './actions/category';
+import * as availableBudget from './actions/availableBudget';
 import * as budget from './actions/budget';
 import * as budgetLimit from './actions/budgetLimit';
 import { router } from './actions/router';
@@ -96,6 +97,10 @@ export class Fireflyiii implements INodeType {
 						value: 'ruleGroup',
 					},
 					{
+						name: 'Available Budget',
+						value: 'availableBudget',
+					},
+					{
 						name: 'Budget',
 						value: 'budget',
 					},
@@ -123,6 +128,7 @@ export class Fireflyiii implements INodeType {
 			...category.description,
 			...rule.description,
 			...ruleGroup.description,
+			...availableBudget.description,
 			...budget.description,
 			...budgetLimit.description,
 			...system.description,
