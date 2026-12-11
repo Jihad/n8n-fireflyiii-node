@@ -15,6 +15,7 @@ import * as bill from './bill';
 import * as budget from './budget';
 import * as budgetLimit from './budgetLimit';
 import * as category from './category';
+import * as currency from './currency';
 import * as objectGroup from './objectGroup';
 import * as piggyBank from './piggyBank';
 import * as recurrence from './recurrence';
@@ -51,6 +52,7 @@ export const resources: Record<string, ResourceHandlers> = {
 	budget: budget.operations,
 	budgetLimit: budgetLimit.operations,
 	category: category.operations,
+	currency: currency.operations,
 	objectGroup: objectGroup.operations,
 	piggyBank: piggyBank.operations,
 	recurrence: recurrence.operations,

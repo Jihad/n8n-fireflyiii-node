@@ -13,6 +13,7 @@ import * as bill from './actions/bill';
 import * as budget from './actions/budget';
 import * as budgetLimit from './actions/budgetLimit';
 import * as category from './actions/category';
+import * as currency from './actions/currency';
 import * as objectGroup from './actions/objectGroup';
 import * as piggyBank from './actions/piggyBank';
 import * as recurrence from './actions/recurrence';
@@ -110,6 +111,10 @@ export class Fireflyiii implements INodeType {
 						value: 'category',
 					},
 					{
+						name: 'Currency',
+						value: 'currency',
+					},
+					{
 						name: 'Object Group',
 						value: 'objectGroup',
 						description:
@@ -161,6 +166,7 @@ export class Fireflyiii implements INodeType {
 			...budget.description,
 			...budgetLimit.description,
 			...category.description,
+			...currency.description,
 			...objectGroup.description,
 			...piggyBank.description,
 			...recurrence.description,
