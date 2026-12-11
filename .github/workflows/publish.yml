@@ -1,26 +1,22 @@
-# Publishes the package to npm when a version tag is pushed.
+# Publishes the package to npm and creates the GitHub release when a version
+# tag is pushed.
 #
 # n8n only verifies community nodes that are published from GitHub Actions with
 # an npm provenance statement, which this workflow produces.
 #
-# One-time setup, either of:
-#
-#   A. Trusted publishing (recommended, no secret to keep):
-#      npmjs.com → the package → Settings → Trusted Publisher → GitHub Actions,
-#      with this repository and the workflow name `publish.yml`.
-#      Leave the NPM_TOKEN secret unset.
-#
-#   B. A granular npm access token with read and write access to this package,
-#      saved as the repository secret NPM_TOKEN.
+# Authentication is npm trusted publishing: on npmjs.com the package trusts
+# this repository and the workflow file name `publish.yml`, so no token is
+# stored. If this file is renamed, the name must be changed there too.
 #
 # Releasing:
 #
 #   npm version <new version>     # commits and tags, for example v2.0.0-beta.1
 #   git push --follow-tags
 #
-# A version with a hyphen (2.0.0-beta.1) is published under the dist-tag `next`,
-# so `npm install n8n-nodes-fireflyiii` and n8n keep installing the last stable
-# version. Any other version becomes `latest`.
+# A version with a hyphen (2.0.0-beta.1) is published under the dist-tag `next`
+# and marked as a pre-release on GitHub, so `npm install n8n-nodes-fireflyiii`
+# and n8n keep installing the last stable version. Any other version becomes
+# `latest`.
 
 name: Publish
 
@@ -38,19 +34,19 @@ jobs:
     runs-on: ubuntu-latest
 
     permissions:
-      # Needed for the npm provenance statement and for trusted publishing.
+      # For trusted publishing and the npm provenance statement.
       id-token: write
       contents: read
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The pnpm version comes from "packageManager" in package.json.
       - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: 'pnpm'
@@ -81,9 +77,35 @@ jobs:
 
       # In GitHub Actions, `n8n-node release` lints, builds and runs
       # `npm publish` with provenance.
-      - name: Release
-        run: |
-          [ -n "$NPM_TOKEN" ] && npm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"
-          pnpm run release
+      - name: Publish
+        run: pnpm run release
+
+  # A separate job, so that it can be run again on its own if it fails after
+  # the package is already on npm.
+  release:
+    name: Create the GitHub release
+    needs: publish
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # The notes are the version's section of CHANGELOG.md (for 2.0.0-beta.1,
+      # the section of 2.0.0), followed by GitHub's link to the full comparison.
+      - name: Create the release
         env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v heading="## ${version%%-*}" '
+            /^## / { inside = ($0 == heading || index($0, heading " ") == 1); next }
+            inside
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+
+          flags=(--verify-tag --title "$GITHUB_REF_NAME" --generate-notes --notes-file "$RUNNER_TEMP/notes.md")
+          case "$version" in *-*) flags+=(--prerelease) ;; esac
+
+          gh release create "$GITHUB_REF_NAME" "${flags[@]}"
