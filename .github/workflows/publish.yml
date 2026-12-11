@@ -1,0 +1,55 @@
+# Publishes a 1.x version to npm when its tag is pushed.
+#
+# Authentication is npm trusted publishing: npmjs.com → the package →
+# Settings → Trusted Publisher → GitHub Actions, with this repository and the
+# workflow name `publish.yml`. No token is stored.
+#
+# Releasing: `npm version <new version>`, then `git push --follow-tags`.
+
+name: Publish
+
+on:
+  push:
+    tags:
+      - 'v1.*.*'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+
+    permissions:
+      # Needed for trusted publishing and the npm provenance statement.
+      id-token: write
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # The pnpm version comes from "packageManager" in package.json.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check that the tag matches the package version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in package.json"
+            exit 1
+          fi
+
+      # "prepublishOnly" builds and lints before the package is packed.
+      - name: Publish
+        run: npm publish
