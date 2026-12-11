@@ -140,7 +140,8 @@ export class Fireflyiii implements INodeType {
 					{
 						name: 'Report',
 						value: 'report',
-						description: 'Sums of what was spent, earned and transferred, and exports as CSV files',
+						description:
+							'Sums of what was spent, earned and transferred, the figures and charts of the dashboard, and exports as CSV files',
 					},
 					{
 						name: 'Rule',
