@@ -196,6 +196,19 @@ export const TRIGGERS_WITHOUT_VALUE: ReadonlySet<string> = new Set([
 	'source_is_cash',
 ]);
 
+/**
+ * Other names the server has for some of them. They are not offered, but an
+ * expression can give one, and it takes no value either.
+ */
+export const TRIGGER_ALIASES_WITHOUT_VALUE: ReadonlySet<string> = new Set([
+	'has_any_external_id',
+	'has_any_external_url',
+	'has_any_notes',
+	'has_any_subscription',
+	'has_no_subscription',
+	'has_notes',
+]);
+
 export const ACTION_TYPES: INodePropertyOptions[] = [
 	{ name: 'Add Tag', value: 'add_tag' },
 	{ name: 'Clear Budget', value: 'clear_budget' },

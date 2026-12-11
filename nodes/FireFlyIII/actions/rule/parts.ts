@@ -12,7 +12,12 @@ import {
 	readJsonList,
 	readOption,
 } from '../../helpers/params';
-import { ACTION_TYPES, TRIGGERS_WITHOUT_VALUE, TRIGGER_TYPES } from './keywords';
+import {
+	ACTION_TYPES,
+	TRIGGER_ALIASES_WITHOUT_VALUE,
+	TRIGGERS_WITHOUT_VALUE,
+	TRIGGER_TYPES,
+} from './keywords';
 
 /**
  * The triggers and the actions of a rule, shared by Create and Update. They
@@ -307,7 +312,10 @@ function toEntry(
 	} else {
 		// A trigger without a value is stored with "true", and takes nothing else.
 		// An empty value for another trigger is refused by the server with a 422.
-		entry.value = TRIGGERS_WITHOUT_VALUE.has(type) ? 'true' : (value ?? '');
+		entry.value =
+			TRIGGERS_WITHOUT_VALUE.has(type) || TRIGGER_ALIASES_WITHOUT_VALUE.has(type)
+				? 'true'
+				: (value ?? '');
 	}
 	for (const key of SWITCHES[part]) {
 		const flag = asBoolean(context, raw[key], itemIndex, `"${key}" of ${label}`);

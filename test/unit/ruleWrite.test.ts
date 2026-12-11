@@ -473,6 +473,21 @@ describe('Rule: Create', () => {
 			expect(body.actions).toEqual([{ type: 'clear_notes', value: null, active: true }]);
 		});
 
+		// The server knows other names for some triggers. They are not offered,
+		// but JSON or an expression can give one.
+		it('gives "true" to another name of a trigger that takes no value', async () => {
+			const { options } = await run({
+				parameters: json(
+					[{ type: 'has_no_subscription' }, { type: 'has_notes', value: 'anything' }],
+					'{ "type": "clear_notes" }',
+				),
+			});
+			expect((options.body as IDataObject).triggers).toEqual([
+				{ type: 'has_no_subscription', value: 'true', active: true },
+				{ type: 'has_notes', value: 'true', active: true },
+			]);
+		});
+
 		it('says which entry of a list is not an object', async () => {
 			expect(await refusal({ parameters: json('[{ "type": "exists" }, null]', '[]') })).toBe(
 				'Triggers (JSON) must be a list of objects, but entry 2 is null',

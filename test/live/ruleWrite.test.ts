@@ -518,6 +518,32 @@ describe.each(servers)('Rule and Rule Group, written, on Firefly III $version', 
 		});
 	});
 
+	describe('Rule → triggers that take no value under another name', () => {
+		it('stores them from JSON that leaves the value out', async () => {
+			const id = await created({
+				ruleInputMode: 'json',
+				triggersJson: [{ type: 'has_no_subscription' }, { type: 'has_any_notes' }],
+				actionsJson: [{ type: 'add_tag', value: 'rulew-tag' }],
+			});
+			expect(entries((await stored(id)).triggers)).toMatchObject([
+				{ type: 'has_no_subscription', value: 'true' },
+				{ type: 'has_any_notes', value: 'true' },
+			]);
+
+			// What the node guards against: the server wants a value for them.
+			const direct = await firefly.api('POST', 'rules', {
+				title: `RuleW ${++counter}`,
+				rule_group_id: group,
+				trigger: 'manual-activation',
+				active: false,
+				triggers: [{ type: 'has_no_subscription', value: '' }],
+				actions: [{ type: 'add_tag', value: 'rulew-tag' }],
+			});
+			expect(direct.status).toBe(422);
+			expect(direct.text).toContain('triggers.0.value');
+		});
+	});
+
 	describe('Rule → Delete', () => {
 		it('deletes a rule', async () => {
 			const id = await created();
