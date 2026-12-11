@@ -215,6 +215,21 @@ describe('checkExists', () => {
 		expect(staticData).toEqual(stored({ [TEST_WEBHOOK_URL]: test }));
 	});
 
+	it('forgets the webhook of another address too, once it is gone', async () => {
+		const moved = 'https://old.n8n.test/webhook/abc/webhook';
+		const { context, staticData } = fakeHook({
+			parameters,
+			staticData: stored({
+				[WEBHOOK_URL]: { id: '4', secret: 'secret-of-4' },
+				[moved]: { id: '2', secret: 'secret-of-2' },
+			}),
+			reply: serving(webhook('4')),
+		});
+		expect(await checkExists.call(context)).toBe(true);
+		// Its secret would otherwise stay valid for what the node accepts.
+		expect(staticData).toEqual(stored({ [WEBHOOK_URL]: { id: '4', secret: 'secret-of-4' } }));
+	});
+
 	it('forgets a webhook that now sends somewhere else', async () => {
 		const { context, staticData } = fakeHook({
 			parameters,
@@ -351,6 +366,36 @@ describe('create', () => {
 		// A second webhook with the same title would be refused.
 		expect(sentBy(requests)).toEqual([LIST, 'PUT https://firefly.test/api/v1/webhooks/5']);
 		expect(staticData).toEqual(stored({ [WEBHOOK_URL]: { id: '5', secret: 'secret-of-5' } }));
+	});
+
+	it('refuses to create a webhook whose title another address has, and touches nothing', async () => {
+		// n8n was moved to another address, or this is a copy of an n8n instance.
+		const moved = 'https://old.n8n.test/webhook/abc/webhook';
+		const before = stored({ [moved]: { id: '5', secret: 'secret-of-5' } });
+		const { context, requests, staticData } = fakeHook({
+			parameters,
+			staticData: stored({ [moved]: { id: '5', secret: 'secret-of-5' } }),
+			reply: serving(webhook('5', { url: moved })),
+		});
+		const error = await failure(create.call(context));
+		expect(error.message).toBe(
+			`Firefly III already has a webhook with the title "${TITLE}", which sends to another address`,
+		);
+		expect(error.description).toContain('delete it in Firefly III');
+		// Firefly III would answer 422 to the title. The other webhook is neither changed nor deleted.
+		expect(sentBy(requests)).toEqual([LIST]);
+		expect(staticData).toEqual(before);
+	});
+
+	it('forgets the webhooks that are gone before it stores the new one', async () => {
+		const moved = 'https://old.n8n.test/webhook/abc/webhook';
+		const { context, staticData } = fakeHook({
+			parameters,
+			staticData: stored({ [moved]: { id: '5', secret: 'secret-of-5' } }),
+			reply: ({ options }) => (options.method === 'GET' ? list() : one(webhook('7'))),
+		});
+		await create.call(context);
+		expect(staticData).toEqual(stored({ [WEBHOOK_URL]: { id: '7', secret: 'secret-of-7' } }));
 	});
 
 	it('prefers the webhook it stored among several with its address', async () => {

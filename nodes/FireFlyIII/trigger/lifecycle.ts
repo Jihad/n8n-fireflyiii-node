@@ -173,6 +173,18 @@ function isUpToDate(webhook: WebhookRecord, body: WebhookBody): boolean {
 }
 
 /**
+ * Forgets every stored webhook that Firefly III no longer has at its address:
+ * deleted there, or changed to send somewhere else. Its secret must not stay
+ * valid for the messages this node accepts.
+ */
+function forgetMissing(staticData: IDataObject, webhooks: WebhookRecord[]): void {
+	for (const [url, entry] of Object.entries(storedWebhooks(staticData))) {
+		const found = webhooks.some((webhook) => webhook.id === entry.id && webhook.url === url);
+		if (!found) store(staticData, url, undefined);
+	}
+}
+
+/**
  * Whether the webhook of this address exists in Firefly III as the node is set
  * now. `false` makes n8n call `create`, which creates it or brings it up to
  * date.
@@ -180,16 +192,15 @@ function isUpToDate(webhook: WebhookRecord, body: WebhookBody): boolean {
 export async function checkExists(this: IHookFunctions): Promise<boolean> {
 	const url = webhookUrl(this);
 	const staticData = this.getWorkflowStaticData('node');
-	const entry = storedWebhooks(staticData)[url];
-	if (entry === undefined) return false;
+	if (storedWebhooks(staticData)[url] === undefined) return false;
 
 	const webhooks = await listWebhooks(this);
-	const webhook = webhooks.find((candidate) => candidate.id === entry.id && candidate.url === url);
-	if (webhook === undefined) {
-		// Deleted in Firefly III, or the workflow was moved to another server.
-		store(staticData, url, undefined);
-		return false;
-	}
+	forgetMissing(staticData, webhooks);
+	const entry = storedWebhooks(staticData)[url];
+	const webhook = webhooks.find((candidate) => candidate.id === entry?.id);
+	// Deleted in Firefly III, or the credential now leads to another server or user.
+	if (entry === undefined || webhook === undefined) return false;
+
 	if (
 		typeof webhook.secret === 'string' &&
 		webhook.secret !== '' &&
@@ -209,9 +220,24 @@ export async function create(this: IHookFunctions): Promise<boolean> {
 	const staticData = this.getWorkflowStaticData('node');
 	const body = webhookBody(this, url);
 
-	const sameAddress = (await listWebhooks(this)).filter((candidate) => candidate.url === url);
+	const webhooks = await listWebhooks(this);
+	forgetMissing(staticData, webhooks);
+	const sameAddress = webhooks.filter((candidate) => candidate.url === url);
 	const known = storedWebhooks(staticData)[url];
 	const existing = sameAddress.find((candidate) => candidate.id === known?.id) ?? sameAddress[0];
+
+	if (existing === undefined && webhooks.some((candidate) => candidate.title === body.title)) {
+		// Firefly III would refuse the title. The webhook that has it is not
+		// touched: it may belong to a copy of this n8n instance that is in use.
+		throw new NodeOperationError(
+			this.getNode(),
+			`Firefly III already has a webhook with the title "${body.title}", which sends to another address`,
+			{
+				description:
+					'This workflow probably created it when n8n had another address, or a copy of this n8n instance did. If it is no longer used, delete it in Firefly III under Webhooks and activate the workflow again. If it is used, rename this node or the workflow, which gives the new webhook another title.',
+			},
+		);
+	}
 
 	const reply =
 		existing === undefined

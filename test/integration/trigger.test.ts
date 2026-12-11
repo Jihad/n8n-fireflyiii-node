@@ -210,6 +210,36 @@ describe('Trigger: activating a workflow', () => {
 		});
 	});
 
+	it('stops when n8n has moved, instead of taking or copying the webhook of the old address', async () => {
+		const before = openTrigger(setup());
+		await before.activate();
+		const [old] = webhooks();
+
+		const moved = openTrigger({
+			...setup(),
+			staticData: before.staticData,
+			webhookBaseUrl: 'https://new.n8n.test/webhook',
+		});
+		await expect(moved.activate()).rejects.toThrow(
+			`Firefly III already has a webhook with the title "${TITLE}", which sends to another address`,
+		);
+		// The same workflow may still run where it was: its webhook is as it was.
+		expect(webhooks()).toEqual([old]);
+		expect(sent().filter((request) => !request.startsWith('GET'))).toEqual([
+			'POST /api/v1/webhooks',
+		]);
+
+		// Once the old webhook is deleted in Firefly III, the workflow gets a new
+		// one, and what it knew of the old one is forgotten.
+		firefly.remove(old.id);
+		expect(await moved.activate()).toEqual({
+			url: 'https://new.n8n.test/webhook/trigger-webhook-id/webhook',
+			created: true,
+		});
+		expect(entryOf(moved.staticData, PRODUCTION_URL)).toBeUndefined();
+		expect(webhooks()).toMatchObject([{ id: '2', title: TITLE }]);
+	});
+
 	it('leaves the webhooks of other workflows and of the user alone', async () => {
 		const byHand = firefly.add({ title: 'Mine', url: 'https://example.com/hook' });
 		const trigger = openTrigger(setup());
