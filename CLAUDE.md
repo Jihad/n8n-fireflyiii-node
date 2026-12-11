@@ -94,7 +94,7 @@ test/
 - **No secret and no request address in an error message.**
 - **No source file is named `test.ts`.** The n8n lint rules take it for a leftover. The Test operations are `testRule.ts` and `testRuleGroup.ts`.
 - **No new runtime dependencies**, and none of Node's built-in modules (`node:*` imports) or the globals `process`, `setTimeout` and `globalThis`: the n8n lint rules forbid them in every `.ts` file of the package. The one exception is `node:crypto`, which the rules allow and `helpers/signature.ts` needs. Test support that needs the others is written as `.mjs`. The rule against hard-coded secrets reads test files too, so captured webhook messages are in `test/support/webhook-messages.json`.
-- **The trigger checks the signature of every message, over the bytes that arrived**, never over JSON that was parsed and written again. There is no switch for it. The secret of a webhook is kept in the static data of the workflow only, by the address of the webhook (a workflow has a production and a test address), and the `webhooks` object there is replaced as a whole on each write, which is the change n8n saves. The node never changes or deletes a webhook that sends to another address.
+- **The trigger checks the signature of every message, over the bytes that arrived**, never over JSON that was parsed and written again. There is no switch for it. The secret of a webhook is kept in the static data of the workflow only, by the address of the webhook. A workflow has a production and a test address; the entry of the test address is marked `test`, a new entry takes the place of the others of its kind, and the `webhooks` object is replaced as a whole on each write, which is the change n8n saves. A message is accepted with the secret of the webhook of its own address only. The node never changes or deletes a webhook that sends to another address, so `delete` reads the list first. `delete` never throws: it writes to the log and returns `false`.
 - Throw `NodeOperationError` or `NodeApiError` with `itemIndex`. Inside a `catch`, the lint rules do not allow `throw error` or `throw new Error()`.
 
 ### Adding a Resource or Operation
@@ -116,6 +116,7 @@ Checked against n8n-core 3.5.5; see the design, section 7.
 - Only `skipSslCertificateValidation: true` turns certificate checks off.
 - A continue-on-fail item must be `{ json: { error }, pairedItem }` and nothing else, to reach the error output on every supported n8n version.
 - When a node set to continue throws, n8n passes its input items on unchanged.
+- A trigger with a webhook (read in the server's source, 1.85.0 and the newest): `checkExists` and `create` run in the mode `trigger`, and in `manual` for "Listen for test event"; `delete` runs in `internal` for both; a message arrives in `webhook`, and in `manual` at the test address. In a webhook call `getNodeWebhookUrl` always gives the production address. When `create` throws, n8n runs `delete` with the static data it had saved. When `delete` throws, n8n deactivates the workflow but keeps the address registered (1.85.0 goes on starting the workflow) and saves no static data.
 
 ## Firefly III API Gotchas
 

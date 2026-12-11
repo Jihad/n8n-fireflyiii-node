@@ -91,10 +91,12 @@ Before you use it:
 
 How it behaves:
 
-- **Every message is checked.** Firefly III signs each message with the secret of the webhook, and the node refuses a message whose signature does not match. This cannot be turned off. A message whose signature is older than Max Signature Age (300 seconds) is refused as well, so the clocks of the two servers must roughly agree; 0 turns the check of the age off.
+- **Every message is checked.** Firefly III signs each message with the secret of the webhook, and the node refuses a message whose signature does not match. This cannot be turned off. A message whose signature is older than Max Signature Age (300 seconds) is refused as well, so the clocks of the two servers must roughly agree; 0 turns the check of the age off. Within that time, a message that someone read on its way could be sent a second time: give n8n an `https://` address. Every item has the `messageId` of its message, which stays the same when a message is sent again.
 - **A message normally arrives within a second.** One that was refused or failed is sent again only when something else happens in Firefly III or when its cron job runs, three times in all. Firefly III lists the messages of a webhook, with what went wrong, under Webhooks. With more than five active webhooks on a server, messages wait for the cron job.
-- **A deleted transaction** comes without its splits on newer versions of Firefly III. **A deleted budget limit** sends nothing on 6.4.0.
+- **A deleted transaction** comes without its splits on newer versions of Firefly III.
+- **A budget limit.** Firefly III 6.4.0 sends the limit when one is created or changed, and nothing when it is deleted. Newer versions send the budget in place of the limit, and send it when a limit is deleted as well, under the same event.
 - **When the address of n8n changes**, the webhook that the old address created stays in Firefly III. The node says so when the workflow is activated; delete that webhook in Firefly III under Webhooks.
+- **The node deletes its own webhook only.** One that was changed in Firefly III to send to another address is left alone. When Firefly III cannot be reached while the workflow is deactivated, or webhooks are turned off there, the webhook stays as well, and the log of n8n says so. The next activation uses it again; if there is none, delete it in Firefly III under Webhooks.
 
 ## Upgrading from version 1
 
