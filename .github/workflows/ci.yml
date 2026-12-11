@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+      - v2
+
+# Cancel in-progress runs for the same branch or pull request.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # The pnpm version comes from "packageManager" in package.json.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check formatting
+        run: pnpm run format:check
+
+      - name: Lint
+        run: pnpm run lint
+
+      - name: Type-check sources and tests
+        run: pnpm run typecheck
+
+      # Builds first: the integration tests run the built node inside n8n-core.
+      - name: Build and test
+        run: pnpm run test
+
+      # The checks n8n runs on a package before verifying it. The provenance
+      # checks are skipped for a local folder and run after publishing.
+      - name: Scan the package
+        run: pnpm dlx @n8n/scan-community-package@1 .
+
+      - name: List the files that would be published
+        run: npm pack --dry-run

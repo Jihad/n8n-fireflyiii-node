@@ -1,0 +1,89 @@
+# Publishes the package to npm when a version tag is pushed.
+#
+# n8n only verifies community nodes that are published from GitHub Actions with
+# an npm provenance statement, which this workflow produces.
+#
+# One-time setup, either of:
+#
+#   A. Trusted publishing (recommended, no secret to keep):
+#      npmjs.com → the package → Settings → Trusted Publisher → GitHub Actions,
+#      with this repository and the workflow name `publish.yml`.
+#      Leave the NPM_TOKEN secret unset.
+#
+#   B. A granular npm access token with read and write access to this package,
+#      saved as the repository secret NPM_TOKEN.
+#
+# Releasing:
+#
+#   npm version <new version>     # commits and tags, for example v2.0.0-beta.1
+#   git push --follow-tags
+#
+# A version with a hyphen (2.0.0-beta.1) is published under the dist-tag `next`,
+# so `npm install n8n-nodes-fireflyiii` and n8n keep installing the last stable
+# version. Any other version becomes `latest`.
+
+name: Publish
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+
+    permissions:
+      # Needed for the npm provenance statement and for trusted publishing.
+      id-token: write
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # The pnpm version comes from "packageManager" in package.json.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check that the tag matches the package version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in package.json"
+            exit 1
+          fi
+
+      - name: Type-check sources and tests
+        run: pnpm run typecheck
+
+      - name: Build and test
+        run: pnpm run test
+
+      # npm refuses to publish a pre-release without an explicit dist-tag. A
+      # stable version is left to npm's default, which also keeps npm's check
+      # that an older version cannot take over `latest`.
+      - name: Publish pre-releases under the dist-tag "next"
+        if: contains(github.ref_name, '-')
+        run: echo "NPM_CONFIG_TAG=next" >> "$GITHUB_ENV"
+
+      # In GitHub Actions, `n8n-node release` lints, builds and runs
+      # `npm publish` with provenance.
+      - name: Release
+        run: |
+          [ -n "$NPM_TOKEN" ] && npm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"
+          pnpm run release
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
