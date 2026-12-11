@@ -168,7 +168,7 @@ describe('picker searches', () => {
 	});
 
 	it('skips rows without a name or an ID, and survives a reply that is not a list', async () => {
-		const { result } = await search('searchTags', [
+		const { result } = await search('searchBudgets', [
 			{ id: '1', name: 'ok' },
 			{ id: '2' },
 			{ name: 'no id' },
@@ -177,5 +177,20 @@ describe('picker searches', () => {
 		expect(result.results).toEqual([{ name: 'ok', value: '1' }]);
 
 		expect((await search('searchTags', { message: 'unexpected' })).result).toEqual({ results: [] });
+	});
+
+	// Firefly III looks a tag up by name before it tries an ID (6.4.0 and 6.7.17).
+	it('offers each tag by its name, which cannot reach another tag', async () => {
+		const { result } = await search('searchTags', [
+			{ id: '4', name: '1', tag: '1' },
+			{ id: '1', tag: 'groceries' },
+			{ id: '7', name: 'trips/2026', tag: 'trips/2026' },
+			{ id: '8', name: '' },
+		]);
+		expect(result.results).toEqual([
+			{ name: '1', value: '1' },
+			{ name: 'groceries', value: 'groceries' },
+			{ name: 'trips/2026', value: 'trips/2026' },
+		]);
 	});
 });

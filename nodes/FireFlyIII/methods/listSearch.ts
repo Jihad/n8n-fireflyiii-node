@@ -54,6 +54,7 @@ export function autocompleteSearch(source: AutocompleteSource): ListSearch {
 }
 
 const byName = (row: IDataObject) => row.name;
+const tagName = (row: IDataObject) => row.name ?? row.tag;
 
 /** `name (detail)`, or the name alone when there is no detail. Empty without a name. */
 function withDetail(name: unknown, detail: unknown): string {
@@ -111,7 +112,9 @@ export const listSearch = {
 	searchRuleGroups: autocompleteSearch({ endpoint: 'rule-groups', label: byName }),
 	searchRules: autocompleteSearch({ endpoint: 'rules', label: byName }),
 	searchSourceAccounts: accountsFor('source'),
-	searchTags: autocompleteSearch({ endpoint: 'tags', label: (row) => row.name ?? row.tag }),
+	// The name, not the ID: Firefly III looks a tag up by name before it tries an
+	// ID, so the ID of one tag reaches another that is named like it.
+	searchTags: autocompleteSearch({ endpoint: 'tags', label: tagName, value: tagName }),
 	// Each row is one split. The picker selects the transaction it belongs to,
 	// so a transaction with several matching splits is listed once.
 	searchTransactions: autocompleteSearch({

@@ -1082,6 +1082,8 @@ describe('Transaction: Get Many', () => {
 		);
 		expect(found.requests.map(urlOf)).toEqual([
 			`${BASE}/autocomplete/tags?query=trips%2F2026&limit=50`,
+			// No tag is named like the ID, which Firefly III would take first.
+			`${BASE}/autocomplete/tags?query=3&limit=50`,
 			`${BASE}/tags/3/transactions?limit=50&page=1`,
 		]);
 
