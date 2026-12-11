@@ -211,8 +211,11 @@ So `{{ $json.data[0].attributes.name }}` in a node that follows becomes `{{ $jso
 
 ## New in version 2
 
+- **Attachment**: attach a file of the workflow to a record, download the file of an attachment, change and delete attachments. Version 1 could only list them.
 - **Currency** and **Exchange Rate**: create, change and delete currencies, and store rates one by one or many at once.
+- **Report → Get Summary** and **Get Chart**: the figures and the charts of the Firefly III dashboard for a range of days.
 - **Rule** and **Rule Group**: create, update and delete, with the triggers and actions as fields or as JSON.
+- **Transaction Link**: link two transactions, a refund to its purchase for example, and change and delete links. Version 1 could only list the links of a split.
 - A credential for a Personal Access Token, with custom headers for a Firefly III behind a proxy such as Cloudflare Access or Authelia.
 - The node can be used as a tool by an AI agent.
 
