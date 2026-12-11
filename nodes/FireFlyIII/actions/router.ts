@@ -7,6 +7,7 @@ import * as bill from './bill';
 import * as category from './category';
 import * as rule from './rule';
 import * as ruleGroup from './ruleGroup';
+import * as budget from './budget';
 import * as system from './system';
 import * as tag from './tag';
 import * as transaction from './transaction';
@@ -29,6 +30,7 @@ export const resources: Record<string, ResourceHandlers> = {
 	category: category.operations,
 	rule: rule.operations,
 	ruleGroup: ruleGroup.operations,
+	budget: budget.operations,
 	system: system.operations,
 	tag: tag.operations,
 	transaction: transaction.operations,

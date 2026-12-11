@@ -1,0 +1,65 @@
+import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
+import { NodeOperationError } from 'n8n-workflow';
+
+import { asDate } from './params';
+
+/** The dates Firefly III accepts lie between these two. */
+export const EARLIEST_DATE = '1970-01-03';
+export const LATEST_DATE = '2038-01-16';
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A period given by its first and its last day, as `YYYY-MM-DD`. */
+export interface DateRange {
+	start?: string;
+	end?: string;
+}
+
+/**
+ * True when both are dates and the first lies after the second. Text that is
+ * not a date is left for Firefly III to judge.
+ */
+export function isAfter(start: string | undefined, end: string | undefined): boolean {
+	if (start === undefined || end === undefined) return false;
+	return DATE_ONLY.test(start) && DATE_ONLY.test(end) && start > end;
+}
+
+/** The error for a period that ends before it starts. */
+export function startAfterEnd(
+	context: IExecuteFunctions,
+	itemIndex: number,
+	description?: string,
+): NodeOperationError {
+	return new NodeOperationError(context.getNode(), 'Start Date must not be after End Date', {
+		itemIndex,
+		description,
+	});
+}
+
+/**
+ * Reads Start Date and End Date from a collection such as Filters. A start
+ * after the end is refused here: depending on the endpoint and the version,
+ * Firefly III swaps the two, returns nothing, or answers 422.
+ */
+export function readDateRange(
+	context: IExecuteFunctions,
+	values: IDataObject,
+	itemIndex: number,
+): DateRange {
+	const start = asDate(context, values.startDate, itemIndex, 'Start Date');
+	const end = asDate(context, values.endDate, itemIndex, 'End Date');
+	if (isAfter(start, end)) throw startAfterEnd(context, itemIndex);
+	return { start, end };
+}
+
+/**
+ * Gives a range both of its ends, for the lists that answer 422 to a range
+ * with one end (seen on 6.4.0 and 6.7.17). The end that is missing becomes the
+ * earliest or the latest date Firefly III accepts. A range of one day gets an
+ * end time, because 6.7.17 wants the end to lie after the start.
+ */
+export function closeRange(range: DateRange): Required<DateRange> {
+	const start = range.start ?? EARLIEST_DATE;
+	const end = range.end ?? LATEST_DATE;
+	return { start, end: start === end ? `${end} 23:59:59` : end };
+}
