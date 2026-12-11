@@ -55,7 +55,7 @@ const webhooks = (): StoredWebhook[] =>
 
 type StaticData = Record<
 	string,
-	{ webhooks?: Record<string, { id: string; secret: string }> } | undefined
+	{ webhooks?: Record<string, { id: string; secret: string; test?: true }> } | undefined
 >;
 
 /** What the node keeps about the webhook of an address. */
@@ -452,8 +452,13 @@ describe('Trigger: listening for a test event', () => {
 		expect(test?.id).toBe('2');
 		expect(test?.secret).not.toBe(production?.secret);
 
-		// A message of the test webhook starts the test run.
+		// A message of the test webhook starts the test run. One of the production
+		// webhook does not: each address takes the secret of its own webhook only.
 		const body = message('STORE_TRANSACTION', transaction);
+		const crossed = await trigger.receive(signedRequest(production?.secret ?? '', body), {
+			isTest: true,
+		});
+		expect(crossed.response).toEqual({ status: 401, body: 'Signature check failed' });
 		const testRun = await trigger.receive(signedRequest(test?.secret ?? '', body), {
 			isTest: true,
 		});
@@ -480,7 +485,11 @@ describe('Trigger: listening for a test event', () => {
 		expect((await again.listen()).created).toBe(true);
 		expect(webhooks()).toHaveLength(1);
 		const [webhook] = webhooks();
-		expect(entryOf(again.testStaticData, TEST_URL)).toEqual({ id: '1', secret: webhook.secret });
+		expect(entryOf(again.testStaticData, TEST_URL)).toEqual({
+			id: '1',
+			secret: webhook.secret,
+			test: true,
+		});
 	});
 });
 

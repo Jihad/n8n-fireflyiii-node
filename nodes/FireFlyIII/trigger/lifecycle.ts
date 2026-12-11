@@ -1,4 +1,4 @@
-import type { IDataObject, IHookFunctions } from 'n8n-workflow';
+import type { IDataObject, IHookFunctions, IWebhookFunctions } from 'n8n-workflow';
 import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 
 import { isPlainObject } from '../helpers/params';
@@ -15,6 +15,10 @@ import type { TriggerEvent, TriggerPayload } from './settings';
  * production and one for "Listen for test event", and n8n runs the same three
  * methods for each. With one entry for both, listening for a test event on an
  * active workflow would drop the production webhook's secret.
+ *
+ * There is one entry of each kind at most. The entry of an address the
+ * workflow had before goes when a new one is written: its secret must not
+ * stay valid for the messages this node accepts.
  */
 
 /** The only way Firefly III delivers a message. */
@@ -28,6 +32,19 @@ export interface StoredWebhook {
 	id: string;
 	/** What Firefly III signs the messages of this webhook with. Never leaves the static data. */
 	secret: string;
+	/** Set on the webhook of "Listen for test event". */
+	test?: true;
+}
+
+/**
+ * Whether n8n is listening for a test event. It creates the webhook of the
+ * test address in this mode and hands its messages over in this mode, and it
+ * uses other modes for the production address (`trigger` and `webhook`). Seen
+ * in n8n 1.85.0 and in the newest version. `delete` cannot ask this: it runs
+ * in the mode `internal` for both addresses.
+ */
+export function isTestListener(context: IHookFunctions | IWebhookFunctions): boolean {
+	return context.getMode() === 'manual';
 }
 
 function isStoredWebhook(value: unknown): value is IDataObject & StoredWebhook {
@@ -45,19 +62,24 @@ export function storedWebhooks(staticData: IDataObject): Record<string, StoredWe
 	const stored: Record<string, StoredWebhook> = {};
 	if (!isPlainObject(staticData.webhooks)) return stored;
 	for (const [url, entry] of Object.entries(staticData.webhooks)) {
-		if (isStoredWebhook(entry)) stored[url] = { id: entry.id, secret: entry.secret };
+		if (!isStoredWebhook(entry)) continue;
+		stored[url] = { id: entry.id, secret: entry.secret };
+		if (entry.test === true) stored[url].test = true;
 	}
 	return stored;
 }
 
 /**
- * Writes the entry of one address, or removes it. The list is replaced as a
- * whole, which is the change n8n is sure to notice and save.
+ * Writes the entry of one address, or removes it. A new entry takes the place
+ * of every other entry of its kind. The list is replaced as a whole, which is
+ * the change n8n is sure to notice and save.
  */
 function store(staticData: IDataObject, url: string, entry: StoredWebhook | undefined): void {
 	const next: IDataObject = {};
 	for (const [key, value] of Object.entries(storedWebhooks(staticData))) {
-		if (key !== url) next[key] = { ...value };
+		if (key === url) continue;
+		if (entry !== undefined && value.test === entry.test) continue;
+		next[key] = { ...value };
 	}
 	if (entry !== undefined) next[url] = { ...entry };
 	staticData.webhooks = next;
@@ -206,7 +228,7 @@ export async function checkExists(this: IHookFunctions): Promise<boolean> {
 		webhook.secret !== '' &&
 		webhook.secret !== entry.secret
 	) {
-		store(staticData, url, { id: entry.id, secret: webhook.secret });
+		store(staticData, url, { ...entry, secret: webhook.secret });
 	}
 	return isUpToDate(webhook, webhookBody(this, url));
 }
@@ -255,7 +277,9 @@ export async function create(this: IHookFunctions): Promise<boolean> {
 			},
 		);
 	}
-	store(staticData, url, { id: saved.id, secret: saved.secret });
+	const entry: StoredWebhook = { id: saved.id, secret: saved.secret };
+	if (isTestListener(this)) entry.test = true;
+	store(staticData, url, entry);
 	return true;
 }
 

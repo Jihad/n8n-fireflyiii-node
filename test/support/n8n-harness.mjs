@@ -501,6 +501,8 @@ export async function runHook(setup, method, options = {}) {
  * Hands one request to the `webhook` method of the built trigger node, inside
  * n8n-core's real webhook context. n8n's own HTTP layer is not part of this:
  * the request is what n8n would have read, with the body as bytes and parsed.
+ * The mode is `webhook`, and `manual` for a request to the test address (n8n
+ * 1.85.0 and newer, `live-webhooks.ts` and `test-webhooks.ts`).
  *
  * @param {TriggerSetup} setup
  * @param {{ headers?: Record<string, string>, rawBody: Buffer | string }} request
@@ -548,7 +550,7 @@ export async function runWebhook(setup, request, options = {}) {
 		workflow,
 		node,
 		{ ...additionalData, httpRequest, httpResponse },
-		isTest ? 'manual' : 'trigger',
+		isTest ? 'manual' : 'webhook',
 		webhookData,
 		[],
 	);

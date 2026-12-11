@@ -42,6 +42,8 @@ export function fakeHook(setup: FakeHookSetup = {}): {
 
 export interface FakeWebhookSetup extends FakeSetup {
 	staticData?: IDataObject;
+	/** Whether the request came to the address of "Listen for test event". */
+	isTest?: boolean;
 	/** The headers of the request, with lower-case names as Node.js gives them. */
 	headers?: Record<string, string | string[]>;
 	/** The body as it arrived. Leave out for an n8n that has not read it yet. */
@@ -94,6 +96,8 @@ export function fakeWebhook(setup: FakeWebhookSetup = {}): {
 			...base.helpers,
 			returnJsonArray: (records: IDataObject[]) => records.map((json) => ({ json })),
 		},
+		// n8n hands a request over in the mode `webhook`, and in `manual` at the test address.
+		getMode: () => (setup.isTest === true ? 'manual' : 'webhook'),
 		getHeaderData: () => headers,
 		getRequestObject: () => request,
 		getResponseObject: () => response,

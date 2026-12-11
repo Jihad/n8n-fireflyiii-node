@@ -3,7 +3,7 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import { isPlainObject } from '../helpers/params';
 import { isFresh, matchesSignature, parseSignatureHeader } from '../helpers/signature';
-import { storedWebhooks } from './lifecycle';
+import { isTestListener, storedWebhooks } from './lifecycle';
 import { shapeMessage } from './output';
 import { readOptions } from './settings';
 
@@ -60,11 +60,13 @@ export async function receive(this: IWebhookFunctions): Promise<IWebhookResponse
 		);
 	}
 
-	// Both webhooks of the workflow are accepted, the production one and the
-	// one of "Listen for test event": each has a secret of its own.
-	const secrets = Object.values(storedWebhooks(this.getWorkflowStaticData('node'))).map(
-		(webhook) => webhook.secret,
-	);
+	// Only the secret of the webhook that sends to the address the request came
+	// to: the production webhook and the one of "Listen for test event" each
+	// have their own, and a message for one is refused at the other.
+	const forTest = isTestListener(this);
+	const secrets = Object.values(storedWebhooks(this.getWorkflowStaticData('node')))
+		.filter((webhook) => (webhook.test === true) === forTest)
+		.map((webhook) => webhook.secret);
 	if (!matchesSignature(signature, rawBody, secrets)) return refuse(this, 401, REFUSED);
 
 	// Read only now: nothing a request can reach before it has proven where it comes from.

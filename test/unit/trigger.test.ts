@@ -162,9 +162,9 @@ const serving =
 	({ options }: SentRequest): FakeReply =>
 		options.method === 'GET' ? list(...webhooks) : one(webhooks[0] ?? webhook('1'));
 
-const stored = (entries: Record<string, { id: string; secret: string }>): IDataObject => ({
-	webhooks: entries,
-});
+const stored = (
+	entries: Record<string, { id: string; secret: string; test?: true }>,
+): IDataObject => ({ webhooks: entries });
 
 describe('checkExists', () => {
 	it('says no without asking when the node has stored nothing for the address', async () => {
@@ -248,6 +248,19 @@ describe('checkExists', () => {
 		});
 		expect(await checkExists.call(context)).toBe(true);
 		expect(staticData).toEqual(stored({ [WEBHOOK_URL]: { id: '4', secret: 'new' } }));
+	});
+
+	it('keeps a test webhook marked as one when it takes over its secret', async () => {
+		const { context, staticData } = fakeHook({
+			parameters,
+			isTest: true,
+			staticData: stored({ [TEST_WEBHOOK_URL]: { id: '9', secret: 'old', test: true } }),
+			reply: serving(webhook('9', { secret: 'new', url: TEST_WEBHOOK_URL, title: TEST_TITLE })),
+		});
+		expect(await checkExists.call(context)).toBe(true);
+		expect(staticData).toEqual(
+			stored({ [TEST_WEBHOOK_URL]: { id: '9', secret: 'new', test: true } }),
+		);
 	});
 
 	it.each<[string, StoredWebhook]>([
@@ -426,7 +439,56 @@ describe('create', () => {
 		expect(staticData).toEqual(
 			stored({
 				[WEBHOOK_URL]: production,
-				[TEST_WEBHOOK_URL]: { id: '8', secret: 'secret-of-8' },
+				[TEST_WEBHOOK_URL]: { id: '8', secret: 'secret-of-8', test: true },
+			}),
+		);
+	});
+
+	it('drops the entry of an address the workflow had before, whose webhook is still there', async () => {
+		// The workflow was renamed after n8n moved: the old webhook has another title.
+		const OLD_URL = 'https://old.n8n.test/webhook/abc/webhook';
+		const old = webhook('3', { url: OLD_URL, title: 'n8n: Before / Firefly III Trigger (wf1)' });
+		const listening = webhook('9', { url: TEST_WEBHOOK_URL, title: TEST_TITLE });
+		const test = { id: '9', secret: 'secret-of-9', test: true as const };
+		const { context, requests, staticData } = fakeHook({
+			parameters,
+			staticData: stored({
+				[OLD_URL]: { id: '3', secret: 'secret-of-3' },
+				[TEST_WEBHOOK_URL]: test,
+			}),
+			reply: ({ options }) => (options.method === 'GET' ? list(old, listening) : one(webhook('5'))),
+		});
+		await create.call(context);
+		// The old webhook is not touched, and its secret is no longer one the node accepts.
+		expect(sentBy(requests)).toEqual([LIST, 'POST https://firefly.test/api/v1/webhooks']);
+		expect(staticData).toEqual(
+			stored({ [TEST_WEBHOOK_URL]: test, [WEBHOOK_URL]: { id: '5', secret: 'secret-of-5' } }),
+		);
+	});
+
+	it('drops the entry of an earlier test address, and keeps the production one', async () => {
+		const OLD_TEST_URL = 'https://old.n8n.test/webhook-test/abc/webhook';
+		const production = { id: '4', secret: 'secret-of-4' };
+		const { context, staticData } = fakeHook({
+			parameters,
+			isTest: true,
+			staticData: stored({
+				[WEBHOOK_URL]: production,
+				[OLD_TEST_URL]: { id: '7', secret: 'secret-of-7', test: true },
+			}),
+			reply: ({ options }) =>
+				options.method === 'GET'
+					? list(
+							webhook('4'),
+							webhook('7', { url: OLD_TEST_URL, title: 'n8n: Before (wf1, test)' }),
+						)
+					: one(webhook('8', { url: TEST_WEBHOOK_URL, title: TEST_TITLE })),
+		});
+		await create.call(context);
+		expect(staticData).toEqual(
+			stored({
+				[WEBHOOK_URL]: production,
+				[TEST_WEBHOOK_URL]: { id: '8', secret: 'secret-of-8', test: true },
 			}),
 		);
 	});
@@ -975,13 +1037,28 @@ describe('receiving a message', () => {
 		expect(answer.status).toBe(401);
 	});
 
-	it('accepts the secret of the production webhook and of the test webhook', async () => {
-		const staticData = stored({
-			[WEBHOOK_URL]: { id: '4', secret: 'secret-of-4' },
-			[TEST_WEBHOOK_URL]: { id: '9', secret: SECRET },
-		});
-		const { context } = fakeWebhook(delivery(messages.transactionStored, { staticData }));
-		expect((await receive.call(context)).workflowData).toHaveLength(1);
+	it('accepts at each address the secret of its own webhook only', async () => {
+		// What a test listener works on: the production webhook of the active workflow, and its own.
+		const signedBy = (webhook: 'production' | 'test') =>
+			stored({
+				[WEBHOOK_URL]: { id: '4', secret: webhook === 'production' ? SECRET : 'secret-of-4' },
+				[TEST_WEBHOOK_URL]: {
+					id: '9',
+					secret: webhook === 'test' ? SECRET : 'secret-of-9',
+					test: true,
+				},
+			});
+		const at = async (isTest: boolean, staticData: IDataObject) => {
+			const { context, answer } = fakeWebhook(
+				delivery(messages.transactionStored, { staticData, isTest }),
+			);
+			const result = await receive.call(context);
+			return result.workflowData === undefined ? answer.status : 'started';
+		};
+		expect(await at(false, signedBy('production'))).toBe('started');
+		expect(await at(true, signedBy('test'))).toBe('started');
+		expect(await at(true, signedBy('production'))).toBe(401);
+		expect(await at(false, signedBy('test'))).toBe(401);
 	});
 
 	it('reads the body itself when n8n has not', async () => {
