@@ -101,6 +101,13 @@ describe.each(servers)('Bill on Firefly III $version', (server) => {
 			expect(duplicate.httpCode).toBe('422');
 			expect(duplicate.message).toContain('This name is already in use');
 		});
+
+		// A budget with such a code gets the primary currency without a word. A bill does not.
+		it.each(['eur', 'XXQ'])('refuses the currency %s, which it does not know', async (code) => {
+			const unknown = await refused(rent({ additionalFields: { currency: picked(code, 'code') } }));
+			expect(unknown.httpCode).toBe('422');
+			expect(unknown.message).toContain('The selected currency code is invalid');
+		});
 	});
 
 	describe('Get and Get Many', () => {
