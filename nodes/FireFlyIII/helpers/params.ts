@@ -228,7 +228,8 @@ export function asAmount(
 /**
  * Firefly III IDs from comma-separated text, a single number or a list of
  * either. Empty when nothing was entered. An entry that is not a whole number
- * is an error: left out without a word, it would widen what the request covers.
+ * is an error, and so is a value that holds no ID at all, such as `,` or an
+ * empty list: left out without a word, it would widen what the request covers.
  */
 export function asIdList(
 	context: IExecuteFunctions,
@@ -249,6 +250,9 @@ export function asIdList(
 			itemIndex,
 			`${label} must be IDs separated by commas, such as 1,4, but got ${describe(wrong)}`,
 		);
+	}
+	if (ids.length === 0) {
+		throw fail(context, itemIndex, `${label} must hold at least one ID, such as 1,4`);
 	}
 	return ids;
 }

@@ -1,4 +1,5 @@
 import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workflow';
+import { NodeOperationError } from 'n8n-workflow';
 
 import type { ShowFor } from '../../helpers/descriptions';
 import { listProperties, outputProperties, traceIdOption } from '../../helpers/descriptions';
@@ -68,6 +69,14 @@ export function readScope(context: IExecuteFunctions, itemIndex: number): QueryP
 	// "validation.after_or_equal", so readDateRange refuses it first.
 	const { start, end } = readDateRange(context, filters, itemIndex);
 	const accounts = asIdList(context, filters.accountIds, itemIndex, 'Account IDs');
+	// The filter was added and holds nothing, for example an expression without
+	// a result. Sent like that, a trigger would change every account.
+	if ('accountIds' in filters && accounts.length === 0) {
+		throw new NodeOperationError(context.getNode(), 'Account IDs is empty', {
+			itemIndex,
+			description: 'Enter the IDs of the accounts, or remove the filter to cover every account.',
+		});
+	}
 	return { start, end, accounts: accounts.length > 0 ? accounts : undefined };
 }
 

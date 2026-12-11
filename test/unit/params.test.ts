@@ -217,6 +217,13 @@ describe('value coercers', () => {
 		}
 	});
 
+	// A filter that was filled in and holds no ID must not become no filter.
+	it.each([[','], [' , '], [[]], [['', ' ']]])('reject %j, which holds no ID', (nothing) => {
+		expect(thrown(() => asIdList(context, nothing, 2, 'Account IDs')).message).toBe(
+			'Account IDs must hold at least one ID, such as 1,4',
+		);
+	});
+
 	it('read a switch', () => {
 		expect(asBoolean(context, true, 0, 'Force')).toBe(true);
 		expect(asBoolean(context, 'false', 0, 'Force')).toBe(false);

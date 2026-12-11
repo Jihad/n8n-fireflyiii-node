@@ -290,6 +290,23 @@ describe.each(kinds)('$label', ({ resource, picker, label, path, record, simplif
 			);
 		});
 
+		// Without accounts in the query, a trigger changes every account.
+		it.each([['test'], ['trigger']])(
+			'%s refuses Account IDs that were added and hold nothing',
+			async (operation) => {
+				for (const accountIds of ['', ' ', null]) {
+					expect(await refusal({ parameters: one(operation, { filters: { accountIds } }) })).toBe(
+						'Account IDs is empty',
+					);
+				}
+				for (const accountIds of [',', []]) {
+					expect(await refusal({ parameters: one(operation, { filters: { accountIds } }) })).toBe(
+						'Account IDs must hold at least one ID, such as 1,4',
+					);
+				}
+			},
+		);
+
 		it('refuses a range that ends before it starts', async () => {
 			const message = await refusal({
 				parameters: one('test', { filters: { startDate: '2026-03-01', endDate: '2026-01-01' } }),
