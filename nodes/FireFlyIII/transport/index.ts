@@ -269,8 +269,8 @@ function buildOptions(
 
 	if (upload !== undefined) {
 		// The content of a file, as it is. 6.4.0 answers 415 to any other type.
-		// n8n hands a body that is a Buffer to the HTTP client untouched, and
-		// `json` then only decides how the reply is read.
+		// n8n hands a body that is a Buffer to the HTTP client untouched: `json`
+		// does not make text of it. Checked in n8n-core 3.5.5.
 		headers['Content-Type'] = 'application/octet-stream';
 		options.body = upload;
 	} else if (request.method === 'POST' || request.method === 'PUT') {

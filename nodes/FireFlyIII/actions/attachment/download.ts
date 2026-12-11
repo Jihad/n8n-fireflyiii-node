@@ -51,10 +51,10 @@ function plainFileName(value: unknown): string | undefined {
  * The file of an attachment, with its record.
  *
  * Firefly III sends every file as `application/octet-stream`, and writes a
- * name that is not ASCII into the header of the download in a way no client
- * reads back. The record has both right: the type Firefly III worked out from
- * the bytes at the upload, and the name. So the record is read first, and the
- * file gets its name and its type from there.
+ * name that is not ASCII into the header of the download as it is, which an
+ * HTTP client reads as other letters. The record has both right: the type
+ * Firefly III worked out from the bytes at the upload, and the name. So the
+ * record is read first, and the file gets its name and its type from there.
  */
 export async function execute(
 	this: IExecuteFunctions,
