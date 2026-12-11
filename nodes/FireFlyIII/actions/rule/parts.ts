@@ -4,6 +4,7 @@ import { NodeOperationError } from 'n8n-workflow';
 import type { ShowFor } from '../../helpers/descriptions';
 import {
 	asBoolean,
+	asDate,
 	describe,
 	isEmpty,
 	isPlainObject,
@@ -244,17 +245,30 @@ function asKeyword(
 	);
 }
 
-/** The value of an entry as text, or `undefined` when none was given. */
+/** The triggers and the action that take a day: `date_on`, `created_at_before`, `set_transaction_date`. */
+const TAKES_A_DAY =
+	/^(?:(?:[a-z]+_)?date|created_at|updated_at)_(?:on|before|after)$|^set_transaction_date$/;
+
+/**
+ * The value of an entry as text, or `undefined` when none was given.
+ *
+ * For a day, `{{ $today }}` arrives as a Luxon `DateTime` in the JSON of an
+ * expression and as a date with a time in a form row. Both become the day in
+ * the workflow's timezone. Other text, such as a relative date Firefly III
+ * understands, is passed on as it is.
+ */
 function asValue(
 	context: IExecuteFunctions,
 	value: unknown,
 	itemIndex: number,
 	label: string,
+	type: string,
 ): string | undefined {
 	if (isEmpty(value)) return undefined;
-	if (typeof value === 'string') return value;
 	if (typeof value === 'boolean') return String(value);
 	if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+	if (TAKES_A_DAY.test(type)) return asDate(context, value, itemIndex, `The value of ${label}`);
+	if (typeof value === 'string') return value;
 	throw fail(context, itemIndex, `The value of ${label} must be text, but got ${describe(value)}`);
 }
 
@@ -283,7 +297,7 @@ function toEntry(
 	}
 
 	const type = asKeyword(context, raw.type, itemIndex, part, label);
-	const value = asValue(context, raw.value, itemIndex, label);
+	const value = asValue(context, raw.value, itemIndex, label, type);
 	const entry: IDataObject = { type };
 	if (part === 'action') {
 		// null is taken by the actions that need no value. For the others the

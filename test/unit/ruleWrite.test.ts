@@ -11,6 +11,7 @@ import { Fireflyiii } from '../../nodes/FireFlyIII/Fireflyiii.node';
 import { failure } from '../support/expect-error';
 import { fakeExecute } from '../support/fake-context';
 import type { FakeSetup } from '../support/fake-context';
+import { DateTime } from '../support/luxon.mjs';
 
 // Create, Update and Delete of Rule and Rule Group. Their Get, Get Many, Test
 // and Trigger are in rule.test.ts.
@@ -368,6 +369,52 @@ describe('Rule: Create', () => {
 		else expect(text).toMatch(message);
 	});
 
+	// `{{ $today }}` is a date with a time in a form row, and a Luxon DateTime
+	// in the JSON of an expression. Other text is for Firefly III to read.
+	it('gives a trigger or an action that takes a day the day in the workflow timezone', async () => {
+		const { options } = await run({
+			timezone: 'America/New_York',
+			parameters: create({
+				triggers: triggers(
+					{ type: 'date_after', value: '2026-03-02T02:00:00.000+00:00' },
+					{ type: 'created_at_on', value: 'today' },
+					{ type: 'description_contains', value: '2026-03-02T02:00:00.000+00:00' },
+				),
+				actions: actions({ type: 'set_transaction_date', value: '2026-03-05' }),
+			}),
+		});
+		expect(options.body).toMatchObject({
+			triggers: [
+				{ type: 'date_after', value: '2026-03-01' },
+				{ type: 'created_at_on', value: 'today' },
+				{ type: 'description_contains', value: '2026-03-02T02:00:00.000+00:00' },
+			],
+			actions: [{ type: 'set_transaction_date', value: '2026-03-05' }],
+		});
+
+		const fromJson = await run({
+			timezone: 'America/New_York',
+			parameters: create({
+				ruleInputMode: 'json',
+				triggers: {},
+				actions: {},
+				triggersJson: [
+					{ type: 'book_date_before', value: DateTime.fromISO('2026-03-02T02:00:00.000Z') },
+				] as unknown as IDataObject[string],
+				actionsJson: '{ "type": "clear_notes" }',
+			}),
+		});
+		expect(fromJson.options.body).toMatchObject({
+			triggers: [{ type: 'book_date_before', value: '2026-03-01' }],
+		});
+
+		expect(
+			await refusal({
+				parameters: create({ triggers: triggers({ type: 'date_on', value: { year: 2026 } }) }),
+			}),
+		).toBe('The value of Trigger 1 must be a date, but got an object');
+	});
+
 	describe('using JSON', () => {
 		const json = (triggersJson: unknown, actionsJson: unknown, rest: IDataObject = {}) =>
 			create({
@@ -564,6 +611,18 @@ describe('Rule: Update', () => {
 	it('does not send the strictness it gives a new rule', async () => {
 		const { options } = await run({ parameters: update({ updateFields: { active: true } }) });
 		expect(options.body).toEqual({ active: true });
+	});
+});
+
+describe('Rule: the Strict field', () => {
+	const strictOf = (operation: string, collection: string) =>
+		membersOf('rule', operation, collection).find((property) => property.name === 'strict');
+
+	it('says what the node does on Create only where a rule is created', () => {
+		expect(strictOf('create', 'additionalFields')?.description).toContain('The node creates');
+		expect(strictOf('update', 'updateFields')?.description).toBe(
+			'Whether a transaction must match every trigger. When off, one trigger is enough.',
+		);
 	});
 });
 
