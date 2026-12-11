@@ -576,6 +576,18 @@ describe('Recurrence → Update', () => {
 		expect(body.transactions).toEqual([{ id: '7', foreign_amount: '3' }]);
 	});
 
+	it('sends the trace ID with the read and with the update', async () => {
+		const traceId = '123e4567-e89b-12d3-a456-426614174000';
+		const { requests } = await run({
+			parameters: update({ updateFields: { title: 'Rent 2027' }, options: { traceId } }),
+			reply: () => current(),
+		});
+		expect(requests.map((request) => request.options.headers?.['X-Trace-Id'])).toEqual([
+			traceId,
+			traceId,
+		]);
+	});
+
 	// Taken for an empty list, the update would go out without the changes.
 	// Setting one end removes the other, so the end that was cleared is left out.
 	it('takes an end that is cleared next to one that is set', async () => {
