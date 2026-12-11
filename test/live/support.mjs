@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { inject } from 'vitest';
 
 import { runNode, searchList } from '../support/n8n-harness.mjs';
@@ -16,7 +17,21 @@ export const picked = (/** @type {unknown} */ value, mode = 'id') => ({
 	value,
 });
 
+/** The MD5 of some bytes, as hex: what Firefly III says in the `hash` of an attachment. */
+export const md5 = (/** @type {Uint8Array | string} */ bytes) =>
+	createHash('md5').update(bytes).digest('hex');
+
 /** @typedef {Record<string, unknown>} Json */
+
+/**
+ * What a run of the node can have besides its parameters. `files` are the
+ * files of each input item, by the name of the binary field.
+ *
+ * @typedef {object} RunExtra
+ * @property {Json[]} [items]
+ * @property {string} [timezone]
+ * @property {Array<Record<string, import('../support/n8n-harness.mjs').InputFile> | undefined>} [files]
+ */
 
 /**
  * @param {unknown} value
@@ -83,7 +98,7 @@ export function connect(server) {
 	 * Runs the node once and returns its items. A node that fails fails the test.
 	 *
 	 * @param {Json} parameters
-	 * @param {{ items?: Json[], timezone?: string }} [extra]
+	 * @param {RunExtra} [extra]
 	 * @returns {Promise<import('../support/n8n-harness.mjs').OutputItem[]>}
 	 */
 	async function itemsOf(parameters, extra = {}) {
@@ -95,6 +110,32 @@ export function connect(server) {
 		return result.items;
 	}
 
+	/**
+	 * Sends bytes as the body of a POST and returns what Firefly III answers,
+	 * whatever its status.
+	 *
+	 * @param {string} path Below `/api/v1/`, such as `attachments/3/upload`.
+	 * @param {string | Uint8Array} content
+	 * @param {string} [contentType]
+	 * @returns {Promise<{ status: number, text: string, contentType: string }>}
+	 */
+	async function uploadReply(path, content, contentType = 'application/octet-stream') {
+		const response = await fetch(`${server.url}/api/v1/${path}`, {
+			method: 'POST',
+			headers: {
+				accept: 'application/json',
+				authorization: `Bearer ${server.accessToken}`,
+				'content-type': contentType,
+			},
+			body: content,
+		});
+		return {
+			status: response.status,
+			text: await response.text(),
+			contentType: response.headers.get('content-type') ?? '',
+		};
+	}
+
 	return {
 		api,
 
@@ -103,7 +144,7 @@ export function connect(server) {
 		 * fails the test.
 		 *
 		 * @param {Json} parameters
-		 * @param {{ items?: Json[], timezone?: string }} [extra]
+		 * @param {RunExtra} [extra]
 		 * @returns {Promise<Json[]>}
 		 */
 		async run(parameters, extra = {}) {
@@ -125,28 +166,42 @@ export function connect(server) {
 		 * @returns {Promise<void>}
 		 */
 		async upload(path, content) {
-			const response = await fetch(`${server.url}/api/v1/${path}`, {
-				method: 'POST',
-				headers: {
-					accept: 'application/json',
-					authorization: `Bearer ${server.accessToken}`,
-					'content-type': 'application/octet-stream',
-				},
-				body: content,
-			});
-			if (response.status >= 300) {
-				throw new Error(`POST ${path} answered ${response.status}: ${await response.text()}`);
+			const reply = await uploadReply(path, content);
+			if (reply.status >= 300) {
+				throw new Error(`POST ${path} answered ${reply.status}: ${reply.text}`);
 			}
+		},
+
+		uploadReply,
+
+		/**
+		 * Asks for a file and returns the reply with its bytes, whatever its status.
+		 *
+		 * @param {string} path Below `/api/v1/`, such as `attachments/3/download`.
+		 * @param {string} [accept]
+		 * @returns {Promise<{ status: number, bytes: Buffer, contentType: string, disposition: string }>}
+		 */
+		async file(path, accept = 'application/json') {
+			const response = await fetch(`${server.url}/api/v1/${path}`, {
+				headers: { accept, authorization: `Bearer ${server.accessToken}` },
+			});
+			return {
+				status: response.status,
+				bytes: Buffer.from(await response.arrayBuffer()),
+				contentType: response.headers.get('content-type') ?? '',
+				disposition: response.headers.get('content-disposition') ?? '',
+			};
 		},
 
 		/**
 		 * Runs the node once and returns the error it must fail with.
 		 *
 		 * @param {Json} parameters
+		 * @param {RunExtra} [extra]
 		 * @returns {Promise<import('../support/n8n-harness.mjs').NodeFailure>}
 		 */
-		async fail(parameters) {
-			const result = await runNode({ credentials, parameters });
+		async fail(parameters, extra = {}) {
+			const result = await runNode({ credentials, parameters, ...extra });
 			if (result.error === undefined) {
 				throw new Error(`The node was expected to fail: ${JSON.stringify(result.items)}`);
 			}
