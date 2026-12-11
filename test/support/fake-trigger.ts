@@ -13,6 +13,8 @@ export interface FakeHookSetup extends FakeSetup {
 	staticData?: IDataObject;
 	/** Whether n8n is listening for a test event: another mode and another address. */
 	isTest?: boolean;
+	/** The mode n8n runs the method in, when it is not the one of an activation. */
+	mode?: string;
 	workflowName?: string;
 	nodeName?: string;
 }
@@ -25,19 +27,23 @@ export function fakeHook(setup: FakeHookSetup = {}): {
 	context: IHookFunctions;
 	requests: SentRequest[];
 	staticData: IDataObject;
+	/** What the method wrote to the log of n8n. */
+	warnings: string[];
 } {
 	const { context: base, requests } = fakeLoadOptions(setup);
 	const staticData = setup.staticData ?? {};
+	const warnings: string[] = [];
 	const node = { ...base.getNode(), name: setup.nodeName ?? 'Firefly III Trigger' };
 	const context = {
 		...base,
 		getNode: () => node,
-		getMode: () => (setup.isTest === true ? 'manual' : 'trigger'),
+		getMode: () => setup.mode ?? (setup.isTest === true ? 'manual' : 'trigger'),
 		getWorkflow: () => ({ id: 'wf1', name: setup.workflowName ?? 'My workflow', active: true }),
 		getNodeWebhookUrl: () => (setup.isTest === true ? TEST_WEBHOOK_URL : WEBHOOK_URL),
 		getWorkflowStaticData: () => staticData,
+		logger: { warn: (message: string) => warnings.push(message) },
 	};
-	return { context: context as unknown as IHookFunctions, requests, staticData };
+	return { context: context as unknown as IHookFunctions, requests, staticData, warnings };
 }
 
 export interface FakeWebhookSetup extends FakeSetup {

@@ -1,5 +1,5 @@
 import type { IDataObject, IHookFunctions, IWebhookFunctions } from 'n8n-workflow';
-import { NodeApiError, NodeOperationError } from 'n8n-workflow';
+import { NodeOperationError } from 'n8n-workflow';
 
 import { isPlainObject } from '../helpers/params';
 import { apiRequest, apiRequestAllItems, apiRequestNoContent } from '../transport';
@@ -284,24 +284,21 @@ export async function create(this: IHookFunctions): Promise<boolean> {
 }
 
 /**
- * What a failed delete means. `undefined` when the webhook is already gone,
- * which counts as deleted; otherwise the error to fail with.
- *
- * To the ID of a webhook that is gone 6.4.0 answers 404, and newer versions
- * answer 401, as they do to a token that was revoked. The list of webhooks
- * tells the two apart: it fails as well when the token is the problem.
- */
-async function unlessGone(context: IHookFunctions, error: unknown, id: string): Promise<unknown> {
-	const status = error instanceof NodeApiError ? error.httpCode : undefined;
-	if (status === '404') return undefined;
-	if (status !== '401') return error;
-	const webhooks = await listWebhooks(context);
-	return webhooks.some((candidate) => candidate.id === id) ? error : undefined;
-}
-
-/**
  * Deletes the webhook of this address. Firefly III removes its waiting
  * messages with it, so nothing arrives afterwards.
+ *
+ * The list is read first, and the webhook is deleted only when the list has it
+ * with this address. A webhook that someone pointed at another address is not
+ * this node's any more, and with a credential that now leads to another server
+ * or user, the stored ID could be the ID of a webhook of theirs. The list also
+ * tells a webhook that is gone from webhooks that are turned off, which answer
+ * 404 alike.
+ *
+ * A failure is not thrown. n8n would deactivate the workflow all the same, but
+ * would keep the address of the webhook as its own (seen in n8n 1.85.0), and a
+ * workflow that is shown as inactive would go on starting. So the method says
+ * `false` and keeps what it knows: the next activation finds the webhook with
+ * it and uses it again.
  */
 export async function remove(this: IHookFunctions): Promise<boolean> {
 	const url = webhookUrl(this);
@@ -310,10 +307,16 @@ export async function remove(this: IHookFunctions): Promise<boolean> {
 	if (entry === undefined) return true;
 
 	try {
-		await apiRequestNoContent(this, { method: 'DELETE', path: ['webhooks', entry.id] });
+		const webhooks = await listWebhooks(this);
+		if (webhooks.some((candidate) => candidate.id === entry.id && candidate.url === url)) {
+			await apiRequestNoContent(this, { method: 'DELETE', path: ['webhooks', entry.id] });
+		}
 	} catch (error) {
-		const failure = await unlessGone(this, error, entry.id);
-		if (failure !== undefined) throw failure;
+		const reason = error instanceof Error ? error.message : String(error);
+		this.logger.warn(
+			`Firefly III Trigger: the webhook ${entry.id} could not be deleted in Firefly III and is still there. ${reason}`,
+		);
+		return false;
 	}
 	store(staticData, url, undefined);
 	return true;

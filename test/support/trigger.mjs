@@ -46,7 +46,13 @@ export function signedRequest(secret, message, timestamp = Math.floor(Date.now()
  * it (seen in n8n's server code, which is not part of this package):
  *
  * - Activating a workflow runs `checkExists` and, when that says no, `create`.
- *   Deactivating runs `delete`. After either, n8n saves the static data.
+ *   Deactivating runs `delete`. After either, n8n saves the static data, if a
+ *   method changed it.
+ * - When `checkExists` or `create` fails, n8n runs `delete` on the static data
+ *   it had saved, not on what the failed method left behind, and the
+ *   activation fails.
+ * - When `delete` fails, n8n writes that to its log, saves nothing, and the
+ *   workflow is deactivated all the same.
  * - "Listen for test event" runs the same methods in test mode, on a copy of
  *   the static data that is saved. It keeps that copy for the request it waits
  *   for and for the `delete` that follows, and never saves it.
@@ -80,7 +86,19 @@ export function openTrigger(setup) {
 	async function register(staticData, isTest) {
 		const checked = await hook(staticData, 'checkExists', isTest);
 		if (checked.result === true) return { ...checked, created: false };
-		return { ...(await hook(checked.staticData, 'create', isTest)), created: true };
+		const made = await hook(checked.staticData, 'create', isTest);
+		return {
+			...made,
+			staticDataChanged: checked.staticDataChanged || made.staticDataChanged,
+			created: true,
+		};
+	}
+
+	/** `delete` as n8n runs it: a failure is not passed on, and nothing is saved after one. */
+	async function clear() {
+		const run = await runHook({ ...setup, staticData: saved }, 'delete', { isTest: false });
+		if (run.error === undefined && run.staticDataChanged) saved = run.staticData;
+		return run;
 	}
 
 	return {
@@ -104,14 +122,21 @@ export function openTrigger(setup) {
 		 * and whether `create` ran.
 		 */
 		async activate() {
-			const run = await register(saved, false);
-			saved = run.staticData;
+			let run;
+			try {
+				run = await register(saved, false);
+			} catch (error) {
+				await clear();
+				throw error;
+			}
+			if (run.staticDataChanged) saved = run.staticData;
 			return { url: run.url, created: run.created };
 		},
 
-		/** Deactivates the workflow. */
+		/** Deactivates the workflow. Returns what `delete` returned, or the error it threw. */
 		async deactivate() {
-			saved = (await hook(saved, 'delete', false)).staticData;
+			const run = await clear();
+			return { result: run.result, error: run.error };
 		},
 
 		/** Starts listening for a test event. Returns the address of the test webhook. */

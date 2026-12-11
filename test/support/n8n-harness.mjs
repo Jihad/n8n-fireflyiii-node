@@ -474,7 +474,8 @@ export function triggerSubtitle(setup) {
  * hook context. n8n runs `checkExists` and, if that says no, `create` when a
  * workflow is activated, and `delete` when it is deactivated. With `isTest` it
  * is the run of "Listen for test event": the mode is `manual` and the address
- * is the test address.
+ * is the test address. `delete` runs in the mode `internal` for either address
+ * (n8n 1.85.0 and newer, `active-workflow-manager.ts` and `test-webhooks.ts`).
  *
  * @param {TriggerSetup} setup
  * @param {'checkExists' | 'create' | 'delete'} method
@@ -488,8 +489,8 @@ export async function runHook(setup, method, options = {}) {
 		workflow,
 		node,
 		additionalData,
-		isTest ? 'manual' : 'trigger',
-		'activate',
+		method === 'delete' ? 'internal' : isTest ? 'manual' : 'trigger',
+		method === 'delete' ? 'update' : isTest ? 'manual' : 'activate',
 		webhookData,
 	);
 	const after = () => ({

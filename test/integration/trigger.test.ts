@@ -249,6 +249,93 @@ describe('Trigger: activating a workflow', () => {
 		expect(webhooks()).toMatchObject([{ id: '2', title: TITLE }]);
 	});
 
+	it('no longer accepts the secret of the old address once a renamed workflow has a webhook of its own', async () => {
+		const before = openTrigger(setup());
+		await before.activate();
+		const [old] = webhooks();
+
+		// A copy of n8n at another address, where the workflow was renamed as the error advises.
+		const copy = openTrigger({
+			...setup(),
+			staticData: before.staticData,
+			webhookBaseUrl: 'https://new.n8n.test/webhook',
+			workflowName: 'Renamed workflow',
+		});
+		const { url } = await copy.activate();
+		expect(webhooks()).toMatchObject([old, { id: '2', url }]);
+		// It knows its own webhook only. The other one is left to the n8n it belongs to.
+		expect(entryOf(copy.staticData, PRODUCTION_URL)).toBeUndefined();
+		expect(entryOf(copy.staticData, url)?.id).toBe('2');
+
+		const body = message('STORE_TRANSACTION', transaction);
+		const forOld = await copy.receive(signedRequest(String(old.secret), body));
+		expect(forOld.response).toEqual({ status: 401, body: 'Signature check failed' });
+		const own = await copy.receive(signedRequest(String(webhooks()[1].secret), body));
+		expect(own.items).toHaveLength(1);
+
+		await copy.deactivate();
+		expect(webhooks()).toEqual([old]);
+	});
+
+	it('uses the webhook again that a failed activation left in Firefly III', async () => {
+		// The server stores the webhook, and its answer is of no use.
+		server.setHandler((request) =>
+			request.method === 'POST' && firefly.handler(request) !== undefined
+				? { body: { data: { type: 'webhooks', id: '1', attributes: {} } } }
+				: firefly.handler(request),
+		);
+		const trigger = openTrigger(setup());
+		await expect(trigger.activate()).rejects.toThrow(
+			'Firefly III did not return the webhook it saved',
+		);
+		// n8n clears the workflow with what it had saved, which is nothing.
+		expect(sent()).toEqual(['GET /api/v1/webhooks', 'POST /api/v1/webhooks']);
+		expect(trigger.staticData).toEqual({});
+		expect(webhooks()).toHaveLength(1);
+
+		server.setHandler(firefly.handler);
+		server.requests.length = 0;
+		expect((await trigger.activate()).created).toBe(true);
+		expect(sent()).toEqual(['GET /api/v1/webhooks', 'PUT /api/v1/webhooks/1']);
+		const [webhook, ...others] = webhooks();
+		expect(others).toEqual([]);
+		expect(entryOf(trigger.staticData, PRODUCTION_URL)).toEqual({
+			id: '1',
+			secret: webhook.secret,
+		});
+	});
+
+	it('loses its webhook when an update fails, as n8n clears a workflow that could not be activated', async () => {
+		const trigger = openTrigger(setup());
+		await trigger.activate();
+
+		const changed = openTrigger({
+			...setup({ events: ['STORE_BUDGET'] }),
+			staticData: trigger.staticData,
+		});
+		server.setHandler((request) =>
+			request.method === 'PUT'
+				? { status: 500, body: { message: 'Internal Firefly III Exception' } }
+				: firefly.handler(request),
+		);
+		server.requests.length = 0;
+		await expect(changed.activate()).rejects.toThrow('Internal Firefly III Exception');
+		// `checkExists`, `create` with its update, then `delete` with what n8n had saved.
+		expect(sent()).toEqual([
+			'GET /api/v1/webhooks',
+			'GET /api/v1/webhooks',
+			'PUT /api/v1/webhooks/1',
+			'GET /api/v1/webhooks',
+			'DELETE /api/v1/webhooks/1',
+		]);
+		expect(webhooks()).toEqual([]);
+		expect(entryOf(changed.staticData, PRODUCTION_URL)).toBeUndefined();
+
+		server.setHandler(firefly.handler);
+		expect((await changed.activate()).created).toBe(true);
+		expect(webhooks()).toMatchObject([{ id: '2', triggers: ['STORE_BUDGET'] }]);
+	});
+
 	it('leaves the webhooks of other workflows and of the user alone', async () => {
 		const byHand = firefly.add({ title: 'Mine', url: 'https://example.com/hook' });
 		const trigger = openTrigger(setup());
@@ -364,13 +451,13 @@ describe('Trigger: what stops an activation', () => {
 });
 
 describe('Trigger: deactivating a workflow', () => {
-	it('deletes the webhook and forgets it', async () => {
+	it('deletes the webhook, once the list has it at the address of the workflow, and forgets it', async () => {
 		const trigger = openTrigger(setup());
 		await trigger.activate();
 		server.requests.length = 0;
 
-		await trigger.deactivate();
-		expect(sent()).toEqual(['DELETE /api/v1/webhooks/1']);
+		expect(await trigger.deactivate()).toEqual({ result: true });
+		expect(sent()).toEqual(['GET /api/v1/webhooks', 'DELETE /api/v1/webhooks/1']);
 		expect(webhooks()).toEqual([]);
 		expect(entryOf(trigger.staticData, PRODUCTION_URL)).toBeUndefined();
 	});
@@ -381,45 +468,80 @@ describe('Trigger: deactivating a workflow', () => {
 		expect(sent()).toEqual([]);
 	});
 
-	it('is content with the 404 of 6.4.0 for a webhook that is gone', async () => {
-		firefly = webhookRoutes({ version: '6.4.0' });
+	it.each(['6.4.0', '6.7.17'] as const)(
+		'forgets a webhook that is gone from Firefly III %s, without a delete',
+		async (version) => {
+			firefly = webhookRoutes({ version });
+			server.setHandler(firefly.handler);
+			const trigger = openTrigger(setup());
+			await trigger.activate();
+			firefly.remove('1');
+			server.requests.length = 0;
+
+			expect(await trigger.deactivate()).toEqual({ result: true });
+			// No request for the ID, which the two versions answer differently.
+			expect(sent()).toEqual(['GET /api/v1/webhooks']);
+			expect(entryOf(trigger.staticData, PRODUCTION_URL)).toBeUndefined();
+		},
+	);
+
+	it('leaves a webhook alone that was pointed at another address in Firefly III', async () => {
+		const trigger = openTrigger(setup());
+		await trigger.activate();
+		firefly.change('1', { url: 'https://other.example/hook' });
+		server.requests.length = 0;
+
+		expect(await trigger.deactivate()).toEqual({ result: true });
+		expect(sent()).toEqual(['GET /api/v1/webhooks']);
+		expect(webhooks()).toMatchObject([{ id: '1', url: 'https://other.example/hook' }]);
+		expect(entryOf(trigger.staticData, PRODUCTION_URL)).toBeUndefined();
+	});
+
+	it('leaves the webhook of another server alone, which has the ID the node stored', async () => {
+		const trigger = openTrigger(setup());
+		await trigger.activate();
+
+		// The credential now leads to another Firefly III, where 1 is somebody's own webhook.
+		firefly = webhookRoutes();
 		server.setHandler(firefly.handler);
-		const trigger = openTrigger(setup());
-		await trigger.activate();
-		firefly.remove('1');
+		firefly.add({ title: 'Theirs', url: 'https://example.com/hook' });
 		server.requests.length = 0;
 
-		await trigger.deactivate();
-		expect(sent()).toEqual(['DELETE /api/v1/webhooks/1']);
+		expect(await trigger.deactivate()).toEqual({ result: true });
+		expect(sent()).toEqual(['GET /api/v1/webhooks']);
+		expect(webhooks()).toMatchObject([{ id: '1', title: 'Theirs' }]);
 		expect(entryOf(trigger.staticData, PRODUCTION_URL)).toBeUndefined();
 	});
 
-	it('is content with the 401 of a newer version, once the list shows the webhook is gone', async () => {
+	it('does not take webhooks that are turned off for a webhook that is gone', async () => {
 		const trigger = openTrigger(setup());
 		await trigger.activate();
-		firefly.remove('1');
+		const saved = trigger.staticData;
+		firefly.setEnabled(false);
 		server.requests.length = 0;
 
-		await trigger.deactivate();
-		// n8n repeats a request that was answered with 401 once, then the node asks for the list.
-		expect(sent()).toEqual([
-			'DELETE /api/v1/webhooks/1',
-			'DELETE /api/v1/webhooks/1',
-			'GET /api/v1/webhooks',
-		]);
-		expect(entryOf(trigger.staticData, PRODUCTION_URL)).toBeUndefined();
+		// Not a failure for n8n, which would keep the address of the webhook as its own.
+		expect(await trigger.deactivate()).toEqual({ result: false });
+		expect(sent()).toEqual(['GET /api/v1/webhooks']);
+		expect(trigger.staticData).toEqual(saved);
+
+		// The webhook is still there when webhooks are turned on again, and the
+		// next activation finds it as it is.
+		firefly.setEnabled(true);
+		expect(webhooks()).toHaveLength(1);
+		expect((await trigger.activate()).created).toBe(false);
+		expect(await trigger.deactivate()).toEqual({ result: true });
+		expect(webhooks()).toEqual([]);
 	});
 
-	it('fails, and keeps what it knows, when the token no longer works', async () => {
+	it('says no, and keeps what it knows, when the token no longer works', async () => {
 		const trigger = openTrigger(setup());
 		await trigger.activate();
 		server.setHandler(() => ({ status: 401, body: { message: 'Unauthenticated.' } }));
 
 		const run = await runHook({ ...setup(), staticData: trigger.staticData }, 'delete');
-		expect(run.error).toMatchObject({
-			httpCode: '401',
-			message: 'Firefly III rejected the credentials (HTTP 401)',
-		});
+		expect(run.error).toBeUndefined();
+		expect(run.result).toBe(false);
 		expect(run.staticDataChanged).toBe(false);
 		expect(entryOf(run.staticData, PRODUCTION_URL)?.id).toBe('1');
 	});

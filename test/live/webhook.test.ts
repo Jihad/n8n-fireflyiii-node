@@ -548,8 +548,27 @@ describe.each(servers)('Trigger on Firefly III $version', (server) => {
 			const gone = await firefly.api('DELETE', `webhooks/${webhook.id}`);
 			expect(gone.status).toBe(old ? 404 : 401);
 
-			await hook.deactivate();
+			expect(await hook.deactivate()).toEqual({ result: true });
 			expect(hook.staticData).toEqual({ 'node:Firefly III Trigger': { webhooks: {} } });
+		});
+
+		it('is left alone when it is deactivated after it was pointed at another address', async () => {
+			await hook.activate();
+			const [webhook] = await hooks();
+			const elsewhere = `${listener.url}/elsewhere`;
+			const changed = await firefly.api('PUT', `webhooks/${webhook.id}`, {
+				url: elsewhere,
+				triggers: ['STORE_TRANSACTION'],
+				responses: ['RELEVANT'],
+				deliveries: ['JSON'],
+			});
+			expect(changed.status).toBe(200);
+
+			// It is no longer the webhook of this workflow: the node forgets it and deletes nothing.
+			expect(await hook.deactivate()).toEqual({ result: true });
+			expect(await hooks()).toMatchObject([{ id: webhook.id, url: elsewhere }]);
+			expect(hook.staticData).toEqual({ 'node:Firefly III Trigger': { webhooks: {} } });
+			await firefly.api('DELETE', `webhooks/${webhook.id}`);
 		});
 
 		it.skipIf(old)('says where to turn webhooks on when they are off', async () => {
@@ -571,5 +590,26 @@ describe.each(servers)('Trigger on Firefly III $version', (server) => {
 			}
 			expect((await hook.activate()).created).toBe(true);
 		});
+
+		it.skipIf(old)(
+			'stays, and is found again, when it is deactivated while webhooks are off',
+			async () => {
+				const setting = 'configuration/configuration.allow_webhooks';
+				const saved = hook.staticData;
+				const [webhook] = await hooks();
+				expect((await firefly.api('PUT', setting, { value: false })).status).toBe(200);
+				try {
+					// Turned off, the address of the webhook answers 404, as that of a webhook that is gone.
+					expect((await firefly.api('DELETE', `webhooks/${webhook.id}`)).status).toBe(404);
+					// The node says no instead of failing, and keeps what it knows.
+					expect(await hook.deactivate()).toEqual({ result: false });
+					expect(hook.staticData).toEqual(saved);
+				} finally {
+					await firefly.api('PUT', setting, { value: true });
+				}
+				expect(await hooks()).toMatchObject([{ id: webhook.id, secret: webhook.secret }]);
+				expect(await hook.activate()).toEqual({ url, created: false });
+			},
+		);
 	});
 });

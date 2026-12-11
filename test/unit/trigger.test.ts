@@ -628,99 +628,104 @@ describe('delete', () => {
 	const both = () =>
 		stored({
 			[WEBHOOK_URL]: { id: '4', secret: 'secret-of-4' },
-			[TEST_WEBHOOK_URL]: { id: '9', secret: 'secret-of-9' },
+			[TEST_WEBHOOK_URL]: { id: '9', secret: 'secret-of-9', test: true },
 		});
-	const testOnly = stored({ [TEST_WEBHOOK_URL]: { id: '9', secret: 'secret-of-9' } });
+	const testOnly = stored({ [TEST_WEBHOOK_URL]: { id: '9', secret: 'secret-of-9', test: true } });
+	const listening = webhook('9', { url: TEST_WEBHOOK_URL, title: TEST_TITLE });
+	const gone = (): FakeReply => ({ statusCode: 204, body: '' });
 
-	it('deletes the webhook of its address and forgets it', async () => {
-		const { context, requests, staticData } = fakeHook({
-			staticData: both(),
-			reply: () => ({ statusCode: 204, body: '' }),
+	/** n8n runs `delete` in the mode `internal`, for the production and for the test address. */
+	const deleting = (setup: FakeHookSetup) =>
+		fakeHook({ mode: 'internal', staticData: both(), ...setup });
+
+	it('deletes the webhook of its address, once the list has it there, and forgets it', async () => {
+		const { context, requests, staticData, warnings } = deleting({
+			reply: ({ options }) => (options.method === 'GET' ? list(webhook('4'), listening) : gone()),
 		});
 		expect(await remove.call(context)).toBe(true);
-		expect(sentBy(requests)).toEqual([DELETE]);
+		expect(sentBy(requests)).toEqual([LIST, DELETE]);
 		expect(staticData).toEqual(testOnly);
+		expect(warnings).toEqual([]);
 	});
 
 	it('deletes the test webhook and leaves the production one alone', async () => {
-		const { context, requests, staticData } = fakeHook({
+		const { context, requests, staticData } = deleting({
 			isTest: true,
-			staticData: both(),
-			reply: () => ({ statusCode: 204, body: '' }),
+			reply: ({ options }) => (options.method === 'GET' ? list(webhook('4'), listening) : gone()),
 		});
 		expect(await remove.call(context)).toBe(true);
-		expect(sentBy(requests)).toEqual(['DELETE https://firefly.test/api/v1/webhooks/9']);
+		expect(sentBy(requests)).toEqual([LIST, 'DELETE https://firefly.test/api/v1/webhooks/9']);
 		expect(staticData).toEqual(stored({ [WEBHOOK_URL]: { id: '4', secret: 'secret-of-4' } }));
 	});
 
 	it('sends nothing when it stored no webhook', async () => {
-		const { context, requests } = fakeHook({ staticData: testOnly });
+		const { context, requests } = deleting({ staticData: testOnly });
 		expect(await remove.call(context)).toBe(true);
 		expect(requests).toEqual([]);
 	});
 
-	it('takes 404 for a webhook that is already gone', async () => {
-		const { context, requests, staticData } = fakeHook({
-			staticData: both(),
-			reply: () => {
-				throw httpError(404, { message: 'Resource not found' });
-			},
-		});
+	it('forgets a webhook that is gone already, without a delete', async () => {
+		const { context, requests, staticData, warnings } = deleting({ reply: serving(listening) });
 		expect(await remove.call(context)).toBe(true);
-		expect(sentBy(requests)).toEqual([DELETE]);
+		expect(sentBy(requests)).toEqual([LIST]);
+		expect(staticData).toEqual(testOnly);
+		expect(warnings).toEqual([]);
+	});
+
+	it.each<[string, IDataObject]>([
+		['that was pointed at another address', webhook('4', { url: 'https://other.test/hook' })],
+		[
+			'of another server or user that happens to have the ID the node stored',
+			webhook('4', { url: 'https://n8n.other.test/webhook/xyz/webhook', title: 'Not of n8n' }),
+		],
+	])('leaves a webhook alone %s, and forgets it', async (_name, theirs) => {
+		const { context, requests, staticData } = deleting({ reply: serving(theirs, listening) });
+		expect(await remove.call(context)).toBe(true);
+		expect(sentBy(requests)).toEqual([LIST]);
 		expect(staticData).toEqual(testOnly);
 	});
 
-	it('takes the 401 of a newer version for a webhook that is gone, once the list agrees', async () => {
-		const { context, requests, staticData } = fakeHook({
-			staticData: both(),
-			reply: ({ options }) => {
-				if (options.method === 'DELETE') throw httpError(401, { message: 'Unauthenticated.' });
-				return list(webhook('9', { url: TEST_WEBHOOK_URL }));
+	it.each<[string, (request: SentRequest) => FakeReply, string[], string]>([
+		[
+			'webhooks are turned off, which answers 404 as a webhook that is gone does',
+			() => {
+				throw httpError(404, { message: 'Resource not found', exception: 'NotFoundHttpException' });
 			},
-		});
-		expect(await remove.call(context)).toBe(true);
-		expect(sentBy(requests)).toEqual([DELETE, LIST]);
-		expect(staticData).toEqual(testOnly);
-	});
-
-	it('fails with the 401 of a token that no longer works, and keeps the entry', async () => {
-		const { context, requests, staticData } = fakeHook({
-			staticData: both(),
-			reply: () => {
+			[LIST],
+			'Firefly III has no webhooks (HTTP 404): they are probably turned off',
+		],
+		[
+			'the token no longer works',
+			() => {
 				throw httpError(401, { message: 'Unauthenticated.' });
 			},
-		});
-		const error = await failure(remove.call(context));
-		expect(error.message).toBe('Firefly III rejected the credentials (HTTP 401)');
-		expect(sentBy(requests)).toEqual([DELETE, LIST]);
-		expect(staticData).toEqual(both());
-	});
-
-	it('fails with a 401 for a webhook that is still there', async () => {
-		const { context, staticData } = fakeHook({
-			staticData: both(),
-			reply: ({ options }) => {
-				if (options.method === 'DELETE') throw httpError(401, { message: 'Unauthenticated.' });
-				return list(webhook('4'));
-			},
-		});
-		const error = await failure(remove.call(context));
-		expect(error).toMatchObject({ httpCode: '401' });
-		expect(staticData).toEqual(both());
-	});
-
-	it('fails with any other error, and keeps the entry for the next try', async () => {
-		const { context, staticData } = fakeHook({
-			staticData: both(),
-			reply: () => {
+			[LIST],
+			'Firefly III rejected the credentials (HTTP 401)',
+		],
+		[
+			'the delete itself fails',
+			({ options }) => {
+				if (options.method === 'GET') return list(webhook('4'), listening);
 				throw httpError(500, { message: 'Internal Firefly III Exception' });
 			},
-		});
-		const error = await failure(remove.call(context));
-		expect(error.message).toBe('Internal Firefly III Exception');
-		expect(staticData).toEqual(both());
-	});
+			[LIST, DELETE],
+			'Internal Firefly III Exception',
+		],
+	])(
+		'says no without failing, and keeps the entry, when %s',
+		async (_name, reply, sent, reason) => {
+			const { context, requests, staticData, warnings } = deleting({ reply });
+			// A failure that is thrown would leave the address with n8n, and the workflow would go on starting.
+			expect(await remove.call(context)).toBe(false);
+			expect(sentBy(requests)).toEqual(sent);
+			expect(staticData).toEqual(both());
+			expect(warnings).toEqual([
+				`Firefly III Trigger: the webhook 4 could not be deleted in Firefly III and is still there. ${reason}`,
+			]);
+			expect(warnings.join()).not.toContain('secret-of-4');
+			expect(warnings.join()).not.toContain('firefly.test');
+		},
+	);
 });
 
 // --- The output --------------------------------------------------------------
