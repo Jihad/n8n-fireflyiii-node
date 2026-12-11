@@ -24,7 +24,7 @@ function withoutNulls(value: unknown): unknown {
  * followed by its attributes. A reply that is not such a record is returned
  * as it is.
  */
-function flattenRecord(record: IDataObject): IDataObject {
+export function flattenRecord(record: IDataObject): IDataObject {
 	if (!isPlainObject(record.attributes)) return record;
 	if (record.id === undefined || record.id === null) return { ...record.attributes };
 	// The record's own ID comes first and wins over an attribute of that name.
@@ -59,14 +59,16 @@ export function shapeRecords(
 	return records.map((record) => selectFields(flattenRecord(record), fields));
 }
 
-/** Applies the operation's Output parameter to the records Firefly III returned. */
-export function shapeOutput(
-	context: IExecuteFunctions,
-	itemIndex: number,
-	records: IDataObject[],
-): IDataObject[] {
+export interface OutputChoice {
+	mode: OutputMode;
+	/** The names given in Fields. Empty unless the mode is Selected Fields. */
+	fields: string[];
+}
+
+/** Reads the operation's Output parameter and, for Selected Fields, its Fields. */
+export function readOutputChoice(context: IExecuteFunctions, itemIndex: number): OutputChoice {
 	const mode = readOption(context, 'output', itemIndex, 'Output', OUTPUT_MODES, 'simplified');
-	if (mode !== 'selectedFields') return shapeRecords(records, mode);
+	if (mode !== 'selectedFields') return { mode, fields: [] };
 	const fields = toList(readString(context, 'fields', itemIndex, 'Fields'));
 	if (fields.length === 0) {
 		throw new NodeOperationError(
@@ -75,5 +77,15 @@ export function shapeOutput(
 			{ itemIndex, description: 'Enter the names of the fields to return, separated by commas.' },
 		);
 	}
+	return { mode, fields };
+}
+
+/** Applies the operation's Output parameter to the records Firefly III returned. */
+export function shapeOutput(
+	context: IExecuteFunctions,
+	itemIndex: number,
+	records: IDataObject[],
+): IDataObject[] {
+	const { mode, fields } = readOutputChoice(context, itemIndex);
 	return shapeRecords(records, mode, fields);
 }

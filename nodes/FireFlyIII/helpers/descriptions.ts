@@ -1,9 +1,13 @@
 import type { INodeProperties } from 'n8n-workflow';
 
-/** The resource and operations a shared parameter is shown for. */
+/**
+ * The resource and operations a shared parameter is shown for, with any other
+ * parameter it depends on.
+ */
 export type ShowFor = {
 	resource: string[];
 	operation: string[];
+	[parameter: string]: string[];
 };
 
 /** Return All and Limit, for every operation that returns a list. */
@@ -32,9 +36,14 @@ export function listProperties(show: ShowFor): INodeProperties[] {
 /**
  * The Output parameter and its Fields companion, for operations that return
  * records. `exampleFields` are two or three field names of that record, shown
- * as the placeholder of Fields.
+ * as the placeholder of Fields. `fieldsDescription` replaces the description of
+ * Fields where naming a field needs explaining.
  */
-export function outputProperties(show: ShowFor, exampleFields: string): INodeProperties[] {
+export function outputProperties(
+	show: ShowFor,
+	exampleFields: string,
+	fieldsDescription = 'Comma-separated names of the fields to return. The ID is always included.',
+): INodeProperties[] {
 	return [
 		{
 			displayName: 'Output',
@@ -68,7 +77,7 @@ export function outputProperties(show: ShowFor, exampleFields: string): INodePro
 			default: '',
 			required: true,
 			placeholder: `e.g. ${exampleFields}`,
-			description: 'Comma-separated names of the fields to return. The ID is always included.',
+			description: fieldsDescription,
 			displayOptions: { show: { ...show, output: ['selectedFields'] } },
 		},
 	];

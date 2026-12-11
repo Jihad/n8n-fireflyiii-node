@@ -3,6 +3,7 @@ import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 
 import { readString } from '../helpers/params';
 import * as system from './system';
+import * as transaction from './transaction';
 
 /**
  * One operation of one resource. It reads its parameters for the given item,
@@ -18,6 +19,7 @@ export type ResourceHandlers = Record<string, OperationHandler>;
 
 export const resources: Record<string, ResourceHandlers> = {
 	system: system.operations,
+	transaction: transaction.operations,
 };
 
 type NodeError = NodeApiError | NodeOperationError;
