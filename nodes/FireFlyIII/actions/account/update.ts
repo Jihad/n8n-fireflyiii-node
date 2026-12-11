@@ -3,11 +3,12 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import { traceIdOption } from '../../helpers/descriptions';
 import { fieldProperties, fieldsToBody } from '../../helpers/fields';
+import { checkLocation } from '../../helpers/location';
 import { readRecordId, recordLocator } from '../../helpers/locators';
 import { simplifyRecord } from '../../helpers/output';
 import { asTraceId, isPlainObject, readCollection } from '../../helpers/params';
 import { apiRequest } from '../../transport';
-import { UPDATE_FIELDS, checkLocation } from './fields';
+import { UPDATE_FIELDS } from './fields';
 
 const show = { resource: ['account'], operation: ['update'] };
 

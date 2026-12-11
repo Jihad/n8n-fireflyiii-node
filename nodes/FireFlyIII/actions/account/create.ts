@@ -8,13 +8,13 @@ import {
 	requireFields,
 } from '../../helpers/fields';
 import type { Field } from '../../helpers/fields';
+import { checkLocation } from '../../helpers/location';
 import { simplifyRecord } from '../../helpers/output';
 import { asTraceId, isPlainObject, readCollection } from '../../helpers/params';
 import { apiRequest } from '../../transport';
 import {
 	ADDITIONAL_FIELDS,
 	accountRoleField,
-	checkLocation,
 	createInterestPeriodField,
 	creditCardTypeField,
 	interestField,
