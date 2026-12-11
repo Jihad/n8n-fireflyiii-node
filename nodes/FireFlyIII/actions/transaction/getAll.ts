@@ -13,9 +13,10 @@ import {
 	readLimit,
 	readOption,
 } from '../../helpers/params';
-import { apiRequest, apiRequestAllItems } from '../../transport';
+import { apiRequestAllItems } from '../../transport';
 import type { QueryParams } from '../../transport';
 import { FIELDS_DESCRIPTION, shapeTransactions, splitOutOption } from './output';
+import { tagSegment } from '../tag/segment';
 import { TYPE_FILTER_OPTIONS } from './types';
 
 const show = { resource: ['transaction'], operation: ['getAll'] };
@@ -198,34 +199,6 @@ function fail(
 	return new NodeOperationError(context.getNode(), message, { itemIndex, description });
 }
 
-/**
- * The path segment for a tag. A name goes into the path as it is, except one
- * with a slash: Firefly III answers 404 to it even when the slash is encoded,
- * so that tag is looked up and addressed by its ID.
- */
-async function tagSegment(
-	context: IExecuteFunctions,
-	itemIndex: number,
-	traceId: string | undefined,
-): Promise<string> {
-	const tag = readLocatorText(context, 'tag', itemIndex, 'Tag');
-	if (!tag.includes('/')) return tag;
-
-	const rows = await apiRequest<IDataObject[]>(context, {
-		method: 'GET',
-		path: ['autocomplete', 'tags'],
-		query: { query: tag, limit: 50 },
-		itemIndex,
-		traceId,
-	});
-	const match = (Array.isArray(rows) ? rows : []).find(
-		(row) => isPlainObject(row) && (row.name === tag || row.tag === tag),
-	);
-	const id = match === undefined ? undefined : asRecordId(context, match.id, itemIndex, 'Tag');
-	if (id === undefined) throw fail(context, itemIndex, `There is no tag named "${tag}"`);
-	return id;
-}
-
 /** Each filter is an endpoint of its own. */
 async function listPath(
 	context: IExecuteFunctions,
@@ -254,7 +227,16 @@ async function listPath(
 		case 'recurrence':
 			return ['recurrences', id('recurrenceId', 'Recurrence'), 'transactions'];
 		case 'tag':
-			return ['tags', await tagSegment(context, itemIndex, traceId), 'transactions'];
+			return [
+				'tags',
+				await tagSegment(
+					context,
+					readLocatorText(context, 'tag', itemIndex, 'Tag'),
+					itemIndex,
+					traceId,
+				),
+				'transactions',
+			];
 		case 'withoutBudget':
 			return ['budgets', 'transactions-without-budget'];
 	}
