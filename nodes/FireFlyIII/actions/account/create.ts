@@ -101,18 +101,18 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 	// one type to another may still hold the values of the first.
 	const body = readRequired([name, type]);
 	if (body.type === 'asset') {
-		Object.assign(body, readRequired([accountRole], ' when Type is Asset'));
+		Object.assign(body, readRequired([accountRole], " when 'Type' is Asset"));
 		if (body.account_role === 'ccAsset') {
 			Object.assign(
 				body,
-				readRequired([creditCardType, monthlyPaymentDate], ' when Account Role is Credit Card'),
+				readRequired([creditCardType, monthlyPaymentDate], " when 'Account Role' is Credit Card"),
 			);
 		}
 	}
 	if (body.type === 'liability') {
 		Object.assign(
 			body,
-			readRequired([liabilityType, liabilityDirection], ' when Type is Liability'),
+			readRequired([liabilityType, liabilityDirection], " when 'Type' is Liability"),
 			read([interest]),
 		);
 		// The period has a default, so n8n always hands one over. It says nothing

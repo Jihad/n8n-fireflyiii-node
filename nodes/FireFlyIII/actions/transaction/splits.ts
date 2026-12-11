@@ -2,7 +2,7 @@ import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workfl
 import { NodeOperationError } from 'n8n-workflow';
 
 import type { ShowFor } from '../../helpers/descriptions';
-import { asRecordId } from '../../helpers/locators';
+import { asEnteredId } from '../../helpers/locators';
 import { asRows, describe, isPlainObject, readJsonList, readString } from '../../helpers/params';
 import { toAmount, toList } from '../../helpers/values';
 
@@ -98,7 +98,7 @@ function normalizeJsonSplit(
 			throw fail(
 				context,
 				itemIndex,
-				`"${key}" in split ${position} must be a number such as 12.50, but got ${describe(value)}`,
+				`'${key}' in split ${position} must be a number such as 12.50, but got ${describe(value)}`,
 			);
 		}
 		normalized[key] = amount;
@@ -149,7 +149,7 @@ export function asSplitId(
 	value: unknown,
 	itemIndex: number,
 ): string | undefined {
-	return asRecordId(context, value, itemIndex, 'Split');
+	return asEnteredId(context, value, itemIndex, 'Split ID');
 }
 
 export function splitIdProperty(
@@ -171,6 +171,6 @@ export function splitIdProperty(
 /** Reads the required Split ID parameter. */
 export function readSplitId(context: IExecuteFunctions, itemIndex: number): string {
 	const id = asSplitId(context, context.getNodeParameter('splitId', itemIndex, ''), itemIndex);
-	if (id === undefined) throw fail(context, itemIndex, 'Split ID is required');
+	if (id === undefined) throw fail(context, itemIndex, "'Split ID' is required");
 	return id;
 }

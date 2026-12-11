@@ -243,7 +243,7 @@ describe.each(servers)('Currency on Firefly III $version', (server) => {
 					currencyCode: code('T4H'),
 					updateFields: { primary: false },
 				});
-				expect(failure.message).toBe('Primary can only be turned on');
+				expect(failure.message).toBe("'Primary' can only be turned on");
 			} finally {
 				await restoreEuro();
 			}

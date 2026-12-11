@@ -391,7 +391,7 @@ describe('Trigger: what stops an activation', () => {
 		const run = await runHook(setup({}), 'create');
 		expect(run.error).toMatchObject({
 			name: 'NodeOperationError',
-			message: 'Events is required',
+			message: "'Events' is required",
 		});
 		expect(sent()).toEqual([]);
 	});
@@ -436,7 +436,7 @@ describe('Trigger: what stops an activation', () => {
 		);
 		const run = await runHook(setup(), 'create');
 		expect(run.error?.message).toBe(
-			'Firefly III rejected the data: url: The URL must point to a valid IP address.',
+			"Firefly III rejected the data: 'url': The URL must point to a valid IP address.",
 		);
 		expect(run.staticDataChanged).toBe(false);
 	});

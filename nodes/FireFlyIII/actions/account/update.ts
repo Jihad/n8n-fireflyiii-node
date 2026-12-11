@@ -50,7 +50,7 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 		{ clearEmpty: true },
 	);
 	if (Object.keys(body).length === 0) {
-		throw new NodeOperationError(this.getNode(), 'Add at least one field to Update Fields', {
+		throw new NodeOperationError(this.getNode(), "Add at least one field to 'Update Fields'", {
 			itemIndex,
 			description: 'Nothing was sent to Firefly III, because there is nothing to change.',
 		});

@@ -302,7 +302,7 @@ describe.each(servers)('Bill on Firefly III $version', (server) => {
 		it('refuses to empty what Firefly III cannot clear', async () => {
 			const id = await created(rent({ additionalFields: { endDate: '2027-01-15T00:00:00' } }));
 			const error = await refused(update(id, { endDate: '' }));
-			expect(error.message).toBe('End Date cannot be empty');
+			expect(error.message).toBe("'End Date' cannot be empty");
 			// What the server would have answered to the null the node did not send.
 			const direct = await firefly.api('PUT', `bills/${id}`, { end_date: null });
 			expect(direct.status).toBe(422);

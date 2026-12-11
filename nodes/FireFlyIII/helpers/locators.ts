@@ -1,7 +1,8 @@
 import type { IDisplayOptions, IExecuteFunctions, INodeProperties } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
-import { describe, isEmpty, isPlainObject } from './params';
+import { describe, isEmpty, isPlainObject, quoted } from './params';
+import type { Label } from './params';
 
 const NUMERIC_ID = /^\d+$/;
 
@@ -107,19 +108,23 @@ export interface RecordReference {
 }
 
 function required(context: IExecuteFunctions, itemIndex: number, label: string) {
-	return new NodeOperationError(context.getNode(), `${label} is required`, {
+	return new NodeOperationError(context.getNode(), `${quoted(label)} is required`, {
 		itemIndex,
 		description: `Choose the ${label.toLowerCase()} from the list or enter it.`,
 	});
 }
 
-function notAnId(context: IExecuteFunctions, itemIndex: number, label: string, value: string) {
+/** `subject` is what must be an ID: the ID in a picker, or a parameter that takes the ID as text. */
+function notAnId(context: IExecuteFunctions, itemIndex: number, subject: string, value: string) {
 	return new NodeOperationError(
 		context.getNode(),
-		`${label} ID must be a whole number, but got "${value}"`,
+		`${subject} must be a whole number, but got "${value}"`,
 		{ itemIndex },
 	);
 }
+
+/** A picker is named after its record, such as Account, so its error speaks of the ID in it. */
+const idIn = (label: Label) => `The ID in ${quoted(label)}`;
 
 /**
  * Reads what a picker holds: the mode the user chose and the value. A bare
@@ -132,7 +137,7 @@ export function asLocator(
 	context: IExecuteFunctions,
 	raw: unknown,
 	itemIndex: number,
-	label: string,
+	label: Label,
 ): LocatorValue {
 	const picked = isPlainObject(raw) && ('__rl' in raw || ('mode' in raw && 'value' in raw));
 	const mode = picked && typeof raw.mode === 'string' ? raw.mode : 'id';
@@ -144,7 +149,7 @@ export function asLocator(
 	// An expression that yields a whole record instead of its ID, for example.
 	throw new NodeOperationError(
 		context.getNode(),
-		`${label} must be an ID or a name, but got ${describe(value)}`,
+		`${quoted(label)} must be an ID or a name, but got ${describe(value)}`,
 		{ itemIndex },
 	);
 }
@@ -164,11 +169,28 @@ export function asRecordId(
 	context: IExecuteFunctions,
 	raw: unknown,
 	itemIndex: number,
-	label: string,
+	label: Label,
 ): string | undefined {
 	const { value } = asLocator(context, raw, itemIndex, label);
 	if (value === '') return undefined;
-	if (!NUMERIC_ID.test(value)) throw notAnId(context, itemIndex, label, value);
+	if (!NUMERIC_ID.test(value)) throw notAnId(context, itemIndex, idIn(label), value);
+	return value;
+}
+
+/**
+ * The numeric Firefly III ID in a parameter that takes it as text, where there
+ * is no list to pick from. `label` is the whole name of the parameter, such as
+ * "Split ID". `undefined` when it is empty.
+ */
+export function asEnteredId(
+	context: IExecuteFunctions,
+	raw: unknown,
+	itemIndex: number,
+	label: Label,
+): string | undefined {
+	const { value } = asLocator(context, raw, itemIndex, label);
+	if (value === '') return undefined;
+	if (!NUMERIC_ID.test(value)) throw notAnId(context, itemIndex, quoted(label), value);
 	return value;
 }
 
@@ -197,7 +219,7 @@ export function asRecordReference(
 	const { mode, value } = asLocator(context, raw, itemIndex, label);
 	if (value === '') return undefined;
 	if (mode === 'name') return { name: value };
-	if (!NUMERIC_ID.test(value)) throw notAnId(context, itemIndex, label, value);
+	if (!NUMERIC_ID.test(value)) throw notAnId(context, itemIndex, idIn(label), value);
 	return { id: value };
 }
 
@@ -209,7 +231,7 @@ export function asLocatorText(
 	context: IExecuteFunctions,
 	raw: unknown,
 	itemIndex: number,
-	label: string,
+	label: Label,
 ): string | undefined {
 	const { value } = asLocator(context, raw, itemIndex, label);
 	return value === '' ? undefined : value;

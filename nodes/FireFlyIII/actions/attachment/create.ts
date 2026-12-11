@@ -10,6 +10,7 @@ import {
 	describe,
 	isEmpty,
 	isPlainObject,
+	quoted,
 	readCollection,
 	readOption,
 } from '../../helpers/params';
@@ -167,11 +168,11 @@ function asSplit(
 	if (typeof text === 'string' && /^\d+$/.test(text.trim())) return text.trim();
 	throw new NodeOperationError(
 		context.getNode(),
-		`${SPLIT_LABEL} must be a whole number, but got ${describe(value)}`,
+		`${quoted(SPLIT_LABEL)} must be a whole number, but got ${describe(value)}`,
 		{
 			itemIndex,
 			description:
-				'A split ID is the transaction_journal_id of a split, as Get returns it for the transaction.',
+				"A split ID is the 'transaction_journal_id' of a split, as Get returns it for the transaction.",
 		},
 	);
 }
@@ -256,10 +257,10 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 	body.filename ??= file.fileName;
 	if (body.filename === undefined) {
 		// Firefly III answers 422 to a record without a file name.
-		throw new NodeOperationError(this.getNode(), 'File Name is required', {
+		throw new NodeOperationError(this.getNode(), "'File Name' is required", {
 			itemIndex,
 			description:
-				'The file in the input has no name. Add File Name to Additional Fields. Nothing was sent.',
+				"The file in the input has no name. Add 'File Name' to 'Additional Fields'. Nothing was sent.",
 		});
 	}
 

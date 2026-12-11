@@ -495,7 +495,7 @@ describe('create', () => {
 	});
 
 	it.each<[string, IDataObject, string]>([
-		['no event', { events: [] }, 'Events is required'],
+		['no event', { events: [] }, "'Events' is required"],
 		[
 			'Any Event next to another',
 			{ events: ['ANY', 'STORE_BUDGET'] },
@@ -519,17 +519,17 @@ describe('create', () => {
 		[
 			'an event Firefly III does not have',
 			{ events: ['STORE_TRANSACTION', 'store_transaction'] },
-			'Events must be chosen from the list, but got "store_transaction"',
+			'\'Events\' must be chosen from the list, but got "store_transaction"',
 		],
 		[
 			'the number of an event',
 			{ events: [100] },
-			'Events must be chosen from the list, but got "100"',
+			'\'Events\' must be chosen from the list, but got "100"',
 		],
 		[
 			'a payload that is not offered',
 			{ events: ['STORE_TRANSACTION'], payload: 'TRANSACTIONS' },
-			'Payload must be one of RELEVANT, ACCOUNTS, NONE, but got "TRANSACTIONS"',
+			'\'Payload\' must be one of RELEVANT, ACCOUNTS, NONE, but got "TRANSACTIONS"',
 		],
 	])('refuses %s before any request', async (_name, wrong, message) => {
 		const { context, requests } = fakeHook({ parameters: wrong, reply: serving() });
@@ -583,7 +583,7 @@ describe('create', () => {
 		});
 		const error = await failure(create.call(context));
 		expect(error.message).toBe(
-			'Firefly III rejected the data: url: The URL must point to a valid IP address.',
+			"Firefly III rejected the data: 'url': The URL must point to a valid IP address.",
 		);
 	});
 
@@ -1138,7 +1138,7 @@ describe('receiving a message', () => {
 		const genuine = fakeWebhook(delivery(messages.transactionStored, wrong));
 		const error = await failure(receive.call(genuine.context));
 		expect(error.message).toBe(
-			'Max Signature Age must be a number of seconds, 0 or more, but got "soon"',
+			'\'Max Signature Age\' must be a number of seconds, 0 or more, but got "soon"',
 		);
 	});
 
@@ -1146,22 +1146,22 @@ describe('receiving a message', () => {
 		[
 			'a negative age',
 			{ maxSignatureAge: -1 },
-			'Max Signature Age must be a number of seconds, 0 or more, but got "-1"',
+			'\'Max Signature Age\' must be a number of seconds, 0 or more, but got "-1"',
 		],
 		[
 			'an unknown output',
 			{ output: 'xml' },
-			'Output must be one of simplified, raw, but got "xml"',
+			'\'Output\' must be one of simplified, raw, but got "xml"',
 		],
 		[
 			'a switch that is no switch',
 			{ splitOut: 'yes' },
-			'Split Out Splits must be true or false, but got "yes"',
+			'\'Split Out Splits\' must be true or false, but got "yes"',
 		],
 		[
 			'a switch that is a number',
 			{ splitOut: 1 },
-			'Split Out Splits must be true or false, but got "1"',
+			'\'Split Out Splits\' must be true or false, but got "1"',
 		],
 	])('refuses %s', async (_name, options, message) => {
 		const { context } = fakeWebhook(

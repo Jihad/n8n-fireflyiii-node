@@ -145,7 +145,7 @@ describe.each(servers)('Object Group on Firefly III $version', (server) => {
 		it('refuses to empty the title, which Firefly III cannot do', async () => {
 			const { id } = await created('Grp keeps its title');
 			const error = await refused(update(id, { title: '' }));
-			expect(error.message).toBe('Title cannot be empty');
+			expect(error.message).toBe("'Title' cannot be empty");
 			// What the server would have answered to the null the node did not send.
 			const direct = await firefly.api('PUT', `object-groups/${id}`, { title: null });
 			expect(direct.status).toBe(422);

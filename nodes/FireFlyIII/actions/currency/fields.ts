@@ -146,12 +146,12 @@ export function checkPrimary(
 			{
 				itemIndex,
 				description:
-					'Firefly III would enable it without saying so. Turn Enabled on, or leave Primary out.',
+					"Firefly III would enable it without saying so. Turn 'Enabled' on, or leave 'Primary' out.",
 			},
 		);
 	}
 	if (onUpdate && body.default === false) {
-		throw new NodeOperationError(context.getNode(), 'Primary can only be turned on', {
+		throw new NodeOperationError(context.getNode(), "'Primary' can only be turned on", {
 			itemIndex,
 			description:
 				'Firefly III always has a primary currency, and ignores a request to make a currency stop being it. Make another currency the primary one instead.',

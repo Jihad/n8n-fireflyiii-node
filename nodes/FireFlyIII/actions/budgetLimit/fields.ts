@@ -3,7 +3,7 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import type { ShowFor } from '../../helpers/descriptions';
 import type { Field } from '../../helpers/fields';
-import { asRecordId, readRecordId, recordLocator } from '../../helpers/locators';
+import { asEnteredId, readRecordId, recordLocator } from '../../helpers/locators';
 
 /**
  * The fields of a budget limit, each declared once: the parameter the user
@@ -123,9 +123,9 @@ export function limitsPath(context: IExecuteFunctions, itemIndex: number): strin
 export function limitPath(context: IExecuteFunctions, itemIndex: number): string[] {
 	const path = limitsPath(context, itemIndex);
 	const raw: unknown = context.getNodeParameter('budgetLimitId', itemIndex, '');
-	const limit = asRecordId(context, raw, itemIndex, 'Budget Limit');
+	const limit = asEnteredId(context, raw, itemIndex, 'Budget Limit ID');
 	if (limit === undefined) {
-		throw new NodeOperationError(context.getNode(), 'Budget Limit ID is required', { itemIndex });
+		throw new NodeOperationError(context.getNode(), "'Budget Limit ID' is required", { itemIndex });
 	}
 	return [...path, limit];
 }

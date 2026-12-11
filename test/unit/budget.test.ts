@@ -345,10 +345,10 @@ describe('Budget: Create', () => {
 	// Without a type both servers drop the rest and answer 200; with one they
 	// answer 422 unless they get the amount and the period.
 	it.each([
-		[{ name: '  ' }, 'Name is required'],
+		[{ name: '  ' }, "'Name' is required"],
 		[
 			{ name: 'A', additionalFields: { autoBudgetAmount: '50' } },
-			'Auto-Budget Type is required with Auto-Budget Amount',
+			"'Auto-Budget Type' is required with 'Auto-Budget Amount'",
 		],
 		[
 			{
@@ -359,35 +359,35 @@ describe('Budget: Create', () => {
 					autoBudgetCurrency: picked('EUR', 'code'),
 				},
 			},
-			'Auto-Budget Type is required with Auto-Budget Amount, Auto-Budget Currency and Auto-Budget Period',
+			"'Auto-Budget Type' is required with 'Auto-Budget Amount', 'Auto-Budget Currency' and 'Auto-Budget Period'",
 		],
 		[
 			{ name: 'A', additionalFields: { autoBudgetType: 'reset' } },
-			'Auto-Budget Amount and Auto-Budget Period must be set with Auto-Budget Type',
+			"'Auto-Budget Amount' and 'Auto-Budget Period' must be set with 'Auto-Budget Type'",
 		],
 		[
 			{ name: 'A', additionalFields: { autoBudgetType: 'reset', autoBudgetAmount: '50' } },
-			'Auto-Budget Period must be set with Auto-Budget Type',
+			"'Auto-Budget Period' must be set with 'Auto-Budget Type'",
 		],
 		[
 			{ name: 'A', additionalFields: { autoBudgetType: 'adjusted', autoBudgetPeriod: 'daily' } },
-			'Auto-Budget Amount must be set with Auto-Budget Type',
+			"'Auto-Budget Amount' must be set with 'Auto-Budget Type'",
 		],
 		[
 			{ name: 'A', additionalFields: { autoBudgetType: 'none', autoBudgetAmount: '50' } },
-			'Auto-Budget Amount cannot be set when Auto-Budget Type is None',
+			"'Auto-Budget Amount' cannot be set when 'Auto-Budget Type' is None",
 		],
 		[
 			{ name: 'A', additionalFields: { autoBudgetType: 'bogus' } },
-			'Auto-Budget Type must be one of adjusted, none, reset, rollover, but got "bogus"',
+			'\'Auto-Budget Type\' must be one of adjusted, none, reset, rollover, but got "bogus"',
 		],
 		[
 			{ name: 'A', additionalFields: { autoBudgetPeriod: 'half-year' } },
-			'Auto-Budget Period must be one of daily, half_year, monthly, quarterly, weekly, yearly, but got "half-year"',
+			'\'Auto-Budget Period\' must be one of daily, half_year, monthly, quarterly, weekly, yearly, but got "half-year"',
 		],
 		[
 			{ name: 'A', additionalFields: { autoBudgetAmount: 'a lot' } },
-			'Auto-Budget Amount must be a number such as 12.50, but got "a lot"',
+			'\'Auto-Budget Amount\' must be a number such as 12.50, but got "a lot"',
 		],
 	])('refuses %j before anything is sent', async (given, message) => {
 		expect(await refusal({ parameters: params('create', given) })).toBe(message);
@@ -447,14 +447,17 @@ describe('Budget: Get', () => {
 
 	// With one date both servers report nothing and answer 200.
 	it.each([
-		[{ startDate: '2026-03-01' }, 'Start Date and End Date must be set together'],
-		[{ endDate: '2026-03-31' }, 'Start Date and End Date must be set together'],
-		[{ startDate: '2026-03-31', endDate: '2026-03-01' }, 'Start Date must not be after End Date'],
-		[{ startDate: 5, endDate: '2026-03-31' }, 'Start Date must be a date, but got "5"'],
+		[{ startDate: '2026-03-01' }, "'Start Date' and 'End Date' must be set together"],
+		[{ endDate: '2026-03-31' }, "'Start Date' and 'End Date' must be set together"],
+		[
+			{ startDate: '2026-03-31', endDate: '2026-03-01' },
+			"'Start Date' must not be after 'End Date'",
+		],
+		[{ startDate: 5, endDate: '2026-03-31' }, '\'Start Date\' must be a date, but got "5"'],
 		// Sent as it is, both servers answer 200 and report nothing spent.
 		[
 			{ startDate: 'last month', endDate: '2026-03-31' },
-			'Start Date must be a date, but got "last month"',
+			'\'Start Date\' must be a date, but got "last month"',
 		],
 	])('refuses the dates %j', async (options, message) => {
 		for (const operation of ['get', 'getAll']) {
@@ -563,7 +566,7 @@ describe('Budget: Update', () => {
 	])('refuses an empty %s, which Firefly III cannot clear', async (name, label) => {
 		const empty = name === 'autoBudgetCurrency' ? picked('') : '';
 		const parameters = update({ notes: 'x', [name]: empty });
-		expect(await refusal({ parameters })).toBe(`${label} cannot be empty`);
+		expect(await refusal({ parameters })).toBe(`'${label}' cannot be empty`);
 	});
 
 	it('sends a whole auto-budget as it is, without reading the budget', async () => {
@@ -630,7 +633,7 @@ describe('Budget: Update', () => {
 			reply: () => ({ body: { data: groceries } }),
 		});
 		expect(message).toBe(
-			'Auto-Budget Type, Auto-Budget Amount and Auto-Budget Period must be set together',
+			"'Auto-Budget Type', 'Auto-Budget Amount' and 'Auto-Budget Period' must be set together",
 		);
 		expect(sent).toEqual(['GET']);
 	});
@@ -656,12 +659,12 @@ describe('Budget: Update', () => {
 	});
 
 	it.each([
-		[{}, 'Add at least one field to Update Fields'],
-		[{ updateFields: {} }, 'Add at least one field to Update Fields'],
-		[{ updateFields: { order: 2 } }, 'Add at least one field to Update Fields'],
+		[{}, "Add at least one field to 'Update Fields'"],
+		[{ updateFields: {} }, "Add at least one field to 'Update Fields'"],
+		[{ updateFields: { order: 2 } }, "Add at least one field to 'Update Fields'"],
 		[
 			{ updateFields: { autoBudgetType: 'none', autoBudgetPeriod: 'monthly' } },
-			'Auto-Budget Period cannot be set when Auto-Budget Type is None',
+			"'Auto-Budget Period' cannot be set when 'Auto-Budget Type' is None",
 		],
 		[
 			{
@@ -671,15 +674,15 @@ describe('Budget: Update', () => {
 					autoBudgetCurrency: picked('EUR', 'code'),
 				},
 			},
-			'Auto-Budget Amount and Auto-Budget Currency cannot be set when Auto-Budget Type is None',
+			"'Auto-Budget Amount' and 'Auto-Budget Currency' cannot be set when 'Auto-Budget Type' is None",
 		],
 		[
 			{ updateFields: { autoBudgetPeriod: 'half-year' } },
-			'Auto-Budget Period must be one of daily, half_year, monthly, quarterly, weekly, yearly, but got "half-year"',
+			'\'Auto-Budget Period\' must be one of daily, half_year, monthly, quarterly, weekly, yearly, but got "half-year"',
 		],
 		[
 			{ updateFields: { autoBudgetAmount: 'a lot' } },
-			'Auto-Budget Amount must be a number such as 12.50, but got "a lot"',
+			'\'Auto-Budget Amount\' must be a number such as 12.50, but got "a lot"',
 		],
 	])('refuses %j before anything is sent', async (given, message) => {
 		const parameters = params('update', { budgetId: picked('4'), ...given });
@@ -726,7 +729,7 @@ describe('Budget: every operation', () => {
 		const message = await refusal({
 			parameters: params(operation, { ...given, options: { traceId: 'abc' } }),
 		});
-		expect(message).toBe('Trace ID must be a UUID, but got "abc"');
+		expect(message).toBe('\'Trace ID\' must be a UUID, but got "abc"');
 	});
 
 	const withBudget = minimal.filter(([, given]) => 'budgetId' in given);
@@ -742,7 +745,7 @@ describe('Budget: every operation', () => {
 			'../accounts/1',
 		]) {
 			const message = await refusal({ parameters: params(operation, { ...given, budgetId }) });
-			expect(message).toBe('Budget ID must be a whole number, but got "../accounts/1"');
+			expect(message).toBe('The ID in \'Budget\' must be a whole number, but got "../accounts/1"');
 		}
 	});
 
@@ -750,6 +753,6 @@ describe('Budget: every operation', () => {
 		const message = await refusal({
 			parameters: params(operation, { ...given, budgetId: picked('') }),
 		});
-		expect(message).toBe('Budget is required');
+		expect(message).toBe("'Budget' is required");
 	});
 });

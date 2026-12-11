@@ -69,7 +69,7 @@ describe('a request with the access token credential', () => {
 		});
 		expect(run.error).toMatchObject({
 			name: 'NodeOperationError',
-			message: 'The Base URL in the Firefly III credential is missing or invalid',
+			message: "The 'Base URL' in the Firefly III credential is missing or invalid",
 			itemIndex: 0,
 		});
 	});
@@ -238,7 +238,7 @@ describe('replies that are not what the API promises', () => {
 		expect(error).toEqual({
 			name: 'NodeApiError',
 			message:
-				'Firefly III rejected the data: transactions.0.amount: The amount must be greater than zero.; transactions.0.date: The date is required. The date is not valid.',
+				"Firefly III rejected the data: 'transactions.0.amount': The amount must be greater than zero.; 'transactions.0.date': The date is required. The date is not valid.",
 			description: 'The given data was invalid.',
 			httpCode: '422',
 			itemIndex: 2,
@@ -475,7 +475,7 @@ describe('a request for a file', () => {
 		});
 		expect(error).toEqual({
 			name: 'NodeApiError',
-			message: 'Firefly III rejected the data: start: The start must be a date before end.',
+			message: "Firefly III rejected the data: 'start': The start must be a date before end.",
 			description: 'The start must be a date before end.',
 			httpCode: '422',
 			itemIndex: 2,
@@ -654,7 +654,7 @@ describe('a failing item in a workflow', () => {
 		const run = await runWorkflow({ ...setup(cron), items });
 		expect(run.error).toMatchObject({
 			name: 'NodeApiError',
-			message: 'Firefly III rejected the data: date: Not a date.',
+			message: "Firefly III rejected the data: 'date': Not a date.",
 			itemIndex: 1,
 		});
 		expect(run.outputs).toEqual([]);
@@ -667,7 +667,7 @@ describe('a failing item in a workflow', () => {
 		expect(run.outputs).toHaveLength(2);
 		expect(run.outputs[0].map((item) => item.json)).toEqual([{ ran: 'first' }, { ran: 'third' }]);
 		expect(run.outputs[1].map((item) => item.json)).toEqual([
-			{ token: 'bad', keep: 2, error: 'Firefly III rejected the data: date: Not a date.' },
+			{ token: 'bad', keep: 2, error: "Firefly III rejected the data: 'date': Not a date." },
 		]);
 		expect(run.outputs[1][0].pairedItem).toMatchObject({ item: 1 });
 	});
@@ -678,7 +678,7 @@ describe('a failing item in a workflow', () => {
 		expect(run.error).toBeUndefined();
 		expect(run.outputs[0].map((item) => item.json)).toEqual([
 			{ ran: 'first' },
-			{ error: 'Firefly III rejected the data: date: Not a date.' },
+			{ error: "Firefly III rejected the data: 'date': Not a date." },
 			{ ran: 'third' },
 		]);
 	});

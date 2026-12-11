@@ -548,7 +548,7 @@ describe.each(servers)('Piggy Bank on Firefly III $version', (server) => {
 			const savings = await account();
 			const id = await created({ name: 'Pig keeps its name', accounts: accountsOf([savings]) });
 			const error = await refused(update(id, { name: '' }));
-			expect(error.message).toBe('Name cannot be empty');
+			expect(error.message).toBe("'Name' cannot be empty");
 			// What the server would have answered to the null the node did not send.
 			const direct = await firefly.api('PUT', `piggy-banks/${id}`, {
 				name: null,

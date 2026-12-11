@@ -2,7 +2,7 @@ import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workfl
 import { NodeOperationError } from 'n8n-workflow';
 
 import { listProperties, outputProperties, traceIdOption } from '../../helpers/descriptions';
-import { asRecordId, readLocatorText, readRecordId, recordLocator } from '../../helpers/locators';
+import { asEnteredId, readLocatorText, readRecordId, recordLocator } from '../../helpers/locators';
 import {
 	asBoolean,
 	asOption,
@@ -215,8 +215,8 @@ async function listPath(
 			return ['budgets', id('budgetId', 'Budget'), 'transactions'];
 		case 'budgetLimit': {
 			const raw: unknown = context.getNodeParameter('budgetLimitId', itemIndex, '');
-			const limit = asRecordId(context, raw, itemIndex, 'Budget Limit');
-			if (limit === undefined) throw fail(context, itemIndex, 'Budget Limit ID is required');
+			const limit = asEnteredId(context, raw, itemIndex, 'Budget Limit ID');
+			if (limit === undefined) throw fail(context, itemIndex, "'Budget Limit ID' is required");
 			return ['budgets', id('budgetId', 'Budget'), 'limits', limit, 'transactions'];
 		}
 		case 'category':

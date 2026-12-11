@@ -95,14 +95,14 @@ export function readEvents(context: TriggerContext): TriggerEvent[] {
 		if (!isOneOf(EVENTS, entry)) {
 			throw fail(
 				context,
-				`Events must be chosen from the list, but got ${describe(entry)}`,
+				`'Events' must be chosen from the list, but got ${describe(entry)}`,
 				`From an expression, the values are ${EVENTS.join(', ')}.`,
 			);
 		}
 		if (!events.includes(entry)) events.push(entry);
 	}
 	if (events.length === 0) {
-		throw fail(context, 'Events is required', 'Choose at least one event to listen for.');
+		throw fail(context, "'Events' is required", 'Choose at least one event to listen for.');
 	}
 	if (events.includes(ANY_EVENT) && events.length > 1) {
 		throw fail(
@@ -124,7 +124,7 @@ export function readPayload(context: TriggerContext, events: TriggerEvent[]): Tr
 	if (!isOneOf(PAYLOADS, payload)) {
 		throw fail(
 			context,
-			`Payload must be one of ${PAYLOADS.join(', ')}, but got ${describe(payload)}`,
+			`'Payload' must be one of ${PAYLOADS.join(', ')}, but got ${describe(payload)}`,
 		);
 	}
 	if (payload === 'ACCOUNTS') {
@@ -133,7 +133,7 @@ export function readPayload(context: TriggerContext, events: TriggerEvent[]): Tr
 			throw fail(
 				context,
 				`The payload Accounts of the Transaction cannot be combined with ${others.map(eventLabel).join(', ')}`,
-				'Only a transaction has accounts. Keep the transaction events only, or set Payload to The Record.',
+				"Only a transaction has accounts. Keep the transaction events only, or set 'Payload' to The Record.",
 			);
 		}
 	}
@@ -161,14 +161,17 @@ export function readOptions(context: TriggerContext): TriggerOptions {
 
 	const output = isEmpty(options.output) ? 'simplified' : options.output;
 	if (!isOneOf(OUTPUTS, output)) {
-		throw fail(context, `Output must be one of ${OUTPUTS.join(', ')}, but got ${describe(output)}`);
+		throw fail(
+			context,
+			`'Output' must be one of ${OUTPUTS.join(', ')}, but got ${describe(output)}`,
+		);
 	}
 
 	const splitOut = asSwitch(options.splitOut);
 	if (splitOut === undefined) {
 		throw fail(
 			context,
-			`Split Out Splits must be true or false, but got ${describe(options.splitOut)}`,
+			`'Split Out Splits' must be true or false, but got ${describe(options.splitOut)}`,
 		);
 	}
 
@@ -180,7 +183,7 @@ export function readOptions(context: TriggerContext): TriggerOptions {
 	if (typeof age !== 'number' || !Number.isFinite(age) || age < 0) {
 		throw fail(
 			context,
-			`Max Signature Age must be a number of seconds, 0 or more, but got ${describe(options.maxSignatureAge)}`,
+			`'Max Signature Age' must be a number of seconds, 0 or more, but got ${describe(options.maxSignatureAge)}`,
 			'0 turns the check of the age off. The signature itself is always checked.',
 		);
 	}

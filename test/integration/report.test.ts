@@ -170,7 +170,7 @@ describe('Report: Export Data inside n8n', () => {
 				hasError: false,
 			});
 			expect(run.items?.[2]).toEqual({
-				json: { error: 'Trace ID must be a UUID, but got "x"' },
+				json: { error: '\'Trace ID\' must be a UUID, but got "x"' },
 				pairedItem: { item: 2 },
 				hasError: false,
 			});
@@ -267,7 +267,7 @@ describe('Report: Get Insight inside n8n', () => {
 			{ json: row, pairedItem: { item: 0 }, hasError: false },
 			{
 				json: {
-					error: 'Tag IDs must be IDs separated by commas, such as 1,4, but got "groceries"',
+					error: '\'Tag IDs\' must be IDs separated by commas, such as 1,4, but got "groceries"',
 				},
 				pairedItem: { item: 1 },
 				hasError: false,
@@ -282,7 +282,7 @@ describe('Report: Get Insight inside n8n', () => {
 		);
 		expect(run.error).toMatchObject({
 			name: 'NodeOperationError',
-			message: 'End Date is required',
+			message: "'End Date' is required",
 			itemIndex: 0,
 		});
 		expect(server.requests).toHaveLength(0);
@@ -423,7 +423,7 @@ describe('Report: Get Chart inside n8n', () => {
 		expect(run.items).toEqual([
 			{ json: set, pairedItem: { item: 0 }, hasError: false },
 			{
-				json: { error: 'Account IDs and Accounts to Include cannot be used together' },
+				json: { error: "'Account IDs' and 'Accounts to Include' cannot be used together" },
 				pairedItem: { item: 1 },
 				hasError: false,
 			},

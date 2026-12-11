@@ -244,17 +244,17 @@ describe('Bill: Create', () => {
 	});
 
 	it.each([
-		[{ name: ' ' }, 'Name is required'],
-		[{ amountMin: '' }, 'Minimum Amount is required'],
-		[{ amountMax: '' }, 'Maximum Amount is required'],
-		[{ date: '' }, 'Date is required'],
-		[{ repeatFreq: '' }, 'Repeats is required'],
+		[{ name: ' ' }, "'Name' is required"],
+		[{ amountMin: '' }, "'Minimum Amount' is required"],
+		[{ amountMax: '' }, "'Maximum Amount' is required"],
+		[{ date: '' }, "'Date' is required"],
+		[{ repeatFreq: '' }, "'Repeats' is required"],
 		[
 			{ repeatFreq: 'daily' },
-			'Repeats must be one of half-year, monthly, quarterly, weekly, yearly, but got "daily"',
+			'\'Repeats\' must be one of half-year, monthly, quarterly, weekly, yearly, but got "daily"',
 		],
-		[{ amountMin: 'cheap' }, 'Minimum Amount must be a number such as 12.50, but got "cheap"'],
-		[{ additionalFields: { skip: 1.5 } }, 'Skip must be a whole number, but got "1.5"'],
+		[{ amountMin: 'cheap' }, '\'Minimum Amount\' must be a number such as 12.50, but got "cheap"'],
+		[{ additionalFields: { skip: 1.5 } }, '\'Skip\' must be a whole number, but got "1.5"'],
 	])('refuses %j before anything is sent', async (given, message) => {
 		expect(await refusal({ parameters: params('create', { ...required, ...given }) })).toBe(
 			message,
@@ -305,7 +305,7 @@ describe('Bill: Get and Get Many', () => {
 				const message = await refusal({
 					parameters: params(operation, { billId: picked('3'), options }),
 				});
-				expect(message).toBe('Start Date and End Date must be set together');
+				expect(message).toBe("'Start Date' and 'End Date' must be set together");
 			}
 		},
 	);
@@ -318,7 +318,7 @@ describe('Bill: Get and Get Many', () => {
 				options: { startDate: 'last month', endDate: '2026-03-31' },
 			}),
 		});
-		expect(message).toBe('Start Date must be a date, but got "last month"');
+		expect(message).toBe('\'Start Date\' must be a date, but got "last month"');
 	});
 
 	it.each([['get'], ['getAll']])(
@@ -330,7 +330,7 @@ describe('Bill: Get and Get Many', () => {
 					options: { startDate: '2026-03-01', endDate: '2026-01-01' },
 				}),
 			});
-			expect(message).toBe('Start Date must not be after End Date');
+			expect(message).toBe("'Start Date' must not be after 'End Date'");
 		},
 	);
 
@@ -383,12 +383,12 @@ describe('Bill: Get and Get Many', () => {
 		const message = await refusal({
 			parameters: params('getAll', { billFilterBy: 'objectGroup', objectGroupId: picked('') }),
 		});
-		expect(message).toBe('Object Group is required');
+		expect(message).toBe("'Object Group' is required");
 	});
 
 	it('refuses a Filter By it does not know', async () => {
 		const message = await refusal({ parameters: params('getAll', { billFilterBy: 'account' }) });
-		expect(message).toBe('Filter By must be one of none, objectGroup, but got "account"');
+		expect(message).toBe('\'Filter By\' must be one of none, objectGroup, but got "account"');
 	});
 });
 
@@ -452,20 +452,20 @@ describe('Bill: Update', () => {
 
 	// The server answers 422 to null for these, or keeps the old value without saying so.
 	it.each([
-		[{ name: '' }, 'Name cannot be empty'],
-		[{ amountMin: '' }, 'Minimum Amount cannot be empty'],
-		[{ amountMax: '' }, 'Maximum Amount cannot be empty'],
-		[{ date: '' }, 'Date cannot be empty'],
-		[{ endDate: '' }, 'End Date cannot be empty'],
-		[{ extensionDate: '' }, 'Extension Date cannot be empty'],
-		[{ currency: picked('') }, 'Currency cannot be empty'],
+		[{ name: '' }, "'Name' cannot be empty"],
+		[{ amountMin: '' }, "'Minimum Amount' cannot be empty"],
+		[{ amountMax: '' }, "'Maximum Amount' cannot be empty"],
+		[{ date: '' }, "'Date' cannot be empty"],
+		[{ endDate: '' }, "'End Date' cannot be empty"],
+		[{ extensionDate: '' }, "'Extension Date' cannot be empty"],
+		[{ currency: picked('') }, "'Currency' cannot be empty"],
 	])('refuses to empty %j', async (updateFields, message) => {
 		expect(await refusal({ parameters: update(updateFields) })).toBe(message);
 	});
 
 	it.each([
-		[{}, 'Add at least one field to Update Fields'],
-		[{ repeatFreq: 'daily' }, expect.stringContaining('Repeats must be one of')],
+		[{}, "Add at least one field to 'Update Fields'"],
+		[{ repeatFreq: 'daily' }, expect.stringContaining("'Repeats' must be one of")],
 	])('refuses %j before anything is sent', async (updateFields, message) => {
 		expect(await refusal({ parameters: update(updateFields) })).toEqual(message);
 	});
@@ -505,7 +505,7 @@ describe('Bill: every operation', () => {
 		const message = await refusal({
 			parameters: params(operation, { ...given, options: { traceId: 'abc' } }),
 		});
-		expect(message).toBe('Trace ID must be a UUID, but got "abc"');
+		expect(message).toBe('\'Trace ID\' must be a UUID, but got "abc"');
 	});
 
 	const withBill = minimal.filter(([, given]) => 'billId' in given);
@@ -516,12 +516,12 @@ describe('Bill: every operation', () => {
 			const path = await refusal({
 				parameters: params(operation, { ...given, billId: picked('../budgets/1', 'id') }),
 			});
-			expect(path).toBe('Bill ID must be a whole number, but got "../budgets/1"');
+			expect(path).toBe('The ID in \'Bill\' must be a whole number, but got "../budgets/1"');
 
 			const empty = await refusal({
 				parameters: params(operation, { ...given, billId: picked('') }),
 			});
-			expect(empty).toBe('Bill is required');
+			expect(empty).toBe("'Bill' is required");
 		},
 	);
 });

@@ -296,12 +296,12 @@ describe('Budget Limit: Create', () => {
 	});
 
 	it.each([
-		[{ budgetId: picked('') }, 'Budget is required'],
-		[{ amount: '' }, 'Amount is required'],
-		[{ startDate: '' }, 'Start Date is required'],
-		[{ endDate: '  ' }, 'End Date is required'],
-		[{ amount: 'a lot' }, 'Amount must be a number such as 12.50, but got "a lot"'],
-		[{ startDate: 5 }, 'Start Date must be a date, but got "5"'],
+		[{ budgetId: picked('') }, "'Budget' is required"],
+		[{ amount: '' }, "'Amount' is required"],
+		[{ startDate: '' }, "'Start Date' is required"],
+		[{ endDate: '  ' }, "'End Date' is required"],
+		[{ amount: 'a lot' }, '\'Amount\' must be a number such as 12.50, but got "a lot"'],
+		[{ startDate: 5 }, '\'Start Date\' must be a date, but got "5"'],
 	])('refuses %j before anything is sent', async (given, message) => {
 		expect(await refusal({ parameters: create(given) })).toBe(message);
 	});
@@ -433,16 +433,16 @@ describe('Budget Limit: Get Many', () => {
 	});
 
 	it.each([
-		[{ budgetLimitFilterBy: 'budget' }, 'Budget is required'],
+		[{ budgetLimitFilterBy: 'budget' }, "'Budget' is required"],
 		[
 			{ budgetLimitFilterBy: 'account' },
-			'Filter By must be one of budget, none, but got "account"',
+			'\'Filter By\' must be one of budget, none, but got "account"',
 		],
 		[
 			{ filters: { startDate: '2026-03-31', endDate: '2026-03-01' } },
-			'Start Date must not be after End Date',
+			"'Start Date' must not be after 'End Date'",
 		],
-		[{ filters: { endDate: 5 } }, 'End Date must be a date, but got "5"'],
+		[{ filters: { endDate: 5 } }, '\'End Date\' must be a date, but got "5"'],
 	])('refuses %j before anything is sent', async (given, message) => {
 		expect(await refusal({ parameters: many(given) })).toBe(message);
 	});
@@ -501,7 +501,7 @@ describe('Budget Limit: Update', () => {
 	])('refuses an empty %s, which Firefly III cannot clear', async (name, label) => {
 		const empty = name === 'currency' ? picked('') : '';
 		const parameters = update({ notes: 'x', [name]: empty });
-		expect(await refusal({ parameters })).toBe(`${label} cannot be empty`);
+		expect(await refusal({ parameters })).toBe(`'${label}' cannot be empty`);
 	});
 
 	// Given one date that crosses the other, both servers store it, answer 500
@@ -533,7 +533,7 @@ describe('Budget Limit: Update', () => {
 			parameters: update({ ...updateFields, amount: '5' }),
 			reply: () => ({ body: { data: march } }),
 		});
-		expect(message).toBe('Start Date must not be after End Date');
+		expect(message).toBe("'Start Date' must not be after 'End Date'");
 		expect(description).toBe(`The limit would ${period}. Nothing was changed.`);
 		expect(sent).toEqual(['GET']);
 	});
@@ -554,7 +554,7 @@ describe('Budget Limit: Update', () => {
 			parameters: update({ startDate: '2026-04-01' }),
 			reply: () => ({ body: { data: elsewhere } }),
 		});
-		expect(message).toBe('Start Date must not be after End Date');
+		expect(message).toBe("'Start Date' must not be after 'End Date'");
 	});
 
 	it('sends the trace ID with the lookup as well', async () => {
@@ -570,19 +570,19 @@ describe('Budget Limit: Update', () => {
 	});
 
 	it.each([
-		[{}, 'Add at least one field to Update Fields'],
-		[{ updateFields: {} }, 'Add at least one field to Update Fields'],
+		[{}, "Add at least one field to 'Update Fields'"],
+		[{ updateFields: {} }, "Add at least one field to 'Update Fields'"],
 		// A limit cannot be moved: the server ignores a budget in the body.
-		[{ updateFields: { budgetId: picked('4') } }, 'Add at least one field to Update Fields'],
+		[{ updateFields: { budgetId: picked('4') } }, "Add at least one field to 'Update Fields'"],
 		[
 			{ updateFields: { startDate: '2026-04-10', endDate: '2026-04-01' } },
-			'Start Date must not be after End Date',
+			"'Start Date' must not be after 'End Date'",
 		],
 		[
 			{ updateFields: { amount: 'a lot' } },
-			'Amount must be a number such as 12.50, but got "a lot"',
+			'\'Amount\' must be a number such as 12.50, but got "a lot"',
 		],
-		[{ updateFields: { endDate: 5 } }, 'End Date must be a date, but got "5"'],
+		[{ updateFields: { endDate: 5 } }, '\'End Date\' must be a date, but got "5"'],
 	])('refuses %j before anything is sent', async (given, message) => {
 		expect(await refusal({ parameters: params('update', { ...limit, ...given }) })).toBe(message);
 	});
@@ -629,7 +629,7 @@ describe('Budget Limit: every operation', () => {
 		const message = await refusal({
 			parameters: params(operation, { ...given, options: { traceId: 'abc' } }),
 		});
-		expect(message).toBe('Trace ID must be a UUID, but got "abc"');
+		expect(message).toBe('\'Trace ID\' must be a UUID, but got "abc"');
 	});
 
 	const withBudget = minimal.filter(([, given]) => 'budgetId' in given);
@@ -652,7 +652,7 @@ describe('Budget Limit: every operation', () => {
 			'../accounts/1',
 		]) {
 			const message = await refusal({ parameters: params(operation, { ...given, budgetId }) });
-			expect(message).toBe('Budget ID must be a whole number, but got "../accounts/1"');
+			expect(message).toBe('The ID in \'Budget\' must be a whole number, but got "../accounts/1"');
 		}
 	});
 
@@ -660,14 +660,14 @@ describe('Budget Limit: every operation', () => {
 		const message = await refusal({
 			parameters: params(operation, { ...given, budgetId: picked('') }),
 		});
-		expect(message).toBe('Budget is required');
+		expect(message).toBe("'Budget' is required");
 	});
 
 	it.each(withLimit)('%s refuses a limit ID that is a path', async (operation, given) => {
 		const message = await refusal({
 			parameters: params(operation, { ...given, budgetLimitId: '9/transactions' }),
 		});
-		expect(message).toBe('Budget Limit ID must be a whole number, but got "9/transactions"');
+		expect(message).toBe('\'Budget Limit ID\' must be a whole number, but got "9/transactions"');
 	});
 
 	it.each(withLimit)('%s requires the limit', async (operation, given) => {
@@ -675,7 +675,7 @@ describe('Budget Limit: every operation', () => {
 			const message = await refusal({
 				parameters: params(operation, { ...given, budgetLimitId }),
 			});
-			expect(message).toBe('Budget Limit ID is required');
+			expect(message).toBe("'Budget Limit ID' is required");
 		}
 	});
 });

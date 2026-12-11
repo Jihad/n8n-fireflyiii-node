@@ -73,7 +73,7 @@ export function readOutputChoice(context: IExecuteFunctions, itemIndex: number):
 	if (fields.length === 0) {
 		throw new NodeOperationError(
 			context.getNode(),
-			'Fields is required when Output is set to Selected Fields',
+			"'Fields' is required when 'Output' is set to Selected Fields",
 			{ itemIndex, description: 'Enter the names of the fields to return, separated by commas.' },
 		);
 	}

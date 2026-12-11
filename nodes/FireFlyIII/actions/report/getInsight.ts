@@ -343,7 +343,7 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 	const { start, end } = readDays(
 		this,
 		itemIndex,
-		'An insight covers the days between a Start Date and an End Date.',
+		"An insight covers the days between a 'Start Date' and an 'End Date'.",
 	);
 
 	const filters = readCollection(this, 'filters', itemIndex);

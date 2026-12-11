@@ -69,7 +69,7 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 	const { start, end } = readDays(
 		this,
 		itemIndex,
-		'A summary covers the days between a Start Date and an End Date.',
+		"A summary covers the days between a 'Start Date' and an 'End Date'.",
 	);
 	const options = readCollection(this, 'options', itemIndex);
 	const currency = asLocatorText(this, options.currency, itemIndex, 'Currency');

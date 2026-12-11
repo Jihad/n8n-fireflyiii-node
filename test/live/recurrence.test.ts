@@ -135,7 +135,7 @@ describe.each(servers)('Recurrence on Firefly III $version', (server) => {
 			const both = await refused(
 				create({ additionalFields: { nrOfRepetitions: 3, repeatUntil: '2031-06-30' } }),
 			);
-			expect(both.message).toBe('Set either Repeat Until or Number of Repetitions, not both');
+			expect(both.message).toBe("Set either 'Repeat Until' or 'Number of Repetitions', not both");
 		});
 
 		it.each([
@@ -560,9 +560,9 @@ describe.each(servers)('Recurrence on Firefly III $version', (server) => {
 			const id = await created(create({ additionalFields: { description: 'Rec kept' } }));
 			const [before] = await transactionsOf(id);
 			for (const [fields, message] of [
-				[{ title: '' }, 'Title cannot be empty'],
-				[{ description: '' }, 'Description cannot be empty'],
-				[{ firstDate: '' }, 'First Date cannot be empty'],
+				[{ title: '' }, "'Title' cannot be empty"],
+				[{ description: '' }, "'Description' cannot be empty"],
+				[{ firstDate: '' }, "'First Date' cannot be empty"],
 			] as const) {
 				expect((await refused(update(id, { updateFields: fields }))).message).toBe(message);
 			}
@@ -573,7 +573,7 @@ describe.each(servers)('Recurrence on Firefly III $version', (server) => {
 					},
 				}),
 			);
-			expect(currency.message).toBe('Currency cannot be empty');
+			expect(currency.message).toBe("'Currency' cannot be empty");
 			// What the server answers to the nulls the node did not send.
 			for (const body of [{ title: null }, { description: null }, { first_date: null }]) {
 				const direct = await firefly.api('PUT', `recurrences/${id}`, {
@@ -732,7 +732,7 @@ describe.each(servers)('Recurrence on Firefly III $version', (server) => {
 		it('needs a date, which Firefly III would answer with 422 or 500', async () => {
 			const id = await created(create());
 			const error = await refused({ operation: 'trigger', recurrenceId: picked(id), date: '' });
-			expect(error.message).toBe('Date is required');
+			expect(error.message).toBe("'Date' is required");
 			const direct = await firefly.api('POST', `recurrences/${id}/trigger`);
 			expect(direct.status).toBe(old ? 422 : 500);
 		});

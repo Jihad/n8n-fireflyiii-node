@@ -749,9 +749,9 @@ describe.each(servers)('Report on Firefly III $version', (server) => {
 
 			const get = { resource: 'report', operation: 'getInsight', insightScope: 'expense' };
 			const noEnd = await firefly.fail({ ...get, startDate: '2031-02-01' });
-			expect(noEnd.message).toBe('End Date is required');
+			expect(noEnd.message).toBe("'End Date' is required");
 			const error = await firefly.fail({ ...get, startDate: '2031-03-01', endDate: '2031-02-01' });
-			expect(error.message).toBe('Start Date must not be after End Date');
+			expect(error.message).toBe("'Start Date' must not be after 'End Date'");
 			expect(error.httpCode).toBeUndefined();
 		});
 	});
@@ -840,9 +840,9 @@ describe.each(servers)('Report on Firefly III $version', (server) => {
 			expect((await bare('start=2031-03-01&end=2031-02-01')).status).toBe(422);
 
 			const noEnd = await firefly.fail({ ...get, startDate: '2031-02-01' });
-			expect(noEnd.message).toBe('End Date is required');
+			expect(noEnd.message).toBe("'End Date' is required");
 			const error = await firefly.fail({ ...get, startDate: '2031-03-01', endDate: '2031-02-01' });
-			expect(error.message).toBe('Start Date must not be after End Date');
+			expect(error.message).toBe("'Start Date' must not be after 'End Date'");
 			expect(error.httpCode).toBeUndefined();
 		});
 
@@ -923,7 +923,7 @@ describe.each(servers)('Report on Firefly III $version', (server) => {
 				endDate: '2031-02-28',
 				options: { accountIds: checking, preselectedAccounts: 'liabilities' },
 			});
-			expect(error.message).toBe('Account IDs and Accounts to Include cannot be used together');
+			expect(error.message).toBe("'Account IDs' and 'Accounts to Include' cannot be used together");
 
 			// The specification lists a fourth kind, which the servers refuse.
 			const empty = await bare(
@@ -1052,9 +1052,9 @@ describe.each(servers)('Report on Firefly III $version', (server) => {
 			expect((await bare('category/overview', 'start=2031-03-01&end=2031-02-01')).status).toBe(422);
 
 			const noStart = await firefly.fail({ ...get, chart: 'budgets', endDate: '2031-02-28' });
-			expect(noStart.message).toBe('Start Date is required');
+			expect(noStart.message).toBe("'Start Date' is required");
 			const error = await firefly.fail({ ...get, startDate: '2031-03-01', endDate: '2031-02-01' });
-			expect(error.message).toBe('Start Date must not be after End Date');
+			expect(error.message).toBe("'Start Date' must not be after 'End Date'");
 			expect(error.httpCode).toBeUndefined();
 		});
 	});

@@ -3,7 +3,7 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import type { ShowFor } from '../../helpers/descriptions';
 import type { Field } from '../../helpers/fields';
-import { asRecordId, recordLocator } from '../../helpers/locators';
+import { asEnteredId, asRecordId, recordLocator } from '../../helpers/locators';
 import { isPlainObject } from '../../helpers/params';
 import { journalOf } from '../transaction/journals';
 
@@ -122,13 +122,17 @@ export function readSide(
 ): SideReference | undefined {
 	const label = `${SIDE_LABEL[side]} Transaction`;
 	const transactionId = asRecordId(context, transaction, itemIndex, label);
-	const wanted = asRecordId(context, split, itemIndex, `${SIDE_LABEL[side]} Split`);
+	const wanted = asEnteredId(context, split, itemIndex, splitLabel(side));
 	if (transactionId === undefined) {
 		if (wanted === undefined) return undefined;
-		throw new NodeOperationError(context.getNode(), `${splitLabel(side)} needs ${label} as well`, {
-			itemIndex,
-			description: `A link names the splits it joins, not their transactions, so the split is looked up in the transaction you give. Add ${label}.`,
-		});
+		throw new NodeOperationError(
+			context.getNode(),
+			`'${splitLabel(side)}' needs '${label}' as well`,
+			{
+				itemIndex,
+				description: `A link names the splits it joins, not their transactions, so the split is looked up in the transaction you give. Add '${label}'.`,
+			},
+		);
 	}
 	return { side, transactionId, wanted };
 }
@@ -143,7 +147,7 @@ export function readRequiredSide(
 ): SideReference {
 	const reference = readSide(context, side, transaction, split, itemIndex);
 	if (reference !== undefined) return reference;
-	throw new NodeOperationError(context.getNode(), `${SIDE_LABEL[side]} Transaction is required`, {
+	throw new NodeOperationError(context.getNode(), `'${SIDE_LABEL[side]} Transaction' is required`, {
 		itemIndex,
 		description: 'Choose the transaction from the list or enter its ID.',
 	});
@@ -199,9 +203,9 @@ export function linkIdProperty(show: ShowFor): INodeProperties {
 /** The path of one link, from the Transaction Link ID parameter. */
 export function linkPath(context: IExecuteFunctions, itemIndex: number): string[] {
 	const raw: unknown = context.getNodeParameter('transactionLinkId', itemIndex, '');
-	const id = asRecordId(context, raw, itemIndex, 'Transaction Link');
+	const id = asEnteredId(context, raw, itemIndex, 'Transaction Link ID');
 	if (id === undefined) {
-		throw new NodeOperationError(context.getNode(), 'Transaction Link ID is required', {
+		throw new NodeOperationError(context.getNode(), "'Transaction Link ID' is required", {
 			itemIndex,
 		});
 	}

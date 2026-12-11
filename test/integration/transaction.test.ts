@@ -261,7 +261,7 @@ describe('Transaction: Create inside n8n', () => {
 			{
 				text: 'Twice',
 				error:
-					'Firefly III rejected the data: transactions.0.description: Duplicate of transaction #5.',
+					"Firefly III rejected the data: 'transactions.0.description': Duplicate of transaction #5.",
 			},
 		]);
 	});
@@ -387,7 +387,7 @@ describe('Transaction: Update inside n8n', () => {
 			}),
 		);
 		expect(run.error?.message).toBe(
-			'Destination Account is required in split 2, which is a new deposit',
+			"'Destination Account' is required in split 2, which is a new deposit",
 		);
 		expect(server.requests).toHaveLength(0);
 	});

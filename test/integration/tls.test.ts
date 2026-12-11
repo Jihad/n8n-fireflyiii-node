@@ -49,7 +49,9 @@ describe.each([
 			const run = await runNode({ authentication, credentials: credential(false), parameters });
 			expect(run.items).toBeUndefined();
 			expect(run.error?.name).toBe('NodeApiError');
-			expect(run.error?.description).toContain('turn on "Ignore SSL Issues" in the credential');
+			expect(run.error?.description).toContain(
+				"turn on 'Ignore SSL Issues (Insecure)' in the credential",
+			);
 			expect(server.requests).toHaveLength(0);
 		});
 
@@ -77,7 +79,9 @@ describe('a request for a file from a server with a self-signed certificate', ()
 			'apiRequestFile',
 			request,
 		);
-		expect(refused.error?.description).toContain('turn on "Ignore SSL Issues" in the credential');
+		expect(refused.error?.description).toContain(
+			"turn on 'Ignore SSL Issues (Insecure)' in the credential",
+		);
 		expect(server.requests).toHaveLength(0);
 
 		const accepted = await callTransport(

@@ -188,10 +188,10 @@ describe('Object Group: Update', () => {
 
 	// The server answers 422 to an empty title, and would take {} and change nothing.
 	it.each([
-		[{ title: ' ' }, 'Title cannot be empty'],
-		[{}, 'Add at least one field to Update Fields'],
-		[{ order: 1.5 }, 'Order must be a whole number, but got "1.5"'],
-		[{ order: 'first' }, 'Order must be a whole number, but got "first"'],
+		[{ title: ' ' }, "'Title' cannot be empty"],
+		[{}, "Add at least one field to 'Update Fields'"],
+		[{ order: 1.5 }, '\'Order\' must be a whole number, but got "1.5"'],
+		[{ order: 'first' }, '\'Order\' must be a whole number, but got "first"'],
 	])('refuses %j before anything is sent', async (updateFields, message) => {
 		expect(await refusal({ parameters: update(updateFields) })).toBe(message);
 	});
@@ -308,12 +308,12 @@ describe('Object Group: every operation', () => {
 			const path = await refusal({
 				parameters: params(operation, { ...given, objectGroupId: picked('../bills/1', 'id') }),
 			});
-			expect(path).toBe('Object Group ID must be a whole number, but got "../bills/1"');
+			expect(path).toBe('The ID in \'Object Group\' must be a whole number, but got "../bills/1"');
 
 			const empty = await refusal({
 				parameters: params(operation, { ...given, objectGroupId: picked('') }),
 			});
-			expect(empty).toBe('Object Group is required');
+			expect(empty).toBe("'Object Group' is required");
 		},
 	);
 });

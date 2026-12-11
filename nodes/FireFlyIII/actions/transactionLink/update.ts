@@ -74,7 +74,7 @@ function changedSide(
 	);
 	if (reference === undefined && has(updates, transactionKey)) {
 		const label = side === 'inward' ? 'Inward Transaction' : 'Outward Transaction';
-		throw new NodeOperationError(context.getNode(), `${label} cannot be empty`, {
+		throw new NodeOperationError(context.getNode(), `'${label}' cannot be empty`, {
 			itemIndex,
 			description:
 				'A link always joins two transactions. Choose one, or remove the field to leave that side as it is.',
@@ -98,7 +98,7 @@ function storedId(
 	if (/^[1-9]\d*$/.test(id)) return id;
 	throw new NodeOperationError(
 		context.getNode(),
-		`Firefly III returned the transaction link ${linkId} without ${key}`,
+		`Firefly III returned the transaction link ${linkId} without '${key}'`,
 		{ itemIndex, description: 'Nothing was changed.' },
 	);
 }
@@ -155,7 +155,7 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 	const body = fieldsToBody(this, updates, UPDATE_FIELDS, itemIndex, { clearEmpty: true });
 	const sides = SIDES.map((side) => changedSide(this, updates, side, itemIndex));
 	if (Object.keys(body).length === 0 && sides.every((side) => side === undefined)) {
-		throw new NodeOperationError(this.getNode(), 'Add at least one field to Update Fields', {
+		throw new NodeOperationError(this.getNode(), "Add at least one field to 'Update Fields'", {
 			itemIndex,
 			description: 'Nothing was sent to Firefly III, because there is nothing to change.',
 		});

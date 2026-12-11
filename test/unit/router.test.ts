@@ -67,7 +67,7 @@ describe('router', () => {
 		expect(output[2]).toEqual({ json: { ok: true }, pairedItem: { item: 2 } });
 		// Exactly this shape reaches the error output on every supported n8n version.
 		expect(output[1]).toEqual({
-			json: { error: 'Firefly III rejected the data: date: Not a date.' },
+			json: { error: "Firefly III rejected the data: 'date': Not a date." },
 			pairedItem: { item: 1 },
 		});
 	});
@@ -84,7 +84,7 @@ describe('router', () => {
 
 		expect(requests).toHaveLength(1);
 		expect(output[1]).toEqual({
-			json: { error: 'Trace ID must be a UUID, but got "not-a-uuid"' },
+			json: { error: '\'Trace ID\' must be a UUID, but got "not-a-uuid"' },
 			pairedItem: { item: 1 },
 		});
 	});

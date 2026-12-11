@@ -1,7 +1,7 @@
 import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
-import { asDate, describe } from './params';
+import { asDate, describe, quoted } from './params';
 
 /** The dates Firefly III accepts lie between these two. */
 export const EARLIEST_DATE = '1970-01-03';
@@ -27,7 +27,7 @@ export function startAfterEnd(
 	itemIndex: number,
 	description?: string,
 ): NodeOperationError {
-	return new NodeOperationError(context.getNode(), 'Start Date must not be after End Date', {
+	return new NodeOperationError(context.getNode(), "'Start Date' must not be after 'End Date'", {
 		itemIndex,
 		description,
 	});
@@ -49,7 +49,7 @@ export function asQueryDate(
 	if (date === undefined || DATE_ONLY.test(date)) return date;
 	throw new NodeOperationError(
 		context.getNode(),
-		`${label} must be a date, but got ${describe(value)}`,
+		`${quoted(label)} must be a date, but got ${describe(value)}`,
 		{
 			itemIndex,
 			description: 'Use a date such as 2026-01-31, or an expression such as {{ $today }}.',

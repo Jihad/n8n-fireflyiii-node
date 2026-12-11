@@ -18,6 +18,22 @@ function fail(
 	return new NodeOperationError(context.getNode(), message, { itemIndex, description });
 }
 
+/**
+ * What a reader calls a parameter in its error: the display name, or the
+ * display name and where the parameter is, for one that a list has in every
+ * row, as in `{ name: 'Weekday', where: ' in repetition 2' }`.
+ */
+export type Label = string | { name: string; where: string };
+
+/**
+ * A label as a message writes it: the name in single quotation marks, which
+ * n8n's guidelines ask for wherever a text names a parameter or a field. The
+ * readers call this, so a caller passes the name without marks.
+ */
+export function quoted(label: Label): string {
+	return typeof label === 'string' ? `'${label}'` : `'${label.name}'${label.where}`;
+}
+
 /** How an unexpected value is named in an error message. */
 export function describe(value: unknown): string {
 	if (value === null) return 'null';
@@ -56,7 +72,7 @@ export function readString(
 	if (typeof value === 'string') return value;
 	if (typeof value === 'boolean') return String(value);
 	if (typeof value === 'number' && Number.isFinite(value)) return String(value);
-	throw fail(context, itemIndex, `${label} must be text, but got ${describe(value)}`);
+	throw fail(context, itemIndex, `${quoted(label)} must be text, but got ${describe(value)}`);
 }
 
 export function readRequiredString(
@@ -66,7 +82,7 @@ export function readRequiredString(
 	label: string,
 ): string {
 	const value = readString(context, name, itemIndex, label).trim();
-	if (value === '') throw fail(context, itemIndex, `${label} is required`);
+	if (value === '') throw fail(context, itemIndex, `${quoted(label)} is required`);
 	return value;
 }
 
@@ -82,7 +98,11 @@ export function readBoolean(
 	if (typeof value === 'boolean') return value;
 	if (value === 'true') return true;
 	if (value === 'false') return false;
-	throw fail(context, itemIndex, `${label} must be true or false, but got ${describe(value)}`);
+	throw fail(
+		context,
+		itemIndex,
+		`${quoted(label)} must be true or false, but got ${describe(value)}`,
+	);
 }
 
 export function readNumber(
@@ -96,7 +116,7 @@ export function readNumber(
 	if (isEmpty(value)) return fallback;
 	const number = typeof value === 'string' ? Number(value.trim()) : value;
 	if (typeof number === 'number' && Number.isFinite(number)) return number;
-	throw fail(context, itemIndex, `${label} must be a number, but got ${describe(value)}`);
+	throw fail(context, itemIndex, `${quoted(label)} must be a number, but got ${describe(value)}`);
 }
 
 /** One of a fixed set of values, read from a collection. `undefined` when the user did not add it. */
@@ -104,7 +124,7 @@ export function asOption<T extends string>(
 	context: IExecuteFunctions,
 	value: unknown,
 	itemIndex: number,
-	label: string,
+	label: Label,
 	allowed: readonly T[],
 ): T | undefined {
 	if (isEmpty(value)) return undefined;
@@ -113,7 +133,7 @@ export function asOption<T extends string>(
 	throw fail(
 		context,
 		itemIndex,
-		`${label} must be one of ${allowed.join(', ')}, but got ${describe(value)}`,
+		`${quoted(label)} must be one of ${allowed.join(', ')}, but got ${describe(value)}`,
 	);
 }
 
@@ -161,7 +181,7 @@ export function asRows(
 		throw fail(
 			context,
 			itemIndex,
-			`${label} must be the list the form builds, but got ${describe(raw)}`,
+			`${quoted(label)} must be the list the form builds, but got ${describe(raw)}`,
 			`From an expression, the list has the form { "${key}": [ … ] }.`,
 		);
 	}
@@ -170,7 +190,7 @@ export function asRows(
 		throw fail(
 			context,
 			itemIndex,
-			`${label} must be a list of ${label.toLowerCase()}, but got ${describe(entries)}`,
+			`${quoted(label)} must be a list of ${label.toLowerCase()}, but got ${describe(entries)}`,
 		);
 	}
 	return list;
@@ -207,7 +227,7 @@ export function readJsonList(
 			throw fail(
 				context,
 				itemIndex,
-				`${label} is not valid JSON`,
+				`${quoted(label)} is not valid JSON`,
 				`It must be a list of objects, for example ${example}.`,
 			);
 		}
@@ -218,7 +238,7 @@ export function readJsonList(
 		throw fail(
 			context,
 			itemIndex,
-			`${label} must be a list of objects, but got ${describe(value)}`,
+			`${quoted(label)} must be a list of objects, but got ${describe(value)}`,
 		);
 	}
 	const list: unknown[] = Array.isArray(value) ? value : [value];
@@ -227,7 +247,7 @@ export function readJsonList(
 		throw fail(
 			context,
 			itemIndex,
-			`${label} must be a list of objects, but entry ${wrong + 1} is ${describe(list[wrong])}`,
+			`${quoted(label)} must be a list of objects, but entry ${wrong + 1} is ${describe(list[wrong])}`,
 		);
 	}
 	return list.filter(isPlainObject);
@@ -240,7 +260,7 @@ export function readLimit(context: IExecuteFunctions, itemIndex: number): number
 	if (readBoolean(context, 'returnAll', itemIndex, 'Return All', false)) return undefined;
 	const limit = readNumber(context, 'limit', itemIndex, 'Limit', 50);
 	if (!Number.isInteger(limit) || limit < 1) {
-		throw fail(context, itemIndex, `Limit must be a whole number of 1 or more, but got ${limit}`);
+		throw fail(context, itemIndex, `'Limit' must be a whole number of 1 or more, but got ${limit}`);
 	}
 	return limit;
 }
@@ -250,13 +270,17 @@ export function asBoolean(
 	context: IExecuteFunctions,
 	value: unknown,
 	itemIndex: number,
-	label: string,
+	label: Label,
 ): boolean | undefined {
 	if (isEmpty(value)) return undefined;
 	if (typeof value === 'boolean') return value;
 	if (value === 'true') return true;
 	if (value === 'false') return false;
-	throw fail(context, itemIndex, `${label} must be true or false, but got ${describe(value)}`);
+	throw fail(
+		context,
+		itemIndex,
+		`${quoted(label)} must be true or false, but got ${describe(value)}`,
+	);
 }
 
 /** A value for a `YYYY-MM-DD` field. `undefined` when the value is empty. */
@@ -264,7 +288,7 @@ export function asDate(
 	context: IExecuteFunctions,
 	value: unknown,
 	itemIndex: number,
-	label: string,
+	label: Label,
 ): string | undefined {
 	if (isEmpty(value)) return undefined;
 	const date = toDateString(value, context.getTimezone());
@@ -272,7 +296,7 @@ export function asDate(
 		throw fail(
 			context,
 			itemIndex,
-			`${label} must be a date, but got ${describe(value)}`,
+			`${quoted(label)} must be a date, but got ${describe(value)}`,
 			'Use a date such as 2026-01-31, or an expression such as {{ $today }}.',
 		);
 	}
@@ -284,7 +308,7 @@ export function asDateTime(
 	context: IExecuteFunctions,
 	value: unknown,
 	itemIndex: number,
-	label: string,
+	label: Label,
 ): string | undefined {
 	if (isEmpty(value)) return undefined;
 	const dateTime = toDateTimeString(value, context.getTimezone());
@@ -292,7 +316,7 @@ export function asDateTime(
 		throw fail(
 			context,
 			itemIndex,
-			`${label} must be a date and time, but got ${describe(value)}`,
+			`${quoted(label)} must be a date and time, but got ${describe(value)}`,
 			'Use a value such as 2026-01-31T09:30:00, or an expression such as {{ $now }}.',
 		);
 	}
@@ -304,7 +328,7 @@ export function asAmount(
 	context: IExecuteFunctions,
 	value: unknown,
 	itemIndex: number,
-	label: string,
+	label: Label,
 ): string | undefined {
 	if (isEmpty(value)) return undefined;
 	const amount = toAmount(value);
@@ -312,7 +336,7 @@ export function asAmount(
 		throw fail(
 			context,
 			itemIndex,
-			`${label} must be a number such as 12.50, but got ${describe(value)}`,
+			`${quoted(label)} must be a number such as 12.50, but got ${describe(value)}`,
 		);
 	}
 	return amount;
@@ -328,7 +352,7 @@ export function asIdList(
 	context: IExecuteFunctions,
 	value: unknown,
 	itemIndex: number,
-	label: string,
+	label: Label,
 ): string[] {
 	if (isEmpty(value)) return [];
 	const entries: unknown[] = Array.isArray(value) ? value : [value];
@@ -341,11 +365,11 @@ export function asIdList(
 		throw fail(
 			context,
 			itemIndex,
-			`${label} must be IDs separated by commas, such as 1,4, but got ${describe(wrong)}`,
+			`${quoted(label)} must be IDs separated by commas, such as 1,4, but got ${describe(wrong)}`,
 		);
 	}
 	if (ids.length === 0) {
-		throw fail(context, itemIndex, `${label} must hold at least one ID, such as 1,4`);
+		throw fail(context, itemIndex, `${quoted(label)} must hold at least one ID, such as 1,4`);
 	}
 	return ids;
 }
@@ -365,7 +389,7 @@ export function asTraceId(
 		throw fail(
 			context,
 			itemIndex,
-			`Trace ID must be a UUID, but got ${describe(value)}`,
+			`'Trace ID' must be a UUID, but got ${describe(value)}`,
 			'Example: 123e4567-e89b-12d3-a456-426614174000. Leave the field empty to send none.',
 		);
 	}

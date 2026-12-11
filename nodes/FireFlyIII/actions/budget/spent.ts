@@ -40,7 +40,7 @@ export function readSpentRange(
 	if ((range.start === undefined) !== (range.end === undefined)) {
 		throw new NodeOperationError(
 			context.getNode(),
-			'Start Date and End Date must be set together',
+			"'Start Date' and 'End Date' must be set together",
 			{
 				itemIndex,
 				description: 'Firefly III reports what was spent only when it gets both dates.',

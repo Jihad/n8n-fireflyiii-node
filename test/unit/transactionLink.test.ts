@@ -293,18 +293,21 @@ describe('Transaction Link: Create', () => {
 			reply: server(),
 		});
 		const error = await failure(router.call(context));
-		expect(error.message).toBe('Inward Split ID 1 is not a split of the transaction 1');
+		expect(error.message).toBe("'Inward Split ID' 1 is not a split of the transaction 1");
 		expect(sentOf(requests)).toEqual([`GET ${API}/transactions/1`]);
 	});
 
 	it.each([
-		[{ linkType: picked('') }, 'Link Type is required'],
-		[{ inwardTransaction: picked('') }, 'Inward Transaction is required'],
-		[{ outwardTransaction: picked('') }, 'Outward Transaction is required'],
-		[{ linkType: picked('Refund', 'id') }, 'Link Type ID must be a whole number, but got "Refund"'],
+		[{ linkType: picked('') }, "'Link Type' is required"],
+		[{ inwardTransaction: picked('') }, "'Inward Transaction' is required"],
+		[{ outwardTransaction: picked('') }, "'Outward Transaction' is required"],
+		[
+			{ linkType: picked('Refund', 'id') },
+			'The ID in \'Link Type\' must be a whole number, but got "Refund"',
+		],
 		[
 			{ additionalFields: { outwardSplitId: 'first' } },
-			'Outward Split ID must be a whole number, but got "first"',
+			'\'Outward Split ID\' must be a whole number, but got "first"',
 		],
 	])('refuses %j before anything is sent', async (given, message) => {
 		expect(await refusal({ parameters: create(given) })).toBe(message);
@@ -352,8 +355,8 @@ describe('Transaction Link: Get and Delete', () => {
 	});
 
 	it.each([
-		['', 'Transaction Link ID is required'],
-		['five', 'Transaction Link ID must be a whole number, but got "five"'],
+		['', "'Transaction Link ID' is required"],
+		['five', '\'Transaction Link ID\' must be a whole number, but got "five"'],
 	])('refuses the ID %j before anything is sent', async (id, message) => {
 		for (const operation of ['get', 'delete', 'update']) {
 			expect(
@@ -434,7 +437,7 @@ describe('Transaction Link: Get Many', () => {
 
 	it('refuses a transaction that is not given', async () => {
 		expect(await refusal({ parameters: ofTransaction({ transactionId: picked('') }) })).toBe(
-			'Transaction is required',
+			"'Transaction' is required",
 		);
 	});
 });
@@ -603,13 +606,13 @@ describe('Transaction Link: Update', () => {
 	});
 
 	it.each([
-		[{}, 'Add at least one field to Update Fields'],
-		[{ linkType: picked('') }, 'Link Type cannot be empty'],
-		[{ inwardTransaction: picked('') }, 'Inward Transaction cannot be empty'],
-		[{ outwardSplitId: '12' }, 'Outward Split ID needs Outward Transaction as well'],
+		[{}, "Add at least one field to 'Update Fields'"],
+		[{ linkType: picked('') }, "'Link Type' cannot be empty"],
+		[{ inwardTransaction: picked('') }, "'Inward Transaction' cannot be empty"],
+		[{ outwardSplitId: '12' }, "'Outward Split ID' needs 'Outward Transaction' as well"],
 		[
 			{ outwardTransaction: picked(''), outwardSplitId: '12' },
-			'Outward Split ID needs Outward Transaction as well',
+			"'Outward Split ID' needs 'Outward Transaction' as well",
 		],
 	])('refuses %j before anything is sent', async (given, message) => {
 		expect(await refusal({ parameters: update(given) })).toBe(message);
@@ -621,7 +624,9 @@ describe('Transaction Link: Update', () => {
 			reply: () => ({ body: { data: link('5', { link_type_id: '0' }) } }),
 		});
 		const error = await failure(router.call(context));
-		expect(error.message).toBe('Firefly III returned the transaction link 5 without link_type_id');
+		expect(error.message).toBe(
+			"Firefly III returned the transaction link 5 without 'link_type_id'",
+		);
 		expect(requests).toHaveLength(1);
 	});
 });

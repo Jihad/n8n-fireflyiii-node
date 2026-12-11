@@ -110,7 +110,7 @@ describe('Rule inside n8n', () => {
 			{ json: { success: true }, pairedItem: { item: 0 }, hasError: false },
 			{
 				json: {
-					error: 'Account IDs must be IDs separated by commas, such as 1,4, but got "Checking"',
+					error: '\'Account IDs\' must be IDs separated by commas, such as 1,4, but got "Checking"',
 				},
 				pairedItem: { item: 1 },
 				hasError: false,

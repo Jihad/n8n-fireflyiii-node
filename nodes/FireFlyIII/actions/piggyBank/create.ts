@@ -103,7 +103,7 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 	if (accounts.length === 0) {
 		throw new NodeOperationError(this.getNode(), 'A piggy bank needs at least one account', {
 			itemIndex,
-			description: 'Add an account to Accounts.',
+			description: "Add an account to 'Accounts'.",
 		});
 	}
 	body.accounts = accounts;

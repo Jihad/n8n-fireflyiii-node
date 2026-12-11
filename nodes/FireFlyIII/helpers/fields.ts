@@ -7,7 +7,16 @@ import type {
 import { NodeOperationError } from 'n8n-workflow';
 
 import { asLocatorText, asRecordReference } from './locators';
-import { asAmount, asBoolean, asDate, asDateTime, asOption, describe, isEmpty } from './params';
+import {
+	asAmount,
+	asBoolean,
+	asDate,
+	asDateTime,
+	asOption,
+	describe,
+	isEmpty,
+	quoted,
+} from './params';
 import { toList } from './values';
 
 /**
@@ -97,7 +106,7 @@ function asText(
 	if (typeof value === 'string') return value;
 	if (typeof value === 'boolean') return String(value);
 	if (typeof value === 'number' && Number.isFinite(value)) return String(value);
-	throw fail(context, itemIndex, `${label} must be text, but got ${describe(value)}`);
+	throw fail(context, itemIndex, `${quoted(label)} must be text, but got ${describe(value)}`);
 }
 
 function asNumber(
@@ -117,7 +126,7 @@ function asNumber(
 		return number;
 	}
 	const kind = whole ? 'a whole number' : 'a number';
-	throw fail(context, itemIndex, `${label} must be ${kind}, but got ${describe(value)}`);
+	throw fail(context, itemIndex, `${quoted(label)} must be ${kind}, but got ${describe(value)}`);
 }
 
 const isListEntry = (entry: unknown) =>
@@ -141,7 +150,7 @@ function asList(
 		throw fail(
 			context,
 			itemIndex,
-			`${label} must be comma-separated text or a list of text values, but got ${describe(entries[unreadable])}${where}`,
+			`${quoted(label)} must be comma-separated text or a list of text values, but got ${describe(entries[unreadable])}${where}`,
 		);
 	}
 	return toList(value);
@@ -193,7 +202,11 @@ function convert(
 			if (reference === undefined) return undefined;
 			if (reference.id !== undefined) return { [field.api]: reference.id };
 			if (field.apiName !== undefined) return { [field.apiName]: reference.name };
-			throw fail(context, itemIndex, `${label} must be given by ID, but got "${reference.name}"`);
+			throw fail(
+				context,
+				itemIndex,
+				`${quoted(label)} must be given by ID, but got "${reference.name}"`,
+			);
 		}
 	}
 }
@@ -216,7 +229,7 @@ function emptied(
 		throw fail(
 			context,
 			itemIndex,
-			`${field.property.displayName} cannot be empty`,
+			`${quoted(field.property.displayName)} cannot be empty`,
 			'Firefly III cannot clear this field. Give it a value, or remove it from the fields to leave it as it is.',
 		);
 	}
@@ -280,7 +293,7 @@ export function requireFields(
 	for (const field of fields) {
 		const sent = body[field.api] ?? (field.apiName ? body[field.apiName] : undefined);
 		if (sent === undefined || sent === null) {
-			throw fail(context, itemIndex, `${field.property.displayName} is required${where}`);
+			throw fail(context, itemIndex, `${quoted(field.property.displayName)} is required${where}`);
 		}
 	}
 }

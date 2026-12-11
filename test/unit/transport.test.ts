@@ -131,7 +131,7 @@ describe('describeFieldErrors', () => {
 				name: ['Too short.', 'Already in use.'],
 			}),
 		).toBe(
-			'transactions.0.amount: The amount field is required.; name: Too short. Already in use.',
+			"'transactions.0.amount': The amount field is required.; 'name': Too short. Already in use.",
 		);
 	});
 
@@ -364,7 +364,7 @@ describe('errors', () => {
 		expect(error).toBeInstanceOf(NodeApiError);
 		// The fields are part of the message: it is all an AI agent or an error item shows.
 		expect(error.message).toBe(
-			'Firefly III rejected the data: transactions.0.amount: The amount field is required.',
+			"Firefly III rejected the data: 'transactions.0.amount': The amount field is required.",
 		);
 		expect(error.description).toBe('The given data was invalid.');
 		expect((error as NodeApiError).httpCode).toBe('422');
@@ -772,7 +772,7 @@ describe('apiRequestFile', () => {
 		});
 		const error = await failure(apiRequestFile(context, { ...exportAccounts, itemIndex: 2 }));
 		expect(error.message).toBe(
-			'Firefly III rejected the data: start: The start must be a date before end.',
+			"Firefly III rejected the data: 'start': The start must be a date before end.",
 		);
 		expect(error.description).toBe('The start must be a date before end.');
 		expect((error as NodeApiError).httpCode).toBe('422');

@@ -396,7 +396,7 @@ describe.each(servers)('Budget Limit on Firefly III $version', (server) => {
 				...of(budgetId, id),
 				updateFields: { startDate: '2004-06-15', amount: '5' },
 			});
-			expect(late.message).toBe('Start Date must not be after End Date');
+			expect(late.message).toBe("'Start Date' must not be after 'End Date'");
 			expect(late.description).toBe(
 				'The limit would start on 2004-06-15 and end on 2004-05-31. Nothing was changed.',
 			);
@@ -405,7 +405,7 @@ describe.each(servers)('Budget Limit on Firefly III $version', (server) => {
 				...of(budgetId, id),
 				updateFields: { endDate: '2004-04-15' },
 			});
-			expect(early.message).toBe('Start Date must not be after End Date');
+			expect(early.message).toBe("'Start Date' must not be after 'End Date'");
 			expect(await stored(budgetId, id)).toMatchObject({
 				amount: 100,
 				start: '2004-05-01',
@@ -473,7 +473,7 @@ describe.each(servers)('Budget Limit on Firefly III $version', (server) => {
 				...of(budgetId, id),
 				updateFields: { amount: '' },
 			});
-			expect(empty.message).toBe('Amount cannot be empty');
+			expect(empty.message).toBe("'Amount' cannot be empty");
 		});
 
 		it('passes on why Firefly III refused, in its own words', async () => {

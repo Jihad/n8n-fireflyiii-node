@@ -177,7 +177,7 @@ describe('Recurrence → Create', () => {
 				additionalFields: { nrOfRepetitions: 4, repeatUntil: '2027-12-31' },
 			}),
 		});
-		expect(message).toBe('Set either Repeat Until or Number of Repetitions, not both');
+		expect(message).toBe("Set either 'Repeat Until' or 'Number of Repetitions', not both");
 	});
 
 	it('takes dates from expressions, as Luxon DateTime values', async () => {
@@ -222,20 +222,23 @@ describe('Recurrence → Create', () => {
 	it.each([
 		[
 			{ repetitionType: 'monthly', dayOfMonth: 32 },
-			'Day of Month must be a whole number from 1 to 31, but got "32"',
+			'\'Day of Month\' must be a whole number from 1 to 31, but got "32"',
 		],
-		[{ repetitionType: 'monthly', dayOfMonth: '' }, 'Day of Month is required'],
+		[{ repetitionType: 'monthly', dayOfMonth: '' }, "'Day of Month' is required"],
 		[
 			{ repetitionType: 'weekly', weekday: '8' },
-			'Weekday must be one of 1, 2, 3, 4, 5, 6, 7, but got "8"',
+			'\'Weekday\' must be one of 1, 2, 3, 4, 5, 6, 7, but got "8"',
 		],
-		[{ repetitionType: 'yearly', dayOfYear: '' }, 'Day of Year is required'],
+		[{ repetitionType: 'yearly', dayOfYear: '' }, "'Day of Year' is required"],
 		[
 			{ repetitionType: 'quarterly' },
-			'Repeats must be one of daily, monthly, ndom, weekly, yearly, but got "quarterly"',
+			'\'Repeats\' must be one of daily, monthly, ndom, weekly, yearly, but got "quarterly"',
 		],
-		[{ ...monthly, skip: 32 }, 'Skip must be a whole number from 0 to 31, but got "32"'],
-		[{ ...monthly, weekend: 5 }, 'On a Weekend must be a whole number from 1 to 4, but got "5"'],
+		[{ ...monthly, skip: 32 }, '\'Skip\' must be a whole number from 0 to 31, but got "32"'],
+		[
+			{ ...monthly, weekend: 5 },
+			'\'On a Weekend\' must be a whole number from 1 to 4, but got "5"',
+		],
 	])('refuses the repetition %j', async (repetition, expected) => {
 		expect(
 			await refusal({ parameters: createParams({ repetitions: { repetition: [repetition] } }) }),
@@ -297,23 +300,23 @@ describe('Recurrence → Create', () => {
 		expect(await refusal({ parameters: createParams({ transactions: {} }) })).toBe(
 			'Add at least one transaction',
 		);
-		expect(await refusal({ parameters: createParams({ title: ' ' }) })).toBe('Title is required');
+		expect(await refusal({ parameters: createParams({ title: ' ' }) })).toBe("'Title' is required");
 		expect(await refusal({ parameters: createParams({ firstDate: '' }) })).toBe(
-			'First Date is required',
+			"'First Date' is required",
 		);
 		// Without a destination 6.4.0 answers 500.
 		const noDestination = {
 			transaction: [transaction(), transaction({ destination: picked('') })],
 		};
 		expect(await refusal({ parameters: createParams({ transactions: noDestination }) })).toBe(
-			'Destination Account is required in transaction 2',
+			"'Destination Account' is required in transaction 2",
 		);
 	});
 
 	it('refuses an account given by anything but its ID', async () => {
 		const byName = { transaction: [transaction({ source: picked('Checking', 'id') })] };
 		expect(await refusal({ parameters: createParams({ transactions: byName }) })).toBe(
-			'Source Account ID must be a whole number, but got "Checking"',
+			'The ID in \'Source Account\' must be a whole number, but got "Checking"',
 		);
 	});
 });
@@ -409,9 +412,9 @@ describe('Recurrence → Trigger', () => {
 			reply: () => ({ body: { data: [] } }),
 		});
 		expect(requests[0].options.url).toBe(`${API}/recurrences/5/trigger?date=2026-12-21`);
-		expect(await refusal({ parameters: trigger({ date: '' }) })).toBe('Date is required');
+		expect(await refusal({ parameters: trigger({ date: '' }) })).toBe("'Date' is required");
 		expect(await refusal({ parameters: trigger({ date: 'tomorrow' }) })).toBe(
-			'Date must be a date, but got "tomorrow"',
+			'\'Date\' must be a date, but got "tomorrow"',
 		);
 	});
 });
@@ -532,28 +535,28 @@ describe('Recurrence → Update', () => {
 
 	it('refuses what Firefly III cannot clear or would get wrong, before anything is sent', async () => {
 		expect(await refusal({ parameters: update({ updateFields: { title: '' } }) })).toBe(
-			'Title cannot be empty',
+			"'Title' cannot be empty",
 		);
 		expect(await refusal({ parameters: update({ updateFields: { description: '' } }) })).toBe(
-			'Description cannot be empty',
+			"'Description' cannot be empty",
 		);
 		const amount = { transaction: [change('7', { amount: '' })] };
 		expect(await refusal({ parameters: update({ updateTransactions: amount }) })).toBe(
-			'Amount cannot be empty',
+			"'Amount' cannot be empty",
 		);
 		expect(await refusal({ parameters: update() })).toBe('There is nothing to update');
 		expect(
 			await refusal({
 				parameters: update({ updateFields: { repeatUntil: '2027-01-01', nrOfRepetitions: 2 } }),
 			}),
-		).toBe('Set either Repeat Until or Number of Repetitions, not both');
+		).toBe("Set either 'Repeat Until' or 'Number of Repetitions', not both");
 		const incomplete = { transaction: [change('', { amount: '1', description: 'New' })] };
 		expect(await refusal({ parameters: update({ updateTransactions: incomplete }) })).toBe(
-			'Source Account is required, which is a new transaction because it has no Transaction ID',
+			"'Source Account' is required, which is a new transaction because it has no 'Transaction ID'",
 		);
 		const removeNew = { transaction: [change('', {}, { remove: true })] };
 		expect(await refusal({ parameters: update({ updateTransactions: removeNew }) })).toBe(
-			'Transaction ID is required to remove a transaction',
+			"'Transaction ID' is required to remove a transaction",
 		);
 	});
 
@@ -595,12 +598,12 @@ describe('Recurrence → Update', () => {
 			await refusal({
 				parameters: update({ updateFields: { title: 'Rent' }, updateTransactions: asList }),
 			}),
-		).toBe('Transactions must be the list the form builds, but got a list');
+		).toBe("'Transactions' must be the list the form builds, but got a list");
 		expect(
 			await refusal({
 				parameters: update({ updateFields: { title: 'Rent' }, updateRepetitions: asList }),
 			}),
-		).toBe('Repetitions must be the list the form builds, but got a list');
+		).toBe("'Repetitions' must be the list the form builds, but got a list");
 	});
 
 	// Setting one end removes the other, so the end that was cleared is left out.

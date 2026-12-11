@@ -110,7 +110,7 @@ describe('Budget Limit: Create inside n8n', () => {
 				end: '2026-03-31T23:59:59+00:00',
 				amount: '250',
 			},
-			{ error: 'Amount must be a number such as 12.50, but got "a lot"' },
+			{ error: '\'Amount\' must be a number such as 12.50, but got "a lot"' },
 		]);
 	});
 });
@@ -145,7 +145,7 @@ describe('Budget Limit: Get Many inside n8n', () => {
 
 	it('requires the budget once the limits of one budget are asked for', async () => {
 		const run = await runNode(setup({ operation: 'getAll', budgetLimitFilterBy: 'budget' }));
-		expect(run.error?.message).toBe('Budget is required');
+		expect(run.error?.message).toBe("'Budget' is required");
 		expect(server.requests).toEqual([]);
 	});
 });
@@ -192,7 +192,7 @@ describe('Budget Limit: Update and Delete inside n8n', () => {
 				updateFields: { endDate: '2026-02-01' },
 			}),
 		);
-		expect(run.error?.message).toBe('Start Date must not be after End Date');
+		expect(run.error?.message).toBe("'Start Date' must not be after 'End Date'");
 		expect(run.error?.description).toBe(
 			'The limit would start on 2026-03-01 and end on 2026-02-01. Nothing was changed.',
 		);

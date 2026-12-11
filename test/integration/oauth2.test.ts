@@ -219,7 +219,7 @@ describe('a request with the OAuth2 credential', () => {
 			itemIndex: 1,
 		});
 		expect(error).toMatchObject({
-			message: 'Firefly III rejected the data: tag: The tag is required.',
+			message: "Firefly III rejected the data: 'tag': The tag is required.",
 			description: 'The given data was invalid.',
 			httpCode: '422',
 			itemIndex: 1,

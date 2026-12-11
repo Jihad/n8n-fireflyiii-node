@@ -69,9 +69,9 @@ describe('journalOf', () => {
 	it('refuses a journal the transaction does not have, and names the ones it has', async () => {
 		const { context } = fakeExecute({ reply: () => transaction('12', '13') });
 		const error = await failure(journalOf(context, '5', '5', 0, undefined, 'Inward Split ID'));
-		expect(error.message).toBe('Inward Split ID 5 is not a split of the transaction 5');
+		expect(error.message).toBe("'Inward Split ID' 5 is not a split of the transaction 5");
 		expect(error.description).toBe(
-			'The transaction has the splits 12, 13. A split ID is the transaction_journal_id of a split, not the ID of the transaction.',
+			"The transaction has the splits 12, 13. A split ID is the 'transaction_journal_id' of a split, not the ID of the transaction.",
 		);
 
 		const single = fakeExecute({ reply: () => transaction('12') });

@@ -15,7 +15,7 @@ export function checkEnds(context: IExecuteFunctions, body: IDataObject, itemInd
 	if (body.repeat_until != null && body.nr_of_repetitions != null) {
 		throw new NodeOperationError(
 			context.getNode(),
-			'Set either Repeat Until or Number of Repetitions, not both',
+			"Set either 'Repeat Until' or 'Number of Repetitions', not both",
 			{
 				itemIndex,
 				description:

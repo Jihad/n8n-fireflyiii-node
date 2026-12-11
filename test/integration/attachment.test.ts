@@ -141,7 +141,7 @@ describe('Attachment: Get Many inside n8n', () => {
 		expect(run.items).toBeUndefined();
 		expect(run.error).toMatchObject({
 			name: 'NodeOperationError',
-			message: 'Budget is required',
+			message: "'Budget' is required",
 			itemIndex: 0,
 		});
 		expect(server.requests).toHaveLength(0);
@@ -868,7 +868,7 @@ describe('Attachment: Get, Update and Delete inside n8n', () => {
 		const nothing = await runNode(setup({ operation: 'update', attachmentId: '5' }));
 		expect(nothing.error).toMatchObject({
 			name: 'NodeOperationError',
-			message: 'Add at least one field to Update Fields',
+			message: "Add at least one field to 'Update Fields'",
 		});
 		expect(server.requests).toHaveLength(0);
 	});

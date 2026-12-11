@@ -138,10 +138,10 @@ describe('readLocator', () => {
 	it('says what it got when an expression yields something that is not an ID or a name', () => {
 		// A whole record where its ID was meant is the usual cause.
 		expect(() => read({ id: '5', name: 'Checking' })).toThrow(
-			'Account must be an ID or a name, but got an object',
+			"'Account' must be an ID or a name, but got an object",
 		);
 		expect(() => read({ __rl: true, mode: 'id', value: { id: 5 } })).toThrow(
-			'Account must be an ID or a name, but got an object',
+			"'Account' must be an ID or a name, but got an object",
 		);
 		expect(() => read({ __rl: true, mode: 'id', value: [5] })).toThrow('but got a list');
 		expect(() => read({ __rl: true, mode: 'id', value: NaN })).toThrow('but got "NaN"');
@@ -159,12 +159,12 @@ describe('readRecordId', () => {
 	});
 
 	it('rejects an empty value', () => {
-		expect(() => read({ __rl: true, mode: 'list', value: '' })).toThrow('Account is required');
+		expect(() => read({ __rl: true, mode: 'list', value: '' })).toThrow("'Account' is required");
 	});
 
 	it.each(['../budgets/1', 'abc', '1 2', '1.5'])('rejects %j', (value) => {
 		expect(() => read(value)).toThrow(NodeOperationError);
-		expect(() => read(value)).toThrow('Account ID must be a whole number');
+		expect(() => read(value)).toThrow("The ID in 'Account' must be a whole number");
 	});
 });
 
@@ -177,7 +177,7 @@ describe('pickers inside a collection', () => {
 		expect(asRecordId(context, { __rl: true, mode: 'id', value: '' }, 0, 'Budget')).toBeUndefined();
 		expect(asRecordId(context, undefined, 0, 'Budget')).toBeUndefined();
 		expect(() => asRecordId(context, 'Food', 0, 'Budget')).toThrow(
-			'Budget ID must be a whole number, but got "Food"',
+			'The ID in \'Budget\' must be a whole number, but got "Food"',
 		);
 	});
 
@@ -190,7 +190,7 @@ describe('pickers inside a collection', () => {
 		expect(read('4')).toEqual({ id: '4' });
 		expect(read({ __rl: true, mode: 'name', value: '' })).toBeUndefined();
 		expect(() => read({ __rl: true, mode: 'id', value: 'Groceries' })).toThrow(
-			'Category ID must be a whole number, but got "Groceries"',
+			'The ID in \'Category\' must be a whole number, but got "Groceries"',
 		);
 	});
 
@@ -208,7 +208,7 @@ describe('pickers inside a collection', () => {
 		});
 		expect(readLocatorText(filled.context, 'tag', 0, 'Tag')).toBe('a/b');
 		expect(() => readLocatorText(fakeExecute().context, 'tag', 0, 'Tag')).toThrow(
-			'Tag is required',
+			"'Tag' is required",
 		);
 	});
 });

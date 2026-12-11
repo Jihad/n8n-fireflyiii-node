@@ -8,9 +8,11 @@ import {
 	asAmount,
 	asTraceId,
 	isPlainObject,
+	quoted,
 	readCollection,
 	readOption,
 } from '../../helpers/params';
+import type { Label } from '../../helpers/params';
 import { apiRequest } from '../../transport';
 import {
 	asPlainDate,
@@ -127,7 +129,7 @@ function readEntries(context: IExecuteFunctions, name: string, itemIndex: number
 	const entries: unknown[] = Array.isArray(list) ? list : [];
 	if (entries.length === 0) {
 		// 6.4.0 answers HTTP 500 to an empty list of days, 6.7.17 stores nothing.
-		throw fail(context, itemIndex, 'Add at least one rate to Rates', 'Nothing was sent.');
+		throw fail(context, itemIndex, "Add at least one rate to 'Rates'", 'Nothing was sent.');
 	}
 	return entries.map((entry) => (isPlainObject(entry) ? entry : {}));
 }
@@ -141,21 +143,23 @@ function toRates(
 	context: IExecuteFunctions,
 	entries: IDataObject[],
 	itemIndex: number,
-	readKey: (entry: IDataObject, label: string) => string | undefined,
+	readKey: (entry: IDataObject, label: Label) => string | undefined,
 	keyName: string,
 ): IDataObject {
 	const rates: IDataObject = {};
 	entries.forEach((entry, index) => {
-		const label = `Rate ${index + 1}`;
-		const key = readKey(entry, `${keyName} of ${label}`);
-		if (key === undefined) throw fail(context, itemIndex, `${keyName} of ${label} is required`);
-		const rate = asAmount(context, entry.rate, itemIndex, `Rate of ${label}`);
-		if (rate === undefined) throw fail(context, itemIndex, `Rate of ${label} is required`);
+		const where = ` of Rate ${index + 1}`;
+		const keyLabel = { name: keyName, where };
+		const key = readKey(entry, keyLabel);
+		if (key === undefined) throw fail(context, itemIndex, `${quoted(keyLabel)} is required`);
+		const rateLabel = { name: 'Rate', where };
+		const rate = asAmount(context, entry.rate, itemIndex, rateLabel);
+		if (rate === undefined) throw fail(context, itemIndex, `${quoted(rateLabel)} is required`);
 		if (Object.prototype.hasOwnProperty.call(rates, key)) {
 			throw fail(
 				context,
 				itemIndex,
-				`${keyName} ${key} is given twice in Rates`,
+				`'${keyName}' ${key} is given twice in 'Rates'`,
 				'Give each one rate only.',
 			);
 		}
@@ -173,7 +177,7 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 	if (setBy === 'date') {
 		const raw: unknown = this.getNodeParameter('date', itemIndex, '');
 		const date = asPlainDate(this, raw, itemIndex, 'Date');
-		if (date === undefined) throw fail(this, itemIndex, 'Date is required');
+		if (date === undefined) throw fail(this, itemIndex, "'Date' is required");
 		const entries = readEntries(this, 'ratesByCurrency', itemIndex);
 		const rates = toRates(
 			this,

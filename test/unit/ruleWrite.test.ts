@@ -344,25 +344,25 @@ describe('Rule: Create', () => {
 	});
 
 	it.each([
-		[{ title: ' ' }, 'Title is required'],
-		[{ ruleGroup: picked('') }, 'Rule Group is required'],
+		[{ title: ' ' }, "'Title' is required"],
+		[{ ruleGroup: picked('') }, "'Rule Group' is required"],
 		[{ triggers: {} }, 'Add at least one trigger'],
 		[{ actions: actions() }, 'Add at least one action'],
-		[{ firesOn: 'sometimes' }, /^Fires On must be one of manual-activation, store-journal/],
-		[{ triggers: triggers({ type: '', value: 'x' }) }, /^Trigger 1 needs a type/],
+		[{ firesOn: 'sometimes' }, /^'Fires On' must be one of manual-activation, store-journal/],
+		[{ triggers: triggers({ type: '', value: 'x' }) }, /^Trigger 1 needs a 'type'/],
 		[
 			{ actions: actions({ type: 'set_category' }, { type: 'Set Category', value: 'x' }) },
-			'The type of Action 2 must be a keyword such as set_category, but got "Set Category"',
+			'\'type\' of Action 2 must be a keyword such as set_category, but got "Set Category"',
 		],
 		[
 			{ triggers: triggers({ type: 'tag_is', value: { name: 'food' } }) },
-			'The value of Trigger 1 must be text, but got an object',
+			"'value' of Trigger 1 must be text, but got an object",
 		],
 		[
 			{ triggers: triggers({ type: 'tag_is', value: 'x', options: { active: 'maybe' } }) },
-			'"active" of Trigger 1 must be true or false, but got "maybe"',
+			'\'active\' of Trigger 1 must be true or false, but got "maybe"',
 		],
-		[{ ruleGroup: picked('Household', 'id') }, /^Rule Group ID must be a whole number/],
+		[{ ruleGroup: picked('Household', 'id') }, /^The ID in 'Rule Group' must be a whole number/],
 	])('refuses %j before any request', async (changed, message) => {
 		const text = await refusal({ parameters: create(changed) });
 		if (typeof message === 'string') expect(text).toBe(message);
@@ -412,7 +412,7 @@ describe('Rule: Create', () => {
 			await refusal({
 				parameters: create({ triggers: triggers({ type: 'date_on', value: { year: 2026 } }) }),
 			}),
-		).toBe('The value of Trigger 1 must be a date, but got an object');
+		).toBe("'value' of Trigger 1 must be a date, but got an object");
 	});
 
 	describe('using JSON', () => {
@@ -490,7 +490,7 @@ describe('Rule: Create', () => {
 
 		it('says which entry of a list is not an object', async () => {
 			expect(await refusal({ parameters: json('[{ "type": "exists" }, null]', '[]') })).toBe(
-				'Triggers (JSON) must be a list of objects, but entry 2 is null',
+				"'Triggers (JSON)' must be a list of objects, but entry 2 is null",
 			);
 		});
 
@@ -504,24 +504,28 @@ describe('Rule: Create', () => {
 		});
 
 		it.each([
-			['[{ "type": ', '[]', 'Triggers (JSON) is not valid JSON'],
-			['[]', '"clear_notes"', 'Actions (JSON) must be a list of objects, but got "clear_notes"'],
+			['[{ "type": ', '[]', "'Triggers (JSON)' is not valid JSON"],
+			[
+				'[]',
+				'"clear_notes"',
+				'\'Actions (JSON)\' must be a list of objects, but got "clear_notes"',
+			],
 			['[]', '[{ "type": "clear_notes" }]', 'Add at least one trigger'],
 			['[{ "type": "tag_is", "value": "a" }]', '', 'Add at least one action'],
 			[
 				'[{ "type": "tag_is", "value": "a", "stop_procesing": true }]',
 				'[{ "type": "clear_notes" }]',
-				'Trigger 1 has the key "stop_procesing", which Firefly III does not take',
+				"Trigger 1 has the key 'stop_procesing', which Firefly III does not take",
 			],
 			[
 				'[{ "type": "tag_is", "value": "a" }]',
 				'[{ "type": "clear_notes" }, { "type": "add_tag", "value": "a", "prohibited": true }]',
-				'Action 2 has the key "prohibited", which Firefly III does not take',
+				"Action 2 has the key 'prohibited', which Firefly III does not take",
 			],
 			[
 				'[{ "value": "a" }]',
 				'[{ "type": "clear_notes" }]',
-				'Trigger 1 needs a type, such as description_contains',
+				"Trigger 1 needs a 'type', such as description_contains",
 			],
 		])('refuses %j and %j', async (triggersJson, actionsJson, message) => {
 			expect(await refusal({ parameters: json(triggersJson, actionsJson) })).toBe(message);
@@ -569,7 +573,7 @@ describe('Rule: Update', () => {
 					triggers: [{ type: 'exists' }] as unknown as IDataObject,
 				}),
 			}),
-		).toBe('Triggers must be the list the form builds, but got a list');
+		).toBe("'Triggers' must be the list the form builds, but got a list");
 	});
 
 	it('sends every field under the key Firefly III takes', async () => {
@@ -638,16 +642,16 @@ describe('Rule: Update', () => {
 	});
 
 	it.each([
-		[{ updateFields: { title: '' } }, 'Title cannot be empty'],
-		[{ updateFields: { ruleGroup: picked('') } }, 'Rule Group cannot be empty'],
-		[{}, 'Add at least one field to Update Fields, a trigger or an action'],
+		[{ updateFields: { title: '' } }, "'Title' cannot be empty"],
+		[{ updateFields: { ruleGroup: picked('') } }, "'Rule Group' cannot be empty"],
+		[{}, "Add at least one field to 'Update Fields', a trigger or an action"],
 		[
 			{ ruleInputMode: 'json', triggersJson: '[]', actionsJson: '' },
-			'Add at least one field to Update Fields, a trigger or an action',
+			"Add at least one field to 'Update Fields', a trigger or an action",
 		],
 		[
 			{ triggers: triggers({ value: 'x' }) },
-			'Trigger 1 needs a type, such as description_contains',
+			"Trigger 1 needs a 'type', such as description_contains",
 		],
 	])('refuses %j before any request', async (changed, message) => {
 		expect(await refusal({ parameters: update(changed) })).toBe(message);
@@ -726,7 +730,7 @@ describe('Rule Group: Create, Update and Delete', () => {
 
 	it('refuses a group without a title', async () => {
 		expect(await refusal({ parameters: params('create', { title: '' }) })).toBe(
-			'Title is required',
+			"'Title' is required",
 		);
 	});
 
@@ -746,9 +750,9 @@ describe('Rule Group: Create, Update and Delete', () => {
 		});
 		expect(all.options.body).toEqual({ active: false, description: null, order: 1, title: 'Home' });
 
-		expect(await refusal({ parameters: update({ title: ' ' }) })).toBe('Title cannot be empty');
+		expect(await refusal({ parameters: update({ title: ' ' }) })).toBe("'Title' cannot be empty");
 		expect(await refusal({ parameters: update({}) })).toBe(
-			'Add at least one field to Update Fields',
+			"Add at least one field to 'Update Fields'",
 		);
 	});
 

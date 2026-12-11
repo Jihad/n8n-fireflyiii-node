@@ -3,8 +3,9 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import type { ShowFor } from '../../helpers/descriptions';
 import type { Field } from '../../helpers/fields';
-import { asRecordId, readLocatorText, recordLocator } from '../../helpers/locators';
-import { asDate, describe } from '../../helpers/params';
+import { asEnteredId, readLocatorText, recordLocator } from '../../helpers/locators';
+import { asDate, describe, quoted } from '../../helpers/params';
+import type { Label } from '../../helpers/params';
 
 /**
  * The fields of an exchange rate, each declared once: the parameter the user
@@ -87,7 +88,7 @@ export function readOtherCurrency(
 	if (to === from) {
 		throw new NodeOperationError(
 			context.getNode(),
-			`From Currency and To Currency are both ${from}`,
+			`'From Currency' and 'To Currency' are both ${from}`,
 			{ itemIndex, description: 'An exchange rate is between two currencies.' },
 		);
 	}
@@ -111,9 +112,9 @@ export function rateIdProperty(show: ShowFor): INodeProperties {
 /** The path of one rate, from the Exchange Rate ID parameter. */
 export function ratePath(context: IExecuteFunctions, itemIndex: number): string[] {
 	const raw: unknown = context.getNodeParameter('exchangeRateId', itemIndex, '');
-	const id = asRecordId(context, raw, itemIndex, 'Exchange Rate');
+	const id = asEnteredId(context, raw, itemIndex, 'Exchange Rate ID');
 	if (id === undefined) {
-		throw new NodeOperationError(context.getNode(), 'Exchange Rate ID is required', {
+		throw new NodeOperationError(context.getNode(), "'Exchange Rate ID' is required", {
 			itemIndex,
 		});
 	}
@@ -131,7 +132,7 @@ export function asPlainDate(
 	context: IExecuteFunctions,
 	value: unknown,
 	itemIndex: number,
-	label: string,
+	label: Label,
 ): string | undefined {
 	const date = asDate(context, value, itemIndex, label);
 	if (date === undefined) return undefined;
@@ -143,7 +144,7 @@ export function asPlainDate(
 	}
 	throw new NodeOperationError(
 		context.getNode(),
-		`${label} must be a date, but got ${describe(value)}`,
+		`${quoted(label)} must be a date, but got ${describe(value)}`,
 		{
 			itemIndex,
 			description: 'Use a date such as 2026-01-31, or an expression such as {{ $today }}.',

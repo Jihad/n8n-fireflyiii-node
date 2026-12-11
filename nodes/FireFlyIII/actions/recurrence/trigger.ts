@@ -50,7 +50,7 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 	const date = asQueryDate(this, this.getNodeParameter('date', itemIndex, ''), itemIndex, 'Date');
 	if (date === undefined) {
 		// 6.4.0 answers 422 without a date, newer versions 500.
-		throw new NodeOperationError(this.getNode(), 'Date is required', { itemIndex });
+		throw new NodeOperationError(this.getNode(), "'Date' is required", { itemIndex });
 	}
 	const options = readCollection(this, 'options', itemIndex);
 	const reply = await apiRequest(this, {

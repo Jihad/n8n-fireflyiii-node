@@ -102,7 +102,7 @@ describe.each(servers)('Available Budget on Firefly III $version', (server) => {
 			operation: 'getAll',
 			filters: { startDate: '1998-04-30', endDate: '1998-04-01' },
 		});
-		expect(wrongWay.message).toBe('Start Date must not be after End Date');
+		expect(wrongWay.message).toBe("'Start Date' must not be after 'End Date'");
 
 		const two = await availableBudget({ operation: 'getAll', limit: 2 });
 		expect(two).toHaveLength(2);

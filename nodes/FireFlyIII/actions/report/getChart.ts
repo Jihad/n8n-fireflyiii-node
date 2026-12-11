@@ -194,7 +194,7 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 	const { start, end } = readDays(
 		this,
 		itemIndex,
-		'A chart covers the days between a Start Date and an End Date.',
+		"A chart covers the days between a 'Start Date' and an 'End Date'.",
 	);
 	const options = readCollection(this, 'options', itemIndex);
 
@@ -214,11 +214,11 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 		if (accounts.length > 0 && preselected !== undefined) {
 			throw new NodeOperationError(
 				this.getNode(),
-				'Account IDs and Accounts to Include cannot be used together',
+				"'Account IDs' and 'Accounts to Include' cannot be used together",
 				{
 					itemIndex,
 					description:
-						'Firefly III would cover the accounts of Accounts to Include and ignore the IDs. Remove one of the two options.',
+						"Firefly III would cover the accounts of 'Accounts to Include' and ignore the IDs. Remove one of the two options.",
 				},
 			);
 		}

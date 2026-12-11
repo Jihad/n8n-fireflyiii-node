@@ -370,22 +370,22 @@ describe('Piggy Bank: Create', () => {
 	});
 
 	it.each([
-		[{ name: ' ' }, 'Name is required'],
+		[{ name: ' ' }, "'Name' is required"],
 		[{ accounts: {} }, 'A piggy bank needs at least one account'],
 		[{ accounts: { account: [] } }, 'A piggy bank needs at least one account'],
-		[{ accounts: accountsOf(['']) }, 'Account is required in entry 1 of Accounts'],
-		[{ accounts: accountsOf(['1'], ['2'], ['1', '5']) }, 'Account 1 is listed twice in Accounts'],
+		[{ accounts: accountsOf(['']) }, "'Account' is required in entry 1 of 'Accounts'"],
+		[{ accounts: accountsOf(['1'], ['2'], ['1', '5']) }, "Account 1 is listed twice in 'Accounts'"],
 		[
 			{ accounts: accountsOf(['1', 'a lot']) },
-			'Saved Amount must be a number such as 12.50, but got "a lot"',
+			'\'Saved Amount\' must be a number such as 12.50, but got "a lot"',
 		],
-		[{ accounts: { account: ['1'] } }, 'Accounts must be a list of accounts, but got a list'],
+		[{ accounts: { account: ['1'] } }, "'Accounts' must be a list of accounts, but got a list"],
 		[
 			{ accounts: { account: [{ accountId: picked('../bills/1', 'id') }] } },
-			'Account ID must be a whole number, but got "../bills/1"',
+			'The ID in \'Account\' must be a whole number, but got "../bills/1"',
 		],
-		[{ targetAmount: 'much' }, 'Target Amount must be a number such as 12.50, but got "much"'],
-		[{ additionalFields: { order: 1.5 } }, 'Order must be a whole number, but got "1.5"'],
+		[{ targetAmount: 'much' }, '\'Target Amount\' must be a number such as 12.50, but got "much"'],
+		[{ additionalFields: { order: 1.5 } }, '\'Order\' must be a whole number, but got "1.5"'],
 	])('refuses %j before anything is sent', async (given, message) => {
 		expect(await refusal({ parameters: params('create', { ...required, ...given }) })).toBe(
 			message,
@@ -471,11 +471,11 @@ describe('Piggy Bank: Get and Get Many', () => {
 	});
 
 	it.each([
-		[{ piggyBankFilterBy: 'account', accountId: picked('') }, 'Account is required'],
-		[{ piggyBankFilterBy: 'objectGroup', objectGroupId: picked('') }, 'Object Group is required'],
+		[{ piggyBankFilterBy: 'account', accountId: picked('') }, "'Account' is required"],
+		[{ piggyBankFilterBy: 'objectGroup', objectGroupId: picked('') }, "'Object Group' is required"],
 		[
 			{ piggyBankFilterBy: 'bill' },
-			'Filter By must be one of none, account, objectGroup, but got "bill"',
+			'\'Filter By\' must be one of none, account, objectGroup, but got "bill"',
 		],
 	])('refuses %j before anything is sent', async (given, message) => {
 		expect(await refusal({ parameters: params('getAll', given) })).toBe(message);
@@ -518,9 +518,12 @@ describe('Piggy Bank: Get Events', () => {
 	});
 
 	it.each([
-		[{ piggyBankId: picked('') }, 'Piggy Bank is required'],
-		[{ eventsOf: 'transaction', transactionId: picked('') }, 'Transaction is required'],
-		[{ eventsOf: 'account' }, 'Events Of must be one of piggyBank, transaction, but got "account"'],
+		[{ piggyBankId: picked('') }, "'Piggy Bank' is required"],
+		[{ eventsOf: 'transaction', transactionId: picked('') }, "'Transaction' is required"],
+		[
+			{ eventsOf: 'account' },
+			'\'Events Of\' must be one of piggyBank, transaction, but got "account"',
+		],
 	])('refuses %j before anything is sent', async (given, message) => {
 		expect(await refusal({ parameters: params('getEvents', given) })).toBe(message);
 	});
@@ -675,16 +678,16 @@ describe('Piggy Bank: Update', () => {
 	});
 
 	it.each([
-		[{}, 'Add at least one field to Update Fields'],
+		[{}, "Add at least one field to 'Update Fields'"],
 		// The server answers 422 to an empty name.
-		[{ name: ' ' }, 'Name cannot be empty'],
+		[{ name: ' ' }, "'Name' cannot be empty"],
 		// Newer versions would change nothing, older ones answer 422.
-		[{ accounts: {} }, 'Accounts cannot be empty'],
-		[{ accounts: { account: [] } }, 'Accounts cannot be empty'],
-		[{ accounts: accountsOf(['1'], ['1']) }, 'Account 1 is listed twice in Accounts'],
-		[{ accounts: accountsOf(['']) }, 'Account is required in entry 1 of Accounts'],
-		[{ order: 'last' }, 'Order must be a whole number, but got "last"'],
-		[{ targetDate: 7 }, 'Target Date must be a date, but got "7"'],
+		[{ accounts: {} }, "'Accounts' cannot be empty"],
+		[{ accounts: { account: [] } }, "'Accounts' cannot be empty"],
+		[{ accounts: accountsOf(['1'], ['1']) }, "Account 1 is listed twice in 'Accounts'"],
+		[{ accounts: accountsOf(['']) }, "'Account' is required in entry 1 of 'Accounts'"],
+		[{ order: 'last' }, '\'Order\' must be a whole number, but got "last"'],
+		[{ targetDate: 7 }, '\'Target Date\' must be a date, but got "7"'],
 	])('refuses %j before anything is sent', async (updateFields, message) => {
 		expect(await refusal({ parameters: update(updateFields) })).toBe(message);
 	});
@@ -742,12 +745,12 @@ describe('Piggy Bank: every operation', () => {
 			const path = await refusal({
 				parameters: params(operation, { ...given, piggyBankId: picked('../bills/1', 'id') }),
 			});
-			expect(path).toBe('Piggy Bank ID must be a whole number, but got "../bills/1"');
+			expect(path).toBe('The ID in \'Piggy Bank\' must be a whole number, but got "../bills/1"');
 
 			const empty = await refusal({
 				parameters: params(operation, { ...given, piggyBankId: picked('') }),
 			});
-			expect(empty).toBe('Piggy Bank is required');
+			expect(empty).toBe("'Piggy Bank' is required");
 		},
 	);
 });

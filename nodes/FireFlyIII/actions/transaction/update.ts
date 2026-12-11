@@ -196,8 +196,8 @@ function checkForeignCurrency(
 		throw fail(
 			context,
 			itemIndex,
-			`Foreign Currency needs Foreign Amount${where}`,
-			'Firefly III changes the foreign currency only together with the foreign amount. Add Foreign Amount to the same update.',
+			`'Foreign Currency' needs 'Foreign Amount'${where}`,
+			"Firefly III changes the foreign currency only together with the foreign amount. Add 'Foreign Amount' to the same update.",
 		);
 	}
 }
@@ -228,7 +228,7 @@ function checkNewSplitAccounts(
 			throw fail(
 				context,
 				itemIndex,
-				`${label} is required in split ${index + 1}, which is a new ${split.type}`,
+				`'${label}' is required in split ${index + 1}, which is a new ${split.type}`,
 				'Firefly III would leave this split out without an error.',
 			);
 		}
@@ -251,7 +251,7 @@ function readFormSplits(context: IExecuteFunctions, itemIndex: number): IDataObj
 			fields,
 			requiredFields,
 			itemIndex,
-			`${where}, which is a new split because it has no Split ID`,
+			`${where}, which is a new split because it has no 'Split ID'`,
 		);
 		return fields;
 	});
@@ -287,7 +287,7 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 				this,
 				itemIndex,
 				`Transaction ${id} has ${current.splits.length} splits, and Single Transaction mode can only update a transaction that has one`,
-				'Set Input Mode to Multiple Splits and list every split you want to keep, each with its Split ID.',
+				"Set 'Input Mode' to Multiple Splits and list every split you want to keep, each with its 'Split ID'.",
 			);
 		}
 		body.transactions = [{ transaction_journal_id: splitId, ...fields }];
@@ -311,7 +311,7 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 					throw fail(
 						this,
 						itemIndex,
-						'Group Title is required when a transaction has two or more splits',
+						"'Group Title' is required when a transaction has two or more splits",
 						'This transaction has no group title yet.',
 					);
 				}

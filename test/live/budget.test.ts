@@ -139,7 +139,7 @@ describe.each(servers)('Budget on Firefly III $version', (server) => {
 				name: 'Bud no type',
 				additionalFields: { autoBudgetAmount: '10' },
 			});
-			expect(partial.message).toBe('Auto-Budget Type is required with Auto-Budget Amount');
+			expect(partial.message).toBe("'Auto-Budget Type' is required with 'Auto-Budget Amount'");
 		});
 
 		it('by itself, the server rejects the half year as the specification spells it', async () => {
@@ -250,7 +250,7 @@ describe.each(servers)('Budget on Firefly III $version', (server) => {
 				budgetId: picked(id),
 				options: { startDate: '2012-03-01' },
 			});
-			expect(oneDate.message).toBe('Start Date and End Date must be set together');
+			expect(oneDate.message).toBe("'Start Date' and 'End Date' must be set together");
 		});
 
 		it('lists every budget, and stops at the limit', async () => {
@@ -290,7 +290,7 @@ describe.each(servers)('Budget on Firefly III $version', (server) => {
 				budgetId: picked(id),
 				updateFields: { name: '' },
 			});
-			expect(nameless.message).toBe('Name cannot be empty');
+			expect(nameless.message).toBe("'Name' cannot be empty");
 			// By itself, the server answers 422 to an empty name.
 			for (const name of ['', null]) {
 				expect((await firefly.api('PUT', `budgets/${id}`, { name })).status).toBe(422);
@@ -366,7 +366,7 @@ describe.each(servers)('Budget on Firefly III $version', (server) => {
 			]) {
 				const partial = await refused({ operation: 'update', budgetId: picked(id), updateFields });
 				expect(partial.message).toBe(
-					'Auto-Budget Type, Auto-Budget Amount and Auto-Budget Period must be set together',
+					"'Auto-Budget Type', 'Auto-Budget Amount' and 'Auto-Budget Period' must be set together",
 				);
 			}
 			expect(await autoBudget(id)).toEqual(NO_AUTO_BUDGET);

@@ -38,13 +38,13 @@ describe('readString', () => {
 
 	it('rejects a number that is not one', () => {
 		expect(thrown(() => readString(withParameters({ name: NaN }), 'name', 0, 'Name')).message).toBe(
-			'Name must be text, but got "NaN"',
+			'\'Name\' must be text, but got "NaN"',
 		);
 	});
 
 	it('names the field and the item when the value is not text', () => {
 		const error = thrown(() => readString(withParameters({ a: { b: 1 } }), 'a', 0, 'Name'));
-		expect(error.message).toBe('Name must be text, but got an object');
+		expect(error.message).toBe("'Name' must be text, but got an object");
 		expect(error.context.itemIndex).toBe(0);
 	});
 });
@@ -57,7 +57,7 @@ describe('readRequiredString', () => {
 	it('rejects an empty value', () => {
 		expect(
 			thrown(() => readRequiredString(withParameters({ a: '  ' }), 'a', 0, 'Name')).message,
-		).toBe('Name is required');
+		).toBe("'Name' is required");
 	});
 });
 
@@ -70,7 +70,7 @@ describe('readBoolean', () => {
 
 	it('rejects anything else', () => {
 		expect(thrown(() => readBoolean(withParameters({ a: 'yes' }), 'a', 0, 'Force')).message).toBe(
-			'Force must be true or false, but got "yes"',
+			'\'Force\' must be true or false, but got "yes"',
 		);
 	});
 });
@@ -84,7 +84,7 @@ describe('readNumber', () => {
 
 	it('rejects text that is not a number', () => {
 		expect(thrown(() => readNumber(withParameters({ a: 'x' }), 'a', 0, 'Order', 1)).message).toBe(
-			'Order must be a number, but got "x"',
+			'\'Order\' must be a number, but got "x"',
 		);
 	});
 });
@@ -103,7 +103,7 @@ describe('readOption', () => {
 		const error = thrown(() =>
 			readOption(withParameters({ a: 'loan' }), 'a', 0, 'Type', allowed, 'asset'),
 		);
-		expect(error.message).toBe('Type must be one of asset, expense, but got "loan"');
+		expect(error.message).toBe('\'Type\' must be one of asset, expense, but got "loan"');
 	});
 });
 
@@ -120,10 +120,10 @@ describe('asOption', () => {
 
 	it('rejects a value that is not offered', () => {
 		expect(thrown(() => asOption(context, 'loan', 0, 'Type', allowed)).message).toBe(
-			'Type must be one of asset, expense, but got "loan"',
+			'\'Type\' must be one of asset, expense, but got "loan"',
 		);
 		expect(thrown(() => asOption(context, ['asset'], 0, 'Type', allowed)).message).toBe(
-			'Type must be one of asset, expense, but got a list',
+			"'Type' must be one of asset, expense, but got a list",
 		);
 	});
 });
@@ -160,7 +160,7 @@ describe('readLimit', () => {
 
 	it.each([0, -1, 2.5])('rejects a limit of %j', (limit) => {
 		expect(thrown(() => readLimit(withParameters({ limit }), 0)).message).toContain(
-			'Limit must be a whole number of 1 or more',
+			"'Limit' must be a whole number of 1 or more",
 		);
 	});
 });
@@ -185,17 +185,17 @@ describe('value coercers', () => {
 
 	it('reject a value that is not a date', () => {
 		const error = thrown(() => asDate(context, 42, 2, 'Start Date'));
-		expect(error.message).toBe('Start Date must be a date, but got "42"');
+		expect(error.message).toBe('\'Start Date\' must be a date, but got "42"');
 		expect(error.context.itemIndex).toBe(2);
 		expect(thrown(() => asDateTime(context, {}, 0, 'Date')).message).toBe(
-			'Date must be a date and time, but got an object',
+			"'Date' must be a date and time, but got an object",
 		);
 	});
 
 	it('convert amounts and reject what is not a number', () => {
 		expect(asAmount(context, 12.5, 0, 'Amount')).toBe('12.5');
 		expect(thrown(() => asAmount(context, '12,50', 1, 'Amount')).message).toBe(
-			'Amount must be a number such as 12.50, but got "12,50"',
+			'\'Amount\' must be a number such as 12.50, but got "12,50"',
 		);
 	});
 
@@ -208,16 +208,16 @@ describe('value coercers', () => {
 		expect(rows({ row: { a: 1 } })).toEqual([{ a: 1 }]);
 		// Taken for an empty list, an update would leave the rows out without a word.
 		expect(thrown(() => rows([{ a: 1 }])).message).toBe(
-			'Rows must be the list the form builds, but got a list',
+			"'Rows' must be the list the form builds, but got a list",
 		);
 		expect(thrown(() => rows({ rows: [{ a: 1 }] })).message).toBe(
-			'Rows must be the list the form builds, but got an object',
+			"'Rows' must be the list the form builds, but got an object",
 		);
 		expect(thrown(() => rows('[]')).message).toBe(
-			'Rows must be the list the form builds, but got "[]"',
+			'\'Rows\' must be the list the form builds, but got "[]"',
 		);
 		expect(thrown(() => rows({ row: ['a'] })).message).toBe(
-			'Rows must be a list of rows, but got a list',
+			"'Rows' must be a list of rows, but got a list",
 		);
 	});
 
@@ -233,18 +233,18 @@ describe('value coercers', () => {
 	it('reject a list of IDs with an entry that is not one', () => {
 		const error = thrown(() => asIdList(context, '1,savings', 3, 'Account IDs'));
 		expect(error.message).toBe(
-			'Account IDs must be IDs separated by commas, such as 1,4, but got "savings"',
+			'\'Account IDs\' must be IDs separated by commas, such as 1,4, but got "savings"',
 		);
 		expect(error.context.itemIndex).toBe(3);
 		for (const wrong of ['1.5', '-2', [1, null], [true], { id: 1 }, 1.5]) {
-			expect(() => asIdList(context, wrong, 0, 'Account IDs')).toThrow('Account IDs must be IDs');
+			expect(() => asIdList(context, wrong, 0, 'Account IDs')).toThrow("'Account IDs' must be IDs");
 		}
 	});
 
 	// A filter that was filled in and holds no ID must not become no filter.
 	it.each([[','], [' , '], [[]], [['', ' ']]])('reject %j, which holds no ID', (nothing) => {
 		expect(thrown(() => asIdList(context, nothing, 2, 'Account IDs')).message).toBe(
-			'Account IDs must hold at least one ID, such as 1,4',
+			"'Account IDs' must hold at least one ID, such as 1,4",
 		);
 	});
 
@@ -252,7 +252,7 @@ describe('value coercers', () => {
 		expect(asBoolean(context, true, 0, 'Force')).toBe(true);
 		expect(asBoolean(context, 'false', 0, 'Force')).toBe(false);
 		expect(thrown(() => asBoolean(context, 1, 0, 'Force')).message).toBe(
-			'Force must be true or false, but got "1"',
+			'\'Force\' must be true or false, but got "1"',
 		);
 	});
 
@@ -260,7 +260,7 @@ describe('value coercers', () => {
 		const traceId = '123e4567-e89b-12d3-a456-426614174000';
 		expect(asTraceId(context, ` ${traceId} `, 0)).toBe(traceId);
 		const error = thrown(() => asTraceId(context, 'abc', 3));
-		expect(error.message).toBe('Trace ID must be a UUID, but got "abc"');
+		expect(error.message).toBe('\'Trace ID\' must be a UUID, but got "abc"');
 		expect(error.context.itemIndex).toBe(3);
 	});
 });
@@ -285,11 +285,11 @@ describe('readJsonList', () => {
 	});
 
 	it('refuses what is not a list of objects, and names the entry', () => {
-		expect(thrown(() => list('[')).message).toBe('A is not valid JSON');
-		expect(thrown(() => list('null')).message).toBe('A must be a list of objects, but got null');
-		expect(thrown(() => list(5)).message).toBe('A must be a list of objects, but got "5"');
+		expect(thrown(() => list('[')).message).toBe("'A' is not valid JSON");
+		expect(thrown(() => list('null')).message).toBe("'A' must be a list of objects, but got null");
+		expect(thrown(() => list(5)).message).toBe('\'A\' must be a list of objects, but got "5"');
 		expect(thrown(() => list('[{}, "x"]')).message).toBe(
-			'A must be a list of objects, but entry 2 is "x"',
+			'\'A\' must be a list of objects, but entry 2 is "x"',
 		);
 	});
 });

@@ -192,11 +192,11 @@ describe.each(kinds)('$label', ({ resource, picker, label, path, record, simplif
 
 		it('refuses an empty picker and an ID that is not a number', async () => {
 			expect(await refusal({ parameters: params('get', { [picker]: picked('') }) })).toBe(
-				`${label} is required`,
+				`'${label}' is required`,
 			);
 			expect(
 				await refusal({ parameters: params('get', { [picker]: picked('../accounts/1', 'id') }) }),
-			).toBe(`${label} ID must be a whole number, but got "../accounts/1"`);
+			).toBe(`The ID in '${label}' must be a whole number, but got "../accounts/1"`);
 		});
 	});
 
@@ -287,9 +287,9 @@ describe.each(kinds)('$label', ({ resource, picker, label, path, record, simplif
 		it('refuses an account that is not an ID, before any request', async () => {
 			expect(
 				await refusal({ parameters: one('test', { filters: { accountIds: '1,checking' } }) }),
-			).toBe('Account IDs must be IDs separated by commas, such as 1,4, but got "checking"');
+			).toBe('\'Account IDs\' must be IDs separated by commas, such as 1,4, but got "checking"');
 			expect(await refusal({ parameters: one('test', { filters: { accountIds: [1, {}] } }) })).toBe(
-				'Account IDs must be IDs separated by commas, such as 1,4, but got an object',
+				"'Account IDs' must be IDs separated by commas, such as 1,4, but got an object",
 			);
 		});
 
@@ -299,12 +299,12 @@ describe.each(kinds)('$label', ({ resource, picker, label, path, record, simplif
 			async (operation) => {
 				for (const accountIds of ['', ' ', null]) {
 					expect(await refusal({ parameters: one(operation, { filters: { accountIds } }) })).toBe(
-						'Account IDs is empty',
+						"'Account IDs' is empty",
 					);
 				}
 				for (const accountIds of [',', []]) {
 					expect(await refusal({ parameters: one(operation, { filters: { accountIds } }) })).toBe(
-						'Account IDs must hold at least one ID, such as 1,4',
+						"'Account IDs' must hold at least one ID, such as 1,4",
 					);
 				}
 			},
@@ -314,7 +314,7 @@ describe.each(kinds)('$label', ({ resource, picker, label, path, record, simplif
 			const message = await refusal({
 				parameters: one('test', { filters: { startDate: '2026-03-01', endDate: '2026-01-01' } }),
 			});
-			expect(message).toBe('Start Date must not be after End Date');
+			expect(message).toBe("'Start Date' must not be after 'End Date'");
 		});
 
 		it('accepts one end of the range, and the same day at both ends', async () => {
@@ -359,16 +359,16 @@ describe.each(kinds)('$label', ({ resource, picker, label, path, record, simplif
 		it('refuses a bad filter before anything runs', async () => {
 			expect(
 				await refusal({ parameters: one('trigger', { filters: { accountIds: 'all' } }) }),
-			).toBe('Account IDs must be IDs separated by commas, such as 1,4, but got "all"');
+			).toBe('\'Account IDs\' must be IDs separated by commas, such as 1,4, but got "all"');
 			expect(
 				await refusal({
 					parameters: one('trigger', {
 						filters: { startDate: '2026-03-01', endDate: '2026-01-01' },
 					}),
 				}),
-			).toBe('Start Date must not be after End Date');
+			).toBe("'Start Date' must not be after 'End Date'");
 			expect(await refusal({ parameters: params('trigger', { [picker]: picked('') }) })).toBe(
-				`${label} is required`,
+				`'${label}' is required`,
 			);
 		});
 
@@ -392,7 +392,7 @@ describe.each(kinds)('$label', ({ resource, picker, label, path, record, simplif
 			});
 			expect(options.headers).toMatchObject({ 'X-Trace-Id': traceId });
 			expect(await refusal({ parameters: one(operation, { options: { traceId: 'abc' } }) })).toBe(
-				'Trace ID must be a UUID, but got "abc"',
+				'\'Trace ID\' must be a UUID, but got "abc"',
 			);
 		},
 	);
@@ -428,15 +428,15 @@ describe('Rule: Get Many', () => {
 	it('asks for the record the filter needs', async () => {
 		expect(
 			await refusal({ parameters: params({ ruleFilterBy: 'ruleGroup', ruleGroupId: picked('') }) }),
-		).toBe('Rule Group is required');
+		).toBe("'Rule Group' is required");
 		expect(
 			await refusal({ parameters: params({ ruleFilterBy: 'bill', billId: picked('') }) }),
-		).toBe('Bill is required');
+		).toBe("'Bill' is required");
 	});
 
 	it('refuses a Filter By it does not know', async () => {
 		expect(await refusal({ parameters: params({ ruleFilterBy: 'account' }) })).toBe(
-			'Filter By must be one of bill, none, ruleGroup, but got "account"',
+			'\'Filter By\' must be one of bill, none, ruleGroup, but got "account"',
 		);
 	});
 

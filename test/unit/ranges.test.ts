@@ -42,13 +42,13 @@ describe('readDateRange', () => {
 		const error = thrown(() =>
 			readDateRange(context, { startDate: '2026-03-02', endDate: '2026-03-01' }, 4),
 		);
-		expect(error.message).toBe('Start Date must not be after End Date');
+		expect(error.message).toBe("'Start Date' must not be after 'End Date'");
 		expect(error.context.itemIndex).toBe(4);
 	});
 
 	it('refuses a value that cannot be a date', () => {
 		expect(thrown(() => readDateRange(context, { endDate: 5 }, 0)).message).toBe(
-			'End Date must be a date, but got "5"',
+			'\'End Date\' must be a date, but got "5"',
 		);
 	});
 
@@ -56,7 +56,7 @@ describe('readDateRange', () => {
 	// spent and the limits of a budget come back empty (6.4.0 and 6.7.17).
 	it.each(['last month', '03/01/2026', '2026-3-1'])('refuses %j, which is not a date', (text) => {
 		const error = thrown(() => readDateRange(context, { startDate: text }, 2));
-		expect(error.message).toBe(`Start Date must be a date, but got "${text}"`);
+		expect(error.message).toBe(`'Start Date' must be a date, but got "${text}"`);
 		expect(error.context.itemIndex).toBe(2);
 	});
 });
@@ -74,7 +74,7 @@ describe('asQueryDate', () => {
 
 	it('refuses text that is not a date, which a body would leave to Firefly III', () => {
 		expect(thrown(() => asQueryDate(context, 'tomorrow', 0, 'Balance Date')).message).toBe(
-			'Balance Date must be a date, but got "tomorrow"',
+			'\'Balance Date\' must be a date, but got "tomorrow"',
 		);
 	});
 });

@@ -188,7 +188,7 @@ describe.each(servers)('Category on Firefly III $version', (server) => {
 				categoryId: picked(id),
 				updateFields: { name: '' },
 			});
-			expect(empty.message).toBe('Name cannot be empty');
+			expect(empty.message).toBe("'Name' cannot be empty");
 
 			const direct = await firefly.api('PUT', `categories/${id}`, { name: null });
 			expect(direct.status).toBe(422);

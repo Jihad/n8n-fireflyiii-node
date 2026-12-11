@@ -230,7 +230,7 @@ describe.each(servers)('Transaction Link on Firefly III $version', (server) => {
 					additionalFields: { inwardSplitId: other.journals[0] },
 				});
 				expect(error.message).toBe(
-					`Inward Split ID ${other.journals[0]} is not a split of the transaction ${split.id}`,
+					`'Inward Split ID' ${other.journals[0]} is not a split of the transaction ${split.id}`,
 				);
 				expect(await linksOf(other)).toEqual([]);
 			});
@@ -401,7 +401,7 @@ describe.each(servers)('Transaction Link on Firefly III $version', (server) => {
 				transactionLinkId: id,
 				updateFields: { inwardSplitId: spare.journals[0] },
 			});
-			expect(error.message).toBe('Inward Split ID needs Inward Transaction as well');
+			expect(error.message).toBe("'Inward Split ID' needs 'Inward Transaction' as well");
 			expect(await stored(id)).toEqual(before);
 		});
 

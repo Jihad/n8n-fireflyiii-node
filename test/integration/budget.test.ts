@@ -99,7 +99,7 @@ describe('Budget: Create inside n8n', () => {
 		expect(bodyOf(0)).toEqual({ name: 'Plain' });
 		expect(run.items?.map((item) => item.json)).toEqual([
 			{ id: '3', name: 'Groceries' },
-			{ error: 'Auto-Budget Type is required with Auto-Budget Amount' },
+			{ error: "'Auto-Budget Type' is required with 'Auto-Budget Amount'" },
 		]);
 	});
 });

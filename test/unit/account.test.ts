@@ -472,31 +472,31 @@ describe('Account: Create', () => {
 	});
 
 	it.each([
-		[{ name: '  ', accountType: 'asset', accountRole: 'defaultAsset' }, 'Name is required'],
-		[{ name: 'A', accountType: '' }, 'Type is required'],
+		[{ name: '  ', accountType: 'asset', accountRole: 'defaultAsset' }, "'Name' is required"],
+		[{ name: 'A', accountType: '' }, "'Type' is required"],
 		[
 			{ name: 'A', accountType: 'cash' },
-			'Type must be one of asset, expense, liability, revenue, but got "cash"',
+			'\'Type\' must be one of asset, expense, liability, revenue, but got "cash"',
 		],
 		[
 			{ name: 'A', accountType: 'asset', accountRole: '' },
-			'Account Role is required when Type is Asset',
+			"'Account Role' is required when 'Type' is Asset",
 		],
 		[
 			{ name: 'A', accountType: 'asset', accountRole: 'ccAsset', monthlyPaymentDate: '2026-01-15' },
-			'Card Type is required when Account Role is Credit Card',
+			"'Card Type' is required when 'Account Role' is Credit Card",
 		],
 		[
 			{ name: 'A', accountType: 'asset', accountRole: 'ccAsset', creditCardType: 'monthlyFull' },
-			'Monthly Payment Date is required when Account Role is Credit Card',
+			"'Monthly Payment Date' is required when 'Account Role' is Credit Card",
 		],
 		[
 			{ name: 'A', accountType: 'liability', liabilityDirection: 'debit' },
-			'Liability Type is required when Type is Liability',
+			"'Liability Type' is required when 'Type' is Liability",
 		],
 		[
 			{ name: 'A', accountType: 'liability', liabilityType: 'loan' },
-			'Liability Direction is required when Type is Liability',
+			"'Liability Direction' is required when 'Type' is Liability",
 		],
 		[
 			{
@@ -507,11 +507,11 @@ describe('Account: Create', () => {
 				interest: '5',
 				interestPeriod: 'daily',
 			},
-			'Interest Period must be one of half-year, monthly, quarterly, weekly, yearly, but got "daily"',
+			'\'Interest Period\' must be one of half-year, monthly, quarterly, weekly, yearly, but got "daily"',
 		],
 		[
 			{ name: 'A', accountType: 'expense', additionalFields: { openingBalance: 'a lot' } },
-			'Opening Balance must be a number such as 12.50, but got "a lot"',
+			'\'Opening Balance\' must be a number such as 12.50, but got "a lot"',
 		],
 	])('refuses %j before anything is sent', async (given, message) => {
 		expect(await refusal({ parameters: params('create', given) })).toBe(message);
@@ -569,12 +569,12 @@ describe('Account: Get', () => {
 		const message = await refusal({
 			parameters: params('get', { accountId: picked('7'), options: { balanceDate: 5 } }),
 		});
-		expect(message).toBe('Balance Date must be a date, but got "5"');
+		expect(message).toBe('\'Balance Date\' must be a date, but got "5"');
 
 		const text = await refusal({
 			parameters: params('get', { accountId: picked('7'), options: { balanceDate: 'yesterday' } }),
 		});
-		expect(text).toBe('Balance Date must be a date, but got "yesterday"');
+		expect(text).toBe('\'Balance Date\' must be a date, but got "yesterday"');
 	});
 });
 
@@ -649,7 +649,7 @@ describe('Account: Get Many', () => {
 			parameters: params('getAll', { filters: { typeFilter: 'loan' } }),
 		});
 		expect(message).toBe(
-			'Type must be one of all, asset, cash, expense, liabilities, revenue, but got "loan"',
+			'\'Type\' must be one of all, asset, cash, expense, liabilities, revenue, but got "loan"',
 		);
 	});
 });
@@ -723,14 +723,14 @@ describe('Account: Search', () => {
 	});
 
 	it.each([
-		[{ query: '  ' }, 'Query is required'],
+		[{ query: '  ' }, "'Query' is required"],
 		[
 			{ query: 'a', searchIn: 'bic' },
-			'Search In must be one of all, iban, id, name, number, but got "bic"',
+			'\'Search In\' must be one of all, iban, id, name, number, but got "bic"',
 		],
 		[
 			{ query: 'a', typeFilter: 'liability' },
-			'Type must be one of all, asset, cash, expense, liabilities, revenue, but got "liability"',
+			'\'Type\' must be one of all, asset, cash, expense, liabilities, revenue, but got "liability"',
 		],
 	])('refuses %j before anything is sent', async (given, message) => {
 		expect(await refusal({ parameters: params('search', given) })).toBe(message);
@@ -800,14 +800,14 @@ describe('Account: Update', () => {
 			accountId: picked('7'),
 			updateFields: { notes: 'x', [name]: empty },
 		});
-		expect(await refusal({ parameters })).toBe(`${label} cannot be empty`);
+		expect(await refusal({ parameters })).toBe(`'${label}' cannot be empty`);
 	});
 
 	it('sends the three parts of a location together or not at all', async () => {
 		for (const part of [{ latitude: 1 }, { latitude: 1, longitude: 2 }, { zoomLevel: 3 }]) {
 			const parameters = params('update', { accountId: picked('7'), updateFields: part });
 			expect(await refusal({ parameters })).toBe(
-				'Latitude, Longitude and Zoom Level must be set together',
+				"'Latitude', 'Longitude' and 'Zoom Level' must be set together",
 			);
 		}
 		const created = params('create', {
@@ -816,7 +816,7 @@ describe('Account: Update', () => {
 			additionalFields: { longitude: 2 },
 		});
 		expect(await refusal({ parameters: created })).toBe(
-			'Latitude, Longitude and Zoom Level must be set together',
+			"'Latitude', 'Longitude' and 'Zoom Level' must be set together",
 		);
 	});
 
@@ -942,20 +942,20 @@ describe('Account: Update', () => {
 	});
 
 	it.each([
-		[{}, 'Add at least one field to Update Fields'],
-		[{ updateFields: {} }, 'Add at least one field to Update Fields'],
-		[{ updateFields: { accountType: 'expense' } }, 'Add at least one field to Update Fields'],
+		[{}, "Add at least one field to 'Update Fields'"],
+		[{ updateFields: {} }, "Add at least one field to 'Update Fields'"],
+		[{ updateFields: { accountType: 'expense' } }, "Add at least one field to 'Update Fields'"],
 		[
 			{ updateFields: { interestPeriod: 'quarterly' } },
-			'Interest Period must be one of daily, monthly, yearly, but got "quarterly"',
+			'\'Interest Period\' must be one of daily, monthly, yearly, but got "quarterly"',
 		],
 		[
 			{ updateFields: { liabilityType: 'none' } },
-			'Liability Type must be one of debt, loan, mortgage, but got "none"',
+			'\'Liability Type\' must be one of debt, loan, mortgage, but got "none"',
 		],
 		[
 			{ updateFields: { openingBalanceDate: 5 } },
-			'Opening Balance Date must be a date, but got "5"',
+			'\'Opening Balance Date\' must be a date, but got "5"',
 		],
 	])('refuses %j before anything is sent', async (given, message) => {
 		const parameters = params('update', { accountId: picked('7'), ...given });
@@ -1003,7 +1003,7 @@ describe('Account: every operation', () => {
 		const message = await refusal({
 			parameters: params(operation, { ...given, options: { traceId: 'abc' } }),
 		});
-		expect(message).toBe('Trace ID must be a UUID, but got "abc"');
+		expect(message).toBe('\'Trace ID\' must be a UUID, but got "abc"');
 	});
 
 	const withAccount = minimal.filter(([, given]) => 'accountId' in given);
@@ -1019,7 +1019,7 @@ describe('Account: every operation', () => {
 			'../budgets/1',
 		]) {
 			const message = await refusal({ parameters: params(operation, { ...given, accountId }) });
-			expect(message).toBe('Account ID must be a whole number, but got "../budgets/1"');
+			expect(message).toBe('The ID in \'Account\' must be a whole number, but got "../budgets/1"');
 		}
 	});
 
@@ -1027,6 +1027,6 @@ describe('Account: every operation', () => {
 		const message = await refusal({
 			parameters: params(operation, { ...given, accountId: picked('') }),
 		});
-		expect(message).toBe('Account is required');
+		expect(message).toBe("'Account' is required");
 	});
 });

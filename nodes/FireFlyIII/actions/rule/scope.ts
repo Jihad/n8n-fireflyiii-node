@@ -72,7 +72,7 @@ export function readScope(context: IExecuteFunctions, itemIndex: number): QueryP
 	// The filter was added and holds nothing, for example an expression without
 	// a result. Sent like that, a trigger would change every account.
 	if ('accountIds' in filters && accounts.length === 0) {
-		throw new NodeOperationError(context.getNode(), 'Account IDs is empty', {
+		throw new NodeOperationError(context.getNode(), "'Account IDs' is empty", {
 			itemIndex,
 			description: 'Enter the IDs of the accounts, or remove the filter to cover every account.',
 		});

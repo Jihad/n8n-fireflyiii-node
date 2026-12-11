@@ -39,7 +39,7 @@ export function readRange(
 	if (start === undefined || end === undefined) {
 		throw new NodeOperationError(
 			context.getNode(),
-			'Start Date and End Date must be set together',
+			"'Start Date' and 'End Date' must be set together",
 			{
 				itemIndex,
 				description: 'Firefly III works out the payment dates of a bill for a range with two ends.',

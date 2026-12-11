@@ -508,7 +508,7 @@ describe.each(servers)('Attachment files on Firefly III $version', (server) => {
 			file(PNG, 'AttUp wrong split.png'),
 		);
 		expect(error.message).toBe(
-			`Split ID ${otherJournal} is not a split of the transaction ${transaction}`,
+			`'Split ID' ${otherJournal} is not a split of the transaction ${transaction}`,
 		);
 		for (const journal of journals) expect(error.description).toContain(journal);
 		expect(await firefly.run(node('getAll', { returnAll: true }))).toHaveLength(before.length);
@@ -819,7 +819,10 @@ describe.each(servers)('Attachment files on Firefly III $version', (server) => {
 			expect((await firefly.api('PUT', `attachments/${attachment}`, {})).status).toBe(200);
 
 			const error = await firefly.fail(update({ notes: '' }));
-			expect(error).toMatchObject({ name: 'NodeOperationError', message: 'Notes cannot be empty' });
+			expect(error).toMatchObject({
+				name: 'NodeOperationError',
+				message: "'Notes' cannot be empty",
+			});
 			expect(await firefly.attributes(`attachments/${attachment}`)).toMatchObject({
 				notes: 'Both',
 			});

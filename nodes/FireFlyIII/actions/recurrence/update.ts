@@ -159,7 +159,7 @@ function buildTransactions(
 				context,
 				itemIndex,
 				`Transaction ${change.id} is not a transaction of recurrence ${recurrenceId}`,
-				'Get the recurrence to see the IDs of its transactions, or leave Transaction ID empty to add one.',
+				"Get the recurrence to see the IDs of its transactions, or leave 'Transaction ID' empty to add one.",
 			);
 		}
 		if (byId.has(change.id)) {

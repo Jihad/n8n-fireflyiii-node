@@ -183,7 +183,7 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 		throw fail(
 			this,
 			itemIndex,
-			'Group Title is required when a transaction has two or more splits',
+			"'Group Title' is required when a transaction has two or more splits",
 		);
 	}
 

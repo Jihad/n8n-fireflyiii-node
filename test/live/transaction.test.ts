@@ -435,7 +435,7 @@ describe.each(servers)('Transaction on Firefly III $version', (server) => {
 				}),
 			);
 			expect(error.message).toBe(
-				'Source Account is required in split 3, which is a new withdrawal',
+				"'Source Account' is required in split 3, which is a new withdrawal",
 			);
 			expect(await firefly.splits(id)).toHaveLength(2);
 		});

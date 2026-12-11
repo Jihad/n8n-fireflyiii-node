@@ -290,7 +290,7 @@ describe.each(servers)('Account on Firefly III $version', (server) => {
 				accountId: picked(id),
 				updateFields: { zoomLevel: 3 },
 			});
-			expect(partial.message).toBe('Latitude, Longitude and Zoom Level must be set together');
+			expect(partial.message).toBe("'Latitude', 'Longitude' and 'Zoom Level' must be set together");
 		});
 
 		it('changes a liability: its type, direction, interest and opening balance', async () => {

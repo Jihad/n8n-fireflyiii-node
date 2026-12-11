@@ -90,7 +90,7 @@ describe('Available Budget inside n8n', () => {
 		expect(sent()).toEqual(['GET /api/v1/available-budgets/5']);
 		expect(run.items?.map((item) => item.json)).toEqual([
 			{ id: '5', currency_code: 'EUR', amount: '150.00' },
-			{ error: 'Available Budget ID must be a whole number, but got "5/.."' },
+			{ error: '\'Available Budget ID\' must be a whole number, but got "5/.."' },
 		]);
 	});
 });

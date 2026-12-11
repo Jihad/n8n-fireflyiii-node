@@ -1,6 +1,7 @@
 import type { IExecuteFunctions } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
+import { quoted } from '../../helpers/params';
 import { asQueryDate, isAfter, startAfterEnd } from '../../helpers/ranges';
 
 /** One end of the range of a report. Firefly III has no answer without either of them. */
@@ -14,7 +15,7 @@ function readDay(
 	const value: unknown = context.getNodeParameter(name, itemIndex, '');
 	const day = asQueryDate(context, value, itemIndex, label);
 	if (day === undefined) {
-		throw new NodeOperationError(context.getNode(), `${label} is required`, {
+		throw new NodeOperationError(context.getNode(), `${quoted(label)} is required`, {
 			itemIndex,
 			description: why,
 		});

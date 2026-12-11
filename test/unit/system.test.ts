@@ -111,7 +111,9 @@ describe('System', () => {
 				options: { date: 'tomorrow' },
 			},
 		});
-		await expect(router.call(context)).rejects.toThrow('Date must be a date, but got "tomorrow"');
+		await expect(router.call(context)).rejects.toThrow(
+			'\'Date\' must be a date, but got "tomorrow"',
+		);
 		expect(requests).toHaveLength(0);
 	});
 
@@ -119,7 +121,7 @@ describe('System', () => {
 		const { context, requests } = fakeExecute({
 			parameters: { resource: 'system', operation: 'runCron', cliToken: '  ' },
 		});
-		await expect(router.call(context)).rejects.toThrow('Command Line Token is required');
+		await expect(router.call(context)).rejects.toThrow("'Command Line Token' is required");
 		expect(requests).toHaveLength(0);
 	});
 });

@@ -3,7 +3,7 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import type { Field } from '../../helpers/fields';
 import { recordLocator } from '../../helpers/locators';
-import { isPlainObject } from '../../helpers/params';
+import { isPlainObject, quoted } from '../../helpers/params';
 import { apiRequest } from '../../transport';
 
 /**
@@ -154,7 +154,7 @@ const PERIOD = autoBudgetPeriodField.api;
 /** The fields that say how an auto-budget works. They mean nothing without a type. */
 const DETAILS = [autoBudgetAmountField, autoBudgetCurrencyField, autoBudgetPeriodField];
 
-const labelOf = (field: Field) => field.property.displayName;
+const labelOf = (field: Field) => quoted(field.property.displayName);
 
 function listed(fields: Field[]): string {
 	const labels = fields.map(labelOf);
@@ -182,7 +182,7 @@ function refuseDetailsWithNone(
 	throw fail(
 		context,
 		itemIndex,
-		`${listed(given)} cannot be set when Auto-Budget Type is None`,
+		`${listed(given)} cannot be set when 'Auto-Budget Type' is None`,
 		'None means the budget has no auto-budget. Remove the other auto-budget fields, or choose another type.',
 	);
 }
@@ -211,7 +211,7 @@ export function checkAutoBudget(
 		throw fail(
 			context,
 			itemIndex,
-			`Auto-Budget Type is required with ${listed(given)}`,
+			`'Auto-Budget Type' is required with ${listed(given)}`,
 			'Firefly III ignores the other auto-budget fields when it gets no type.',
 		);
 	}
@@ -219,7 +219,7 @@ export function checkAutoBudget(
 		(field) => body[field.api] === undefined,
 	);
 	if (missing.length > 0) {
-		throw fail(context, itemIndex, `${listed(missing)} must be set with Auto-Budget Type`);
+		throw fail(context, itemIndex, `${listed(missing)} must be set with 'Auto-Budget Type'`);
 	}
 }
 
@@ -266,7 +266,7 @@ export async function completeAutoBudget(
 		throw fail(
 			context,
 			itemIndex,
-			'Auto-Budget Type, Auto-Budget Amount and Auto-Budget Period must be set together',
+			"'Auto-Budget Type', 'Auto-Budget Amount' and 'Auto-Budget Period' must be set together",
 			'The budget has no auto-budget yet, so Firefly III needs all three to create one.',
 		);
 	}

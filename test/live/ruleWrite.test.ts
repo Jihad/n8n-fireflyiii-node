@@ -289,21 +289,21 @@ describe.each(servers)('Rule and Rule Group, written, on Firefly III $version', 
 			for (const [parameters, reason] of [
 				[
 					rule({ triggers: triggers({ type: 'description_contains', value: '' }) }),
-					'triggers.0.value: The triggers.0.value must be at least 1 characters.',
+					"'triggers.0.value': The triggers.0.value must be at least 1 characters.",
 				],
 				[
 					rule({ actions: actions({ type: 'set_category' }) }),
-					'actions.0.value: The actions.0.value field is required when actions.0.type is set_category.',
+					"'actions.0.value': The actions.0.value field is required when actions.0.type is set_category.",
 				],
 				[
 					rule({ triggers: triggers({ type: 'amount_more', value: 'a lot' }) }),
-					'triggers.0.value: This value is invalid for the selected trigger.',
+					"'triggers.0.value': This value is invalid for the selected trigger.",
 				],
 				[
 					rule({ ruleGroup: picked('99999') }),
-					'rule_group_id: The value of rule group id is unknown.',
+					"'rule_group_id': The value of rule group id is unknown.",
 				],
-				[first, 'title: This name is already in use.'],
+				[first, "'title': This name is already in use."],
 			] as const) {
 				const error = await refused(parameters);
 				expect(error.httpCode).toBe('422');
@@ -423,7 +423,7 @@ describe.each(servers)('Rule and Rule Group, written, on Firefly III $version', 
 					const error = await refused(parameters);
 					expect(error.httpCode).toBe('422');
 					expect(error.message).toBe(
-						'Firefly III rejected the data: trigger: The selected trigger is invalid.',
+						"Firefly III rejected the data: 'trigger': The selected trigger is invalid.",
 					);
 				} else {
 					await node(parameters);
@@ -445,7 +445,7 @@ describe.each(servers)('Rule and Rule Group, written, on Firefly III $version', 
 				ruleId: picked(id),
 				updateFields: { title: '' },
 			});
-			expect(title.message).toBe('Title cannot be empty');
+			expect(title.message).toBe("'Title' cannot be empty");
 			expect(title.httpCode).toBeUndefined();
 
 			// What the server would say.
@@ -621,7 +621,7 @@ describe.each(servers)('Rule and Rule Group, written, on Firefly III $version', 
 				ruleGroupId: picked(id),
 				updateFields: { title: '' },
 			});
-			expect(empty.message).toBe('Title cannot be empty');
+			expect(empty.message).toBe("'Title' cannot be empty");
 
 			await firefly.api('DELETE', `rule-groups/${id}`);
 		});

@@ -246,12 +246,12 @@ describe('Currency: Create', () => {
 	});
 
 	it.each([
-		[{ code: '' }, 'Code is required'],
-		[{ name: '  ' }, 'Name is required'],
-		[{ symbol: '' }, 'Symbol is required'],
+		[{ code: '' }, "'Code' is required"],
+		[{ name: '  ' }, "'Name' is required"],
+		[{ symbol: '' }, "'Symbol' is required"],
 		[
 			{ additionalFields: { decimalPlaces: 1.5 } },
-			'Decimal Places must be a whole number, but got "1.5"',
+			'\'Decimal Places\' must be a whole number, but got "1.5"',
 		],
 		[
 			{ additionalFields: { primary: true, enabled: false } },
@@ -308,7 +308,7 @@ describe('Currency: Get', () => {
 
 	it('refuses an empty picker before anything is sent', async () => {
 		expect(await refusal({ parameters: params('get', { currencyCode: picked('') }) })).toBe(
-			'Currency is required',
+			"'Currency' is required",
 		);
 	});
 });
@@ -343,11 +343,11 @@ describe('Currency: Update', () => {
 	});
 
 	it.each([
-		[{}, 'Add at least one field to Update Fields'],
-		[{ name: '' }, 'Name cannot be empty'],
-		[{ symbol: ' ' }, 'Symbol cannot be empty'],
-		[{ code: '' }, 'Code cannot be empty'],
-		[{ primary: false }, 'Primary can only be turned on'],
+		[{}, "Add at least one field to 'Update Fields'"],
+		[{ name: '' }, "'Name' cannot be empty"],
+		[{ symbol: ' ' }, "'Symbol' cannot be empty"],
+		[{ code: '' }, "'Code' cannot be empty"],
+		[{ primary: false }, "'Primary' can only be turned on"],
 		[{ primary: true, enabled: false }, 'A currency cannot be the primary one and disabled'],
 	])('refuses %j before anything is sent', async (updateFields, message) => {
 		expect(await refusal({ parameters: update(updateFields) })).toBe(message);
@@ -396,7 +396,7 @@ describe('Currency: Update', () => {
 				});
 			},
 		});
-		expect(message).toBe('Firefly III rejected the data: name: The name has already been taken.');
+		expect(message).toBe("Firefly III rejected the data: 'name': The name has already been taken.");
 	});
 });
 

@@ -196,7 +196,7 @@ describe('Transaction: Create', () => {
 		}
 		const { message, requests } = await failure({ ...single, type: 'opening_balance' });
 		expect(message).toBe(
-			'Type must be one of deposit, opening-balance, reconciliation, transfer, withdrawal, but got "opening_balance"',
+			'\'Type\' must be one of deposit, opening-balance, reconciliation, transfer, withdrawal, but got "opening_balance"',
 		);
 		expect(requests).toHaveLength(0);
 	});
@@ -216,7 +216,7 @@ describe('Transaction: Create', () => {
 		expect(sent.amount).toBe('12.5');
 
 		const { message } = await failure({ ...single, amount: 'twelve' });
-		expect(message).toBe('Amount must be a number such as 12.50, but got "twelve"');
+		expect(message).toBe('\'Amount\' must be a number such as 12.50, but got "twelve"');
 	});
 
 	it('names the required field that is missing, before any request', async () => {
@@ -226,7 +226,7 @@ describe('Transaction: Create', () => {
 			['description', 'Description'],
 		]) {
 			const { message, requests } = await failure({ ...single, [name]: '' });
-			expect(message).toBe(`${label} is required`);
+			expect(message).toBe(`'${label}' is required`);
 			expect(requests).toHaveLength(0);
 		}
 	});
@@ -310,7 +310,7 @@ describe('Transaction: Create', () => {
 			groupTitle: 'Two',
 			splits: { split: [entry, { ...entry, description: ' ' }] },
 		});
-		expect(message).toBe('Description is required in split 2');
+		expect(message).toBe("'Description' is required in split 2");
 		expect(requests).toHaveLength(0);
 	});
 
@@ -323,7 +323,7 @@ describe('Transaction: Create', () => {
 			groupTitle: '',
 			splits: { split: [entry, entry] },
 		});
-		expect(two.message).toBe('Group Title is required when a transaction has two or more splits');
+		expect(two.message).toBe("'Group Title' is required when a transaction has two or more splits");
 		expect(two.requests).toHaveLength(0);
 
 		const one = await run({
@@ -392,13 +392,13 @@ describe('Transaction: Create', () => {
 
 	it('explains JSON that cannot be used', async () => {
 		const bad = await failure({ operation: 'create', inputMode: 'json', splitsJson: '[{' });
-		expect(bad.message).toBe('Splits (JSON) is not valid JSON');
+		expect(bad.message).toBe("'Splits (JSON)' is not valid JSON");
 
 		const text = await failure({ operation: 'create', inputMode: 'json', splitsJson: '"a"' });
-		expect(text.message).toBe('Splits (JSON) must be a list of objects, but got "a"');
+		expect(text.message).toBe('\'Splits (JSON)\' must be a list of objects, but got "a"');
 
 		const mixed = await failure({ operation: 'create', inputMode: 'json', splitsJson: '[1]' });
-		expect(mixed.message).toBe('Splits (JSON) must be a list of objects, but entry 1 is "1"');
+		expect(mixed.message).toBe('\'Splits (JSON)\' must be a list of objects, but entry 1 is "1"');
 
 		const empty = await failure({ operation: 'create', inputMode: 'json', splitsJson: '[]' });
 		expect(empty.message).toBe('A transaction needs at least one split');
@@ -489,7 +489,7 @@ describe('Transaction: Update', () => {
 			inputMode: 'single',
 			updateFields: { notes: 'x', [name]: empty },
 		});
-		expect(message).toBe(`${label} cannot be empty`);
+		expect(message).toBe(`'${label}' cannot be empty`);
 		expect(requests).toHaveLength(0);
 	});
 
@@ -509,7 +509,7 @@ describe('Transaction: Update', () => {
 			inputMode: 'single',
 			updateFields: { foreignCurrency: picked('USD', 'code') },
 		});
-		expect(alone.message).toBe('Foreign Currency needs Foreign Amount');
+		expect(alone.message).toBe("'Foreign Currency' needs 'Foreign Amount'");
 		expect(alone.requests).toHaveLength(0);
 
 		const inSplit = await failure({
@@ -519,7 +519,7 @@ describe('Transaction: Update', () => {
 				split: [{ splitId: '10', fields: { foreignCurrency: picked('USD', 'code') } }],
 			},
 		});
-		expect(inSplit.message).toBe('Foreign Currency needs Foreign Amount in split 1');
+		expect(inSplit.message).toBe("'Foreign Currency' needs 'Foreign Amount' in split 1");
 
 		const { options } = await run(
 			{
@@ -702,7 +702,7 @@ describe('Transaction: Update', () => {
 			},
 			current,
 		);
-		expect(message).toBe('Group Title is required when a transaction has two or more splits');
+		expect(message).toBe("'Group Title' is required when a transaction has two or more splits");
 		// Only the lookup was sent.
 		expect(requests.map((request) => request.options.method)).toEqual(['GET']);
 	});
@@ -764,8 +764,8 @@ describe('Transaction: Update', () => {
 			});
 			const expected =
 				label === 'Description'
-					? 'Description cannot be empty'
-					: `${label} is required in split 2, which is a new split because it has no Split ID`;
+					? "'Description' cannot be empty"
+					: `'${label}' is required in split 2, which is a new split because it has no 'Split ID'`;
 			expect(message).toBe(expected);
 			expect(requests).toHaveLength(0);
 		}
@@ -775,18 +775,21 @@ describe('Transaction: Update', () => {
 	it('needs the accounts a new split cannot do without', async () => {
 		const added = { date: '2026-01-31', amount: '2', description: 'Bag' };
 		const cases: Array<[IDataObject, string]> = [
-			[{ type: 'withdrawal' }, 'Source Account is required in split 2, which is a new withdrawal'],
+			[
+				{ type: 'withdrawal' },
+				"'Source Account' is required in split 2, which is a new withdrawal",
+			],
 			[
 				{ type: 'withdrawal', destination: picked('Market', 'name') },
-				'Source Account is required in split 2, which is a new withdrawal',
+				"'Source Account' is required in split 2, which is a new withdrawal",
 			],
 			[
 				{ type: 'deposit', source: picked('Employer', 'name') },
-				'Destination Account is required in split 2, which is a new deposit',
+				"'Destination Account' is required in split 2, which is a new deposit",
 			],
 			[
 				{ type: 'transfer', source: picked(1) },
-				'Destination Account is required in split 2, which is a new transfer',
+				"'Destination Account' is required in split 2, which is a new transfer",
 			],
 		];
 		for (const [accounts, expected] of cases) {
@@ -810,7 +813,9 @@ describe('Transaction: Update', () => {
 			},
 			shopping,
 		);
-		expect(looked.message).toBe('Source Account is required in split 2, which is a new withdrawal');
+		expect(looked.message).toBe(
+			"'Source Account' is required in split 2, which is a new withdrawal",
+		);
 		expect(looked.requests.map((request) => request.options.method)).toEqual(['GET']);
 
 		// A withdrawal with a source alone is complete: Firefly III pays it to the cash account.
@@ -871,7 +876,7 @@ describe('Transaction: Update', () => {
 			inputMode: 'single',
 			updateFields: { description: 'Lunch' },
 		});
-		expect(message).toBe('Transaction ID must be a whole number, but got "7/../8"');
+		expect(message).toBe('The ID in \'Transaction\' must be a whole number, but got "7/../8"');
 		expect(requests).toHaveLength(0);
 
 		const split = await failure({
@@ -879,7 +884,7 @@ describe('Transaction: Update', () => {
 			inputMode: 'splits',
 			updateSplits: { split: [{ splitId: 'abc', fields: {} }] },
 		});
-		expect(split.message).toBe('Split ID must be a whole number, but got "abc"');
+		expect(split.message).toBe('\'Split ID\' must be a whole number, but got "abc"');
 	});
 });
 
@@ -919,7 +924,7 @@ describe('Transaction: Get', () => {
 			lookUpBy: 'splitId',
 			splitId: '',
 		});
-		expect(message).toBe('Split ID is required');
+		expect(message).toBe("'Split ID' is required");
 		expect(requests).toHaveLength(0);
 	});
 
@@ -1001,7 +1006,7 @@ describe('Transaction: Get', () => {
 			{ operation: 'get', transactionId: picked(7), output: 'selectedFields', fields: ' ' },
 			two,
 		);
-		expect(message).toBe('Fields is required when Output is set to Selected Fields');
+		expect(message).toBe("'Fields' is required when 'Output' is set to Selected Fields");
 	});
 });
 
@@ -1063,7 +1068,7 @@ describe('Transaction: Get Many', () => {
 			filterBy: 'tag',
 			tag: picked(' ', 'nameOrId'),
 		});
-		expect(message).toBe('Tag is required');
+		expect(message).toBe("'Tag' is required");
 		expect(requests).toHaveLength(0);
 	});
 
@@ -1103,7 +1108,7 @@ describe('Transaction: Get Many', () => {
 			operation: 'getAll',
 			filters: { startDate: 'last month' },
 		});
-		expect(message).toBe('Start Date must be a date, but got "last month"');
+		expect(message).toBe('\'Start Date\' must be a date, but got "last month"');
 		expect(requests).toHaveLength(0);
 	});
 
@@ -1189,7 +1194,7 @@ describe('Transaction: Get Many', () => {
 			filters: { type: 'opening-balance' },
 		});
 		expect(message).toBe(
-			'Type must be one of all, deposit, opening_balance, reconciliation, transfer, withdrawal, but got "opening-balance"',
+			'\'Type\' must be one of all, deposit, opening_balance, reconciliation, transfer, withdrawal, but got "opening-balance"',
 		);
 		expect(requests).toHaveLength(0);
 	});
@@ -1216,7 +1221,7 @@ describe('Transaction: Get Many', () => {
 			budgetId: picked(3),
 			budgetLimitId: '',
 		});
-		expect(message).toBe('Budget Limit ID is required');
+		expect(message).toBe("'Budget Limit ID' is required");
 
 		const path = await failure({
 			operation: 'getAll',
@@ -1224,7 +1229,9 @@ describe('Transaction: Get Many', () => {
 			budgetId: picked(3),
 			budgetLimitId: '9/../../accounts',
 		});
-		expect(path.message).toBe('Budget Limit ID must be a whole number, but got "9/../../accounts"');
+		expect(path.message).toBe(
+			'\'Budget Limit ID\' must be a whole number, but got "9/../../accounts"',
+		);
 		expect(path.requests).toHaveLength(0);
 	});
 
@@ -1284,7 +1291,7 @@ describe('Transaction: Search', () => {
 
 	it('needs a query', async () => {
 		const { message, requests } = await failure({ operation: 'search', query: '  ' });
-		expect(message).toBe('Query is required');
+		expect(message).toBe("'Query' is required");
 		expect(requests).toHaveLength(0);
 	});
 });

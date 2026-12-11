@@ -230,16 +230,16 @@ describe('Exchange Rate: Create', () => {
 	});
 
 	it.each([
-		[{ fromCurrency: picked('') }, 'From Currency is required'],
-		[{ toCurrency: picked('') }, 'To Currency is required'],
-		[{ rate: '' }, 'Rate is required'],
-		[{ date: '' }, 'Date is required'],
-		[{ rate: 'high' }, 'Rate must be a number such as 12.50, but got "high"'],
-		[{ date: '2026-13-01' }, 'Date must be a date, but got "2026-13-01"'],
-		[{ date: '2026-02-30' }, 'Date must be a date, but got "2026-02-30"'],
-		[{ date: 'soon' }, 'Date must be a date, but got "soon"'],
+		[{ fromCurrency: picked('') }, "'From Currency' is required"],
+		[{ toCurrency: picked('') }, "'To Currency' is required"],
+		[{ rate: '' }, "'Rate' is required"],
+		[{ date: '' }, "'Date' is required"],
+		[{ rate: 'high' }, '\'Rate\' must be a number such as 12.50, but got "high"'],
+		[{ date: '2026-13-01' }, '\'Date\' must be a date, but got "2026-13-01"'],
+		[{ date: '2026-02-30' }, '\'Date\' must be a date, but got "2026-02-30"'],
+		[{ date: 'soon' }, '\'Date\' must be a date, but got "soon"'],
 		// Firefly III would store a rate from a currency to itself.
-		[{ toCurrency: picked('EUR', 'code') }, 'From Currency and To Currency are both EUR'],
+		[{ toCurrency: picked('EUR', 'code') }, "'From Currency' and 'To Currency' are both EUR"],
 	])('refuses %j before anything is sent', async (given, message) => {
 		expect(await refusal({ parameters: create(given) })).toBe(message);
 	});
@@ -256,8 +256,8 @@ describe('Exchange Rate: Get and Get Many', () => {
 	});
 
 	it.each([
-		['', 'Exchange Rate ID is required'],
-		['EUR', 'Exchange Rate ID must be a whole number, but got "EUR"'],
+		['', "'Exchange Rate ID' is required"],
+		['EUR', '\'Exchange Rate ID\' must be a whole number, but got "EUR"'],
 	])('refuses the ID %j', async (exchangeRateId, message) => {
 		expect(await refusal({ parameters: params('get', { exchangeRateId }) })).toBe(message);
 	});
@@ -291,7 +291,7 @@ describe('Exchange Rate: Get and Get Many', () => {
 					toCurrency: picked(''),
 				}),
 			}),
-		).toBe('To Currency is required');
+		).toBe("'To Currency' is required");
 	});
 });
 
@@ -313,10 +313,10 @@ describe('Exchange Rate: Update', () => {
 	});
 
 	it.each([
-		[{ rate: '' }, 'Rate is required'],
-		[{ updateFields: { date: '' } }, 'Date cannot be empty'],
-		[{ updateFields: { date: '2026-04-31' } }, 'Date must be a date, but got "2026-04-31"'],
-		[{ exchangeRateId: '' }, 'Exchange Rate ID is required'],
+		[{ rate: '' }, "'Rate' is required"],
+		[{ updateFields: { date: '' } }, "'Date' cannot be empty"],
+		[{ updateFields: { date: '2026-04-31' } }, '\'Date\' must be a date, but got "2026-04-31"'],
+		[{ exchangeRateId: '' }, "'Exchange Rate ID' is required"],
 	])('refuses %j before anything is sent', async (given, message) => {
 		expect(await refusal({ parameters: update(given) })).toBe(message);
 	});
@@ -360,13 +360,13 @@ describe('Exchange Rate: Delete', () => {
 	it.each([
 		[
 			{ exchangeRateDeleteBy: 'pair', fromCurrency: picked('T4A'), toCurrency: picked('') },
-			'To Currency is required',
+			"'To Currency' is required",
 		],
 		[
 			{ exchangeRateDeleteBy: 'pair', fromCurrency: picked(''), toCurrency: picked('T4B') },
-			'From Currency is required',
+			"'From Currency' is required",
 		],
-		[{ exchangeRateDeleteBy: 'all' }, 'Delete must be one of id, pair, but got "all"'],
+		[{ exchangeRateDeleteBy: 'all' }, '\'Delete\' must be one of id, pair, but got "all"'],
 	])('refuses %j before anything is sent', async (given, message) => {
 		// An empty currency would make the path of a pair the path of one rate.
 		expect(
@@ -427,22 +427,26 @@ describe('Exchange Rate: Set Many', () => {
 	});
 
 	it.each([
-		['no rate', byDate([]), 'Add at least one rate to Rates'],
+		['no rate', byDate([]), "Add at least one rate to 'Rates'"],
 		[
 			'no list at all',
 			params('setMany', { fromCurrency: picked('EUR'), date: '2026-03-01' }),
-			'Add at least one rate to Rates',
+			"Add at least one rate to 'Rates'",
 		],
-		['no day', byDate([{ currency: picked('USD'), rate: '1' }], { date: '' }), 'Date is required'],
+		[
+			'no day',
+			byDate([{ currency: picked('USD'), rate: '1' }], { date: '' }),
+			"'Date' is required",
+		],
 		[
 			'no currency',
 			byDate([{ currency: picked(''), rate: '1' }]),
-			'To Currency of Rate 1 is required',
+			"'To Currency' of Rate 1 is required",
 		],
 		[
 			'no rate value',
 			byDate([{ currency: picked('USD'), rate: '' }]),
-			'Rate of Rate 1 is required',
+			"'Rate' of Rate 1 is required",
 		],
 		[
 			'a currency twice',
@@ -450,18 +454,18 @@ describe('Exchange Rate: Set Many', () => {
 				{ currency: picked('USD'), rate: '1' },
 				{ currency: picked('USD', 'code'), rate: '2' },
 			]),
-			'To Currency USD is given twice in Rates',
+			"'To Currency' USD is given twice in 'Rates'",
 		],
-		['no days', byPair([]), 'Add at least one rate to Rates'],
+		['no days', byPair([]), "Add at least one rate to 'Rates'"],
 		[
 			'no To currency',
 			byPair([{ date: '2026-03-01', rate: '1' }], { toCurrency: picked('') }),
-			'To Currency is required',
+			"'To Currency' is required",
 		],
 		[
 			'a pair of one currency',
 			byPair([{ date: '2026-03-01', rate: '1' }], { toCurrency: picked('EUR', 'code') }),
-			'From Currency and To Currency are both EUR',
+			"'From Currency' and 'To Currency' are both EUR",
 		],
 		[
 			'a day twice',
@@ -469,17 +473,17 @@ describe('Exchange Rate: Set Many', () => {
 				{ date: '2026-03-01', rate: '1' },
 				{ date: '2026-03-01T10:00:00', rate: '2' },
 			]),
-			'Date 2026-03-01 is given twice in Rates',
+			"'Date' 2026-03-01 is given twice in 'Rates'",
 		],
 		[
 			'a day that does not exist',
 			byPair([{ date: '2026-13-01', rate: '1' }]),
-			'Date of Rate 1 must be a date, but got "2026-13-01"',
+			'\'Date\' of Rate 1 must be a date, but got "2026-13-01"',
 		],
 		[
 			'a rate that is not a number',
 			byPair([{ date: '2026-03-01', rate: 'x' }]),
-			'Rate of Rate 1 must be a number such as 12.50, but got "x"',
+			'\'Rate\' of Rate 1 must be a number such as 12.50, but got "x"',
 		],
 	])('refuses %s before anything is sent', async (_label, parameters, message) => {
 		expect(await refusal({ parameters })).toBe(message);

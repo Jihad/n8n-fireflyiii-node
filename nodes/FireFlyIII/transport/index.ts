@@ -47,10 +47,10 @@ const TLS_ERROR_PATTERN = /self[- ]signed|certificate|CERT_|UNABLE_TO_VERIFY/i;
 const TIMEOUT_PATTERN = /timeout|timed out|ETIMEDOUT/i;
 
 const PROXY_HINT =
-	'A login page or reverse proxy probably answered instead of the Firefly III API. Check the Base URL, and if a proxy such as Cloudflare Access or Authelia protects the instance, add its headers to the credential or let API requests through.';
+	"A login page or reverse proxy probably answered instead of the Firefly III API. Check the 'Base URL', and if a proxy such as Cloudflare Access or Authelia protects the instance, add its headers to the credential or let API requests through.";
 
 const WEBHOOKS_OFF_HINT =
-	'Up to Firefly III 6.4.x, set ALLOW_WEBHOOKS=true in the environment of the server and restart it. In newer versions an administrator turns webhooks on in the settings of the administration, and ALLOW_WEBHOOKS is only the default. If webhooks are on, check the Base URL of the credential: a wrong address gives the same answer.';
+	"Up to Firefly III 6.4.x, set ALLOW_WEBHOOKS=true in the environment of the server and restart it. In newer versions an administrator turns webhooks on in the settings of the administration, and ALLOW_WEBHOOKS is only the default. If webhooks are on, check the 'Base URL' of the credential: a wrong address gives the same answer.";
 
 interface Connection {
 	authentication: AuthenticationMode;
@@ -138,7 +138,7 @@ async function getConnection(context: FireflyContext, itemIndex?: number): Promi
 	if (baseUrl === undefined) {
 		throw new NodeOperationError(
 			context.getNode(),
-			'The Base URL in the Firefly III credential is missing or invalid',
+			"The 'Base URL' in the Firefly III credential is missing or invalid",
 			{
 				itemIndex,
 				description:
@@ -317,7 +317,7 @@ export function describeFieldErrors(errors: unknown): string | undefined {
 	for (const [field, messages] of Object.entries(errors)) {
 		const list = Array.isArray(messages) ? messages : [messages];
 		const text = list.filter((entry): entry is string => typeof entry === 'string').join(' ');
-		if (text !== '') lines.push(`${field}: ${text}`);
+		if (text !== '') lines.push(`'${field}': ${text}`);
 	}
 	return lines.length === 0 ? undefined : lines.join('; ');
 }
@@ -467,7 +467,7 @@ function toApiError(
 		return buildApiError(context, request, {
 			status,
 			message: `Firefly III answered with a redirect (HTTP ${status})`,
-			description: `The request was redirected${target} and was not followed: that could silently drop a change, or send the headers of the credential to another address. A login page or reverse proxy is probably in front of the API, or the Base URL uses http:// where the server expects https://.`,
+			description: `The request was redirected${target} and was not followed: that could silently drop a change, or send the headers of the credential to another address. A login page or reverse proxy is probably in front of the API, or the 'Base URL' uses http:// where the server expects https://.`,
 		});
 	}
 
@@ -536,7 +536,7 @@ function toApiError(
 			...marks,
 			message,
 			description:
-				'The TLS certificate of the instance could not be verified. If it is self-signed, turn on "Ignore SSL Issues" in the credential.',
+				"The TLS certificate of the instance could not be verified. If it is self-signed, turn on 'Ignore SSL Issues (Insecure)' in the credential.",
 		});
 	}
 	if (TIMEOUT_PATTERN.test(evidence)) {

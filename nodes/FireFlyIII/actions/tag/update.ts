@@ -71,7 +71,7 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 	const remove =
 		asBoolean(this, updateFields.removeLocation, itemIndex, 'Remove Location') === true;
 	if (Object.keys(body).length === 0 && !remove) {
-		throw new NodeOperationError(this.getNode(), 'Add at least one field to Update Fields', {
+		throw new NodeOperationError(this.getNode(), "Add at least one field to 'Update Fields'", {
 			itemIndex,
 			description: 'Nothing was sent to Firefly III, because there is nothing to change.',
 		});
@@ -81,10 +81,11 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 	if (remove && body.latitude !== undefined) {
 		throw new NodeOperationError(
 			this.getNode(),
-			'Remove Location cannot be used together with a new location',
+			"'Remove Location' cannot be used together with a new location",
 			{
 				itemIndex,
-				description: 'Turn Remove Location off, or take out Latitude, Longitude and Zoom Level.',
+				description:
+					"Turn 'Remove Location' off, or take out 'Latitude', 'Longitude' and 'Zoom Level'.",
 			},
 		);
 	}

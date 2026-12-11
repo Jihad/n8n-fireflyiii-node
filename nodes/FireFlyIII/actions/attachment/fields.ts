@@ -3,8 +3,8 @@ import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 
 import type { ShowFor } from '../../helpers/descriptions';
 import type { Field } from '../../helpers/fields';
-import { asRecordId, recordLocator } from '../../helpers/locators';
-import { describe, isEmpty, isPlainObject } from '../../helpers/params';
+import { asEnteredId, recordLocator } from '../../helpers/locators';
+import { describe, isEmpty, isPlainObject, quoted } from '../../helpers/params';
 
 /** A kind of record that can have attachments. */
 export interface Parent {
@@ -173,9 +173,9 @@ export function attachmentIdProperty(show: ShowFor): INodeProperties {
 /** The ID in the Attachment ID parameter. */
 export function readAttachmentId(context: IExecuteFunctions, itemIndex: number): string {
 	const raw: unknown = context.getNodeParameter('attachmentId', itemIndex, '');
-	const id = asRecordId(context, raw, itemIndex, 'Attachment');
+	const id = asEnteredId(context, raw, itemIndex, 'Attachment ID');
 	if (id === undefined) {
-		throw new NodeOperationError(context.getNode(), 'Attachment ID is required', { itemIndex });
+		throw new NodeOperationError(context.getNode(), "'Attachment ID' is required", { itemIndex });
 	}
 	return id;
 }
@@ -208,7 +208,7 @@ export async function readInputFile(
 	label: string,
 ): Promise<InputFile> {
 	if (isEmpty(field)) {
-		throw new NodeOperationError(context.getNode(), `${label} is required`, {
+		throw new NodeOperationError(context.getNode(), `${quoted(label)} is required`, {
 			itemIndex,
 			description: 'Enter the name of the binary field of the input item that holds the file.',
 		});
@@ -216,7 +216,7 @@ export async function readInputFile(
 	if (typeof field !== 'string') {
 		throw new NodeOperationError(
 			context.getNode(),
-			`${label} must be the name of a binary field, but got ${describe(field)}`,
+			`${quoted(label)} must be the name of a binary field, but got ${describe(field)}`,
 			{ itemIndex },
 		);
 	}

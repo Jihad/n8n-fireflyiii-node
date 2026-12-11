@@ -18,7 +18,7 @@ export function checkLocation(
 	if (given.length === 0 || given.length === LOCATION_KEYS.length) return;
 	throw new NodeOperationError(
 		context.getNode(),
-		'Latitude, Longitude and Zoom Level must be set together',
+		"'Latitude', 'Longitude' and 'Zoom Level' must be set together",
 		{
 			itemIndex,
 			description: 'Firefly III stores a place only when it gets all three.',

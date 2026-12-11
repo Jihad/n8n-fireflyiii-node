@@ -162,7 +162,7 @@ describe('Category: Create', () => {
 	});
 
 	it.each([[''], ['  '], [null]])('refuses the name %j', async (name) => {
-		expect(await refusal({ parameters: params('create', { name }) })).toBe('Name is required');
+		expect(await refusal({ parameters: params('create', { name }) })).toBe("'Name' is required");
 	});
 });
 
@@ -225,8 +225,8 @@ describe('Category: Get', () => {
 	});
 
 	it.each([
-		[{ startDate: 'last month' }, 'Start Date must be a date, but got "last month"'],
-		[{ endDate: 5 }, 'End Date must be a date, but got "5"'],
+		[{ startDate: 'last month' }, '\'Start Date\' must be a date, but got "last month"'],
+		[{ endDate: 5 }, '\'End Date\' must be a date, but got "5"'],
 	])('refuses %j, which Firefly III would ignore', async (given, message) => {
 		const parameters = params('get', { categoryId: picked('3'), options: given });
 		expect(await refusal({ parameters })).toBe(message);
@@ -242,7 +242,7 @@ describe('Category: Get', () => {
 					options: { startDate: '2026-03-01', endDate: '2026-01-01' },
 				}),
 			});
-			expect(message).toBe('Start Date must not be after End Date');
+			expect(message).toBe("'Start Date' must not be after 'End Date'");
 		},
 	);
 
@@ -339,10 +339,10 @@ describe('Category: Update', () => {
 	});
 
 	it.each([
-		[{}, 'Add at least one field to Update Fields'],
-		[{ updateFields: {} }, 'Add at least one field to Update Fields'],
-		[{ updateFields: { name: '' } }, 'Name cannot be empty'],
-		[{ updateFields: { name: null, notes: 'x' } }, 'Name cannot be empty'],
+		[{}, "Add at least one field to 'Update Fields'"],
+		[{ updateFields: {} }, "Add at least one field to 'Update Fields'"],
+		[{ updateFields: { name: '' } }, "'Name' cannot be empty"],
+		[{ updateFields: { name: null, notes: 'x' } }, "'Name' cannot be empty"],
 	])('refuses %j before anything is sent', async (given, message) => {
 		const parameters = params('update', { categoryId: picked('3'), ...given });
 		expect(await refusal({ parameters })).toBe(message);
@@ -388,7 +388,7 @@ describe('Category: every operation', () => {
 		const message = await refusal({
 			parameters: params(operation, { ...given, options: { traceId: 'abc' } }),
 		});
-		expect(message).toBe('Trace ID must be a UUID, but got "abc"');
+		expect(message).toBe('\'Trace ID\' must be a UUID, but got "abc"');
 	});
 
 	const withCategory = minimal.filter(([, given]) => 'categoryId' in given);
@@ -401,7 +401,7 @@ describe('Category: every operation', () => {
 		for (const categoryId of [picked('../budgets/1', 'id'), picked('../budgets/1'), '../tags/1']) {
 			const message = await refusal({ parameters: params(operation, { ...given, categoryId }) });
 			expect(message).toMatch(
-				/^Category ID must be a whole number, but got "\.\.\/(budgets|tags)\/1"$/,
+				/^The ID in 'Category' must be a whole number, but got "\.\.\/(budgets|tags)\/1"$/,
 			);
 		}
 	});
@@ -410,6 +410,6 @@ describe('Category: every operation', () => {
 		const message = await refusal({
 			parameters: params(operation, { ...given, categoryId: picked('') }),
 		});
-		expect(message).toBe('Category is required');
+		expect(message).toBe("'Category' is required");
 	});
 });

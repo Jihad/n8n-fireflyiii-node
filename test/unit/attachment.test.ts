@@ -202,10 +202,10 @@ describe('Attachment: Get Many', () => {
 		'wants a record for %s, and its ID',
 		async (attachedTo, parameter, displayName) => {
 			expect(await refusal({ parameters: params({ attachedTo, [parameter]: picked('') }) })).toBe(
-				`${displayName} is required`,
+				`'${displayName}' is required`,
 			);
 			expect(await refusal({ parameters: params({ attachedTo }) })).toBe(
-				`${displayName} is required`,
+				`'${displayName}' is required`,
 			);
 			const message = await refusal({
 				parameters: params({ attachedTo, [parameter]: picked('../users', 'id') }),
@@ -229,7 +229,7 @@ describe('Attachment: Get Many', () => {
 		expect(byId.urls).toEqual([`${API}/tags/12/attachments?limit=50&page=1`]);
 
 		expect(await refusal({ parameters: params({ attachedTo: 'tag', tag: picked('') }) })).toBe(
-			'Tag is required',
+			"'Tag' is required",
 		);
 	});
 
@@ -295,7 +295,7 @@ describe('Attachment: Get Many', () => {
 	it('refuses an Attached To it does not know', async () => {
 		const message = await refusal({ parameters: params({ attachedTo: 'recurrence' }) });
 		expect(message).toBe(
-			'Attached To must be one of anything, account, bill, budget, category, piggyBank, tag, transaction, but got "recurrence"',
+			'\'Attached To\' must be one of anything, account, bill, budget, category, piggyBank, tag, transaction, but got "recurrence"',
 		);
 	});
 
@@ -402,7 +402,7 @@ describe('Attachment: Get Many', () => {
 			reply: () => page([contract]),
 		});
 		expect(output).toEqual([
-			{ json: { error: 'Bill is required' }, pairedItem: { item: 0 } },
+			{ json: { error: "'Bill' is required" }, pairedItem: { item: 0 } },
 			{ json: simplifiedContract, pairedItem: { item: 1 } },
 		]);
 	});
@@ -610,14 +610,14 @@ describe('Attachment: Create', () => {
 		async (attachTo, parameter, displayName) => {
 			const parameters = create({ attachTo, billId: undefined });
 			expect(await refusal({ parameters, files: [{ data: receipt }] })).toBe(
-				`${displayName} is required`,
+				`'${displayName}' is required`,
 			);
 			expect(
 				await refusal({
 					parameters: { ...parameters, [parameter]: picked('') },
 					files: [{ data: receipt }],
 				}),
-			).toBe(`${displayName} is required`);
+			).toBe(`'${displayName}' is required`);
 		},
 	);
 
@@ -713,12 +713,12 @@ describe('Attachment: Create', () => {
 			files: [{ data: receipt }],
 			reply: creating(),
 		});
-		expect(error.message).toBe('Split ID 9 is not a split of the transaction 9');
+		expect(error.message).toBe("'Split ID' 9 is not a split of the transaction 9");
 		expect(error.description).toContain('22, 21');
 		expect(sent).toEqual(['GET /transactions/9']);
 
 		expect(await refusal({ parameters: parameters('21a'), files: [{ data: receipt }] })).toBe(
-			'Split ID must be a whole number, but got "21a"',
+			'\'Split ID\' must be a whole number, but got "21a"',
 		);
 	});
 
@@ -770,7 +770,7 @@ describe('Attachment: Create', () => {
 	it('wants a file name when the file in the input has none', async () => {
 		const nameless = { data: { data: BYTES } };
 		expect(await refusal({ parameters: create(), files: [nameless] })).toBe(
-			'File Name is required',
+			"'File Name' is required",
 		);
 		const { requests } = await run({
 			parameters: create({ additionalFields: { fileName: 'scan.bin' } }),
@@ -798,13 +798,13 @@ describe('Attachment: Create', () => {
 		expect(await refusal({ parameters: create() })).toContain("no binary field 'data'");
 		expect(
 			await refusal({ parameters: create({ binaryPropertyName: '' }), files: [{ data: receipt }] }),
-		).toBe('Input Binary Field is required');
+		).toBe("'Input Binary Field' is required");
 		expect(
 			await refusal({
 				parameters: create({ binaryPropertyName: { data: 'x' } }),
 				files: [{ data: receipt }],
 			}),
-		).toBe('Input Binary Field must be the name of a binary field, but got an object');
+		).toBe("'Input Binary Field' must be the name of a binary field, but got an object");
 	});
 
 	// Firefly III answers 422 without a reason to an upload without a body.
@@ -943,7 +943,7 @@ describe('Attachment: Create', () => {
 		});
 		expect(sent).toEqual(['POST /attachments']);
 		expect(error.message).toBe(
-			'Firefly III rejected the data: attachable_id: The given ID seems invalid for this model.',
+			"Firefly III rejected the data: 'attachable_id': The given ID seems invalid for this model.",
 		);
 	});
 
@@ -990,7 +990,7 @@ describe('Attachment: Create', () => {
 		expect(
 			await refusal({ parameters: create({ attachTo: 'anything' }), files: [{ data: receipt }] }),
 		).toBe(
-			'Attach To must be one of account, bill, budget, category, piggyBank, tag, transaction, but got "anything"',
+			'\'Attach To\' must be one of account, bill, budget, category, piggyBank, tag, transaction, but got "anything"',
 		);
 	});
 
@@ -1148,7 +1148,7 @@ describe('Attachment: Download', () => {
 
 		expect(
 			await refusal({ parameters: one('download', { output: 'selectedFields', fields: '' }) }),
-		).toContain('Fields is required');
+		).toContain("'Fields' is required");
 	});
 
 	it('does not ask for the file of an attachment that does not exist', async () => {
@@ -1244,14 +1244,14 @@ describe('Attachment: Get and Delete', () => {
 		async (operation) => {
 			const rest = { updateFields: { title: 'x' } };
 			expect(await refusal({ parameters: one(operation, { ...rest, attachmentId: ' ' }) })).toBe(
-				'Attachment ID is required',
+				"'Attachment ID' is required",
 			);
 			expect(await refusal({ parameters: params({ operation, ...rest }) })).toBe(
-				'Attachment ID is required',
+				"'Attachment ID' is required",
 			);
 			expect(
 				await refusal({ parameters: one(operation, { ...rest, attachmentId: '5/download' }) }),
-			).toBe('Attachment ID must be a whole number, but got "5/download"');
+			).toBe('\'Attachment ID\' must be a whole number, but got "5/download"');
 		},
 	);
 
@@ -1334,10 +1334,10 @@ describe('Attachment: Update', () => {
 
 	it('refuses when nothing was added', async () => {
 		expect(await refusal({ parameters: one('update', { updateFields: {} }) })).toBe(
-			'Add at least one field to Update Fields',
+			"Add at least one field to 'Update Fields'",
 		);
 		expect(await refusal({ parameters: one('update') })).toBe(
-			'Add at least one field to Update Fields',
+			"Add at least one field to 'Update Fields'",
 		);
 	});
 
@@ -1350,7 +1350,7 @@ describe('Attachment: Update', () => {
 		for (const empty of ['', ' ', null]) {
 			expect(
 				await refusal({ parameters: one('update', { updateFields: { [name]: empty } }) }),
-			).toBe(`${label} cannot be empty`);
+			).toBe(`'${label}' cannot be empty`);
 		}
 	});
 
@@ -1370,7 +1370,7 @@ describe('Attachment: Update', () => {
 				parameters: one('update', { updateFields: { title: 'New', replaceFileFrom: '' } }),
 				files: [{ data: receipt }],
 			}),
-		).toBe('Replace File From Field is required');
+		).toBe("'Replace File From Field' is required");
 	});
 
 	it('says that the texts were changed when the new file is refused', async () => {

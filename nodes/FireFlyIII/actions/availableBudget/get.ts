@@ -2,7 +2,7 @@ import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workfl
 import { NodeOperationError } from 'n8n-workflow';
 
 import { outputProperties, traceIdOption } from '../../helpers/descriptions';
-import { asRecordId } from '../../helpers/locators';
+import { asEnteredId } from '../../helpers/locators';
 import { shapeOutput } from '../../helpers/output';
 import { asTraceId, isPlainObject, readCollection } from '../../helpers/params';
 import { apiRequest } from '../../transport';
@@ -35,9 +35,11 @@ export const description: INodeProperties[] = [
 
 export async function execute(this: IExecuteFunctions, itemIndex: number): Promise<IDataObject[]> {
 	const raw: unknown = this.getNodeParameter('availableBudgetId', itemIndex, '');
-	const id = asRecordId(this, raw, itemIndex, 'Available Budget');
+	const id = asEnteredId(this, raw, itemIndex, 'Available Budget ID');
 	if (id === undefined) {
-		throw new NodeOperationError(this.getNode(), 'Available Budget ID is required', { itemIndex });
+		throw new NodeOperationError(this.getNode(), "'Available Budget ID' is required", {
+			itemIndex,
+		});
 	}
 	const options = readCollection(this, 'options', itemIndex);
 	const reply = await apiRequest(this, {

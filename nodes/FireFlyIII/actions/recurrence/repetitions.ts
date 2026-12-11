@@ -1,7 +1,8 @@
 import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
-import { asDate, asOption, asRows, describe, isEmpty } from '../../helpers/params';
+import { asDate, asOption, asRows, describe, isEmpty, quoted } from '../../helpers/params';
+import type { Label } from '../../helpers/params';
 
 /**
  * When a recurrence repeats. Firefly III takes each repetition as a type and a
@@ -142,7 +143,7 @@ function wholeNumber(
 	context: IExecuteFunctions,
 	value: unknown,
 	itemIndex: number,
-	label: string,
+	label: Label,
 	range: [number, number],
 ): number | undefined {
 	if (isEmpty(value)) return undefined;
@@ -154,7 +155,7 @@ function wholeNumber(
 	throw fail(
 		context,
 		itemIndex,
-		`${label} must be a whole number from ${min} to ${max}, but got ${describe(value)}`,
+		`${quoted(label)} must be a whole number from ${min} to ${max}, but got ${describe(value)}`,
 	);
 }
 
@@ -163,7 +164,7 @@ function choice<T extends string>(
 	context: IExecuteFunctions,
 	value: unknown,
 	itemIndex: number,
-	label: string,
+	label: Label,
 	allowed: readonly T[],
 ): T | undefined {
 	const text = typeof value === 'number' ? String(value) : value;
@@ -174,9 +175,9 @@ function required<T>(
 	context: IExecuteFunctions,
 	value: T | undefined,
 	itemIndex: number,
-	label: string,
+	label: Label,
 ): T {
-	if (value === undefined) throw fail(context, itemIndex, `${label} is required`);
+	if (value === undefined) throw fail(context, itemIndex, `${quoted(label)} is required`);
 	return value;
 }
 
@@ -188,20 +189,22 @@ function momentOf(
 	itemIndex: number,
 	where: string,
 ): string {
-	const weekday = () =>
-		required(
+	const weekday = () => {
+		const label = { name: 'Weekday', where };
+		return required(
 			context,
-			choice(context, entry.weekday, itemIndex, `Weekday${where}`, WEEKDAYS),
+			choice(context, entry.weekday, itemIndex, label, WEEKDAYS),
 			itemIndex,
-			`Weekday${where}`,
+			label,
 		);
+	};
 	switch (type) {
 		case 'daily':
 			return '';
 		case 'weekly':
 			return weekday();
 		case 'ndom': {
-			const label = `Week of Month${where}`;
+			const label = { name: 'Week of Month', where };
 			const week = required(
 				context,
 				choice(context, entry.weekOfMonth, itemIndex, label, WEEKS),
@@ -211,12 +214,12 @@ function momentOf(
 			return `${week},${weekday()}`;
 		}
 		case 'monthly': {
-			const label = `Day of Month${where}`;
+			const label = { name: 'Day of Month', where };
 			const day = wholeNumber(context, entry.dayOfMonth, itemIndex, label, [1, 31]);
 			return String(required(context, day, itemIndex, label));
 		}
 		case 'yearly': {
-			const label = `Day of Year${where}`;
+			const label = { name: 'Day of Year', where };
 			return required(
 				context,
 				asDate(context, entry.dayOfYear, itemIndex, label),
@@ -241,7 +244,7 @@ export function readRepetitions(
 
 	return list.map((entry, index) => {
 		const where = list.length > 1 ? ` in repetition ${index + 1}` : '';
-		const typeLabel = `Repeats${where}`;
+		const typeLabel = { name: 'Repeats', where };
 		const type = required(
 			context,
 			asOption(context, entry.repetitionType, itemIndex, typeLabel, REPETITION_TYPES),
@@ -251,8 +254,10 @@ export function readRepetitions(
 		return {
 			type,
 			moment: momentOf(context, type, entry, itemIndex, where),
-			skip: wholeNumber(context, entry.skip, itemIndex, `Skip${where}`, [0, 31]) ?? 0,
-			weekend: wholeNumber(context, entry.weekend, itemIndex, `On a Weekend${where}`, [1, 4]) ?? 1,
+			skip: wholeNumber(context, entry.skip, itemIndex, { name: 'Skip', where }, [0, 31]) ?? 0,
+			weekend:
+				wholeNumber(context, entry.weekend, itemIndex, { name: 'On a Weekend', where }, [1, 4]) ??
+				1,
 		};
 	});
 }

@@ -124,13 +124,13 @@ describe('shapeOutput', () => {
 				parameters: { output: 'selectedFields', ...(fields === undefined ? {} : { fields }) },
 			});
 			expect(() => shapeOutput(context, 0, [account])).toThrow(
-				'Fields is required when Output is set to Selected Fields',
+				"'Fields' is required when 'Output' is set to Selected Fields",
 			);
 		}
 	});
 
 	it('rejects an unknown output mode', () => {
 		const { context } = fakeExecute({ parameters: { output: 'everything' } });
-		expect(() => shapeOutput(context, 0, [account])).toThrow('Output must be one of');
+		expect(() => shapeOutput(context, 0, [account])).toThrow("'Output' must be one of");
 	});
 });

@@ -103,7 +103,7 @@ describe.each(servers)('Exchange Rate on Firefly III $version', (server) => {
 				rate: '1',
 				date: '2026-05-04',
 			});
-			expect(error.message).toBe('From Currency and To Currency are both T4Z');
+			expect(error.message).toBe("'From Currency' and 'To Currency' are both T4Z");
 			expect(await pair('T4Z', 'T4Z')).toEqual([]);
 
 			// What the node guards against.
@@ -235,7 +235,7 @@ describe.each(servers)('Exchange Rate on Firefly III $version', (server) => {
 				rate: '2.7',
 				updateFields: { date: '' },
 			});
-			expect(empty.message).toBe('Date cannot be empty');
+			expect(empty.message).toBe("'Date' cannot be empty");
 		});
 	});
 

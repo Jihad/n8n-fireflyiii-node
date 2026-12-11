@@ -242,12 +242,12 @@ function asKeyword(
 	const keyword = typeof value === 'string' ? value.trim() : '';
 	if (/^[a-z0-9_]+$/.test(keyword)) return keyword;
 	if (isEmpty(value)) {
-		throw fail(context, itemIndex, `${label} needs a type, such as ${EXAMPLES[part]}`);
+		throw fail(context, itemIndex, `${label} needs a 'type', such as ${EXAMPLES[part]}`);
 	}
 	throw fail(
 		context,
 		itemIndex,
-		`The type of ${label} must be a keyword such as ${EXAMPLES[part]}, but got ${describe(value)}`,
+		`'type' of ${label} must be a keyword such as ${EXAMPLES[part]}, but got ${describe(value)}`,
 	);
 }
 
@@ -273,9 +273,10 @@ function asValue(
 	if (isEmpty(value)) return undefined;
 	if (typeof value === 'boolean') return String(value);
 	if (typeof value === 'number' && Number.isFinite(value)) return String(value);
-	if (TAKES_A_DAY.test(type)) return asDate(context, value, itemIndex, `The value of ${label}`);
+	if (TAKES_A_DAY.test(type))
+		return asDate(context, value, itemIndex, { name: 'value', where: ` of ${label}` });
 	if (typeof value === 'string') return value;
-	throw fail(context, itemIndex, `The value of ${label} must be text, but got ${describe(value)}`);
+	throw fail(context, itemIndex, `'value' of ${label} must be text, but got ${describe(value)}`);
 }
 
 /**
@@ -297,8 +298,8 @@ function toEntry(
 		throw fail(
 			context,
 			itemIndex,
-			`${label} has the key "${unknown}", which Firefly III does not take`,
-			`${NAMES[part]}s take "type", "value", ${SWITCHES[part].map((key) => `"${key}"`).join(', ')}.`,
+			`${label} has the key '${unknown}', which Firefly III does not take`,
+			`${NAMES[part]}s take 'type', 'value', ${SWITCHES[part].map((key) => `'${key}'`).join(', ')}.`,
 		);
 	}
 
@@ -318,7 +319,7 @@ function toEntry(
 				: (value ?? '');
 	}
 	for (const key of SWITCHES[part]) {
-		const flag = asBoolean(context, raw[key], itemIndex, `"${key}" of ${label}`);
+		const flag = asBoolean(context, raw[key], itemIndex, { name: key, where: ` of ${label}` });
 		if (flag !== undefined) entry[key] = flag;
 	}
 	// Said every time: on update, 6.4.0 stores an action without this key inactive.

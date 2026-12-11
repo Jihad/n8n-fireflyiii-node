@@ -282,7 +282,7 @@ describe('Report: Export Data', () => {
 				await refusal({
 					parameters: exportOf('transactions', { filters: { accountIds: 'Checking' } }),
 				}),
-			).toBe('Account IDs must be IDs separated by commas, such as 1,4, but got "Checking"');
+			).toBe('\'Account IDs\' must be IDs separated by commas, such as 1,4, but got "Checking"');
 		});
 
 		it('refuses a date that is none', async () => {
@@ -290,13 +290,13 @@ describe('Report: Export Data', () => {
 				await refusal({
 					parameters: exportOf('transactions', { filters: { startDate: { year: 2026 } } }),
 				}),
-			).toBe('Start Date must be a date, but got an object');
+			).toBe("'Start Date' must be a date, but got an object");
 			// The server does not refuse every text it cannot read as a date in a query.
 			expect(
 				await refusal({
 					parameters: exportOf('transactions', { filters: { endDate: 'last month' } }),
 				}),
-			).toBe('End Date must be a date, but got "last month"');
+			).toBe('\'End Date\' must be a date, but got "last month"');
 		});
 	});
 
@@ -333,7 +333,7 @@ describe('Report: Export Data', () => {
 			});
 			const error = await failure(router.call(context));
 			expect(error.message).toBe(
-				'Firefly III rejected the data: start: The start must be a date before end.',
+				"Firefly III rejected the data: 'start': The start must be a date before end.",
 			);
 		});
 
@@ -360,7 +360,7 @@ describe('Report: Export Data', () => {
 
 		it('refuses a kind of data it does not export', async () => {
 			expect(await refusal({ parameters: exportOf('piggy-banks') })).toContain(
-				'Data to Export must be one of accounts, bills,',
+				"'Data to Export' must be one of accounts, bills,",
 			);
 		});
 	});
@@ -632,26 +632,29 @@ describe('Report: Get Insight', () => {
 
 	describe('what it refuses before the request', () => {
 		it.each([
-			[{ startDate: '' }, 'Start Date is required'],
-			[{ endDate: '' }, 'End Date is required'],
-			[{ startDate: '   ', endDate: null }, 'Start Date is required'],
+			[{ startDate: '' }, "'Start Date' is required"],
+			[{ endDate: '' }, "'End Date' is required"],
+			[{ startDate: '   ', endDate: null }, "'Start Date' is required"],
 			// The server's own answer to this is "validation.after_or_equal".
-			[{ startDate: '2026-03-01', endDate: '2026-02-01' }, 'Start Date must not be after End Date'],
+			[
+				{ startDate: '2026-03-01', endDate: '2026-02-01' },
+				"'Start Date' must not be after 'End Date'",
+			],
 			// The server does not refuse every text it cannot read as a date in a query.
-			[{ startDate: 'last month' }, 'Start Date must be a date, but got "last month"'],
-			[{ startDate: ['2026-02-01'] }, 'Start Date must be a date, but got a list'],
+			[{ startDate: 'last month' }, '\'Start Date\' must be a date, but got "last month"'],
+			[{ startDate: ['2026-02-01'] }, "'Start Date' must be a date, but got a list"],
 			[
 				{ filters: { accountIds: 'Checking' } },
-				'Account IDs must be IDs separated by commas, such as 1,4, but got "Checking"',
+				'\'Account IDs\' must be IDs separated by commas, such as 1,4, but got "Checking"',
 			],
 			// A tag is given by its ID here: the server ignores a name.
 			[
 				{ expenseGroupBy: 'tag', filters: { tagIds: 'groceries' } },
-				'Tag IDs must be IDs separated by commas, such as 1,4, but got "groceries"',
+				'\'Tag IDs\' must be IDs separated by commas, such as 1,4, but got "groceries"',
 			],
 			[
 				{ expenseGroupBy: 'category', filters: { categoryIds: '1;2' } },
-				'Category IDs must be IDs separated by commas, such as 1,4, but got "1;2"',
+				'\'Category IDs\' must be IDs separated by commas, such as 1,4, but got "1;2"',
 			],
 		])('%j', async (rest, message) => {
 			expect(await refusal({ parameters: insight(rest) })).toBe(message);
@@ -662,13 +665,13 @@ describe('Report: Get Insight', () => {
 			expect(
 				await refusal({ parameters: insight({ insightScope: 'income', incomeGroupBy: 'bill' }) }),
 			).toBe(
-				'Group By must be one of asset, category, revenue, tag, total, noCategory, noTag, but got "bill"',
+				'\'Group By\' must be one of asset, category, revenue, tag, total, noCategory, noTag, but got "bill"',
 			);
 			expect(
 				await refusal({
 					parameters: insight({ insightScope: 'transfer', transferGroupBy: 'noBudget' }),
 				}),
-			).toContain('Group By must be one of asset, category, tag, total,');
+			).toContain("'Group By' must be one of asset, category, tag, total,");
 		});
 	});
 
@@ -745,7 +748,7 @@ describe('Report: Get Insight', () => {
 			});
 			const error = await failure(router.call(context));
 			expect(error.message).toBe(
-				'Firefly III rejected the data: start: The start is not a valid date.',
+				"Firefly III rejected the data: 'start': The start is not a valid date.",
 			);
 		});
 	});
@@ -860,11 +863,14 @@ describe('Report: Get Summary', () => {
 	});
 
 	it.each([
-		[{ startDate: '' }, 'Start Date is required'],
-		[{ endDate: '' }, 'End Date is required'],
-		[{ startDate: '2026-03-01', endDate: '2026-02-01' }, 'Start Date must not be after End Date'],
-		[{ endDate: 'yesterday' }, 'End Date must be a date, but got "yesterday"'],
-		[{ options: { traceId: 'abc' } }, 'Trace ID must be a UUID, but got "abc"'],
+		[{ startDate: '' }, "'Start Date' is required"],
+		[{ endDate: '' }, "'End Date' is required"],
+		[
+			{ startDate: '2026-03-01', endDate: '2026-02-01' },
+			"'Start Date' must not be after 'End Date'",
+		],
+		[{ endDate: 'yesterday' }, '\'End Date\' must be a date, but got "yesterday"'],
+		[{ options: { traceId: 'abc' } }, '\'Trace ID\' must be a UUID, but got "abc"'],
 	])('refuses %j before the request', async (rest, message) => {
 		expect(await refusal({ parameters: summary(rest) })).toContain(message);
 	});
@@ -1015,28 +1021,34 @@ describe('Report: Get Chart', () => {
 	});
 
 	it.each([
-		[{ chart: 'pie' }, 'Chart must be one of accountBalances, budgets, categories, earnedAndSpent'],
-		[{ startDate: '' }, 'Start Date is required'],
-		[{ endDate: '' }, 'End Date is required'],
-		[{ startDate: '2026-03-01', endDate: '2026-02-01' }, 'Start Date must not be after End Date'],
-		[{ startDate: 'last month' }, 'Start Date must be a date, but got "last month"'],
+		[
+			{ chart: 'pie' },
+			"'Chart' must be one of accountBalances, budgets, categories, earnedAndSpent",
+		],
+		[{ startDate: '' }, "'Start Date' is required"],
+		[{ endDate: '' }, "'End Date' is required"],
+		[
+			{ startDate: '2026-03-01', endDate: '2026-02-01' },
+			"'Start Date' must not be after 'End Date'",
+		],
+		[{ startDate: 'last month' }, '\'Start Date\' must be a date, but got "last month"'],
 		[
 			{ options: { accountIds: 'Checking' } },
-			'Account IDs must be IDs separated by commas, such as 1,4, but got "Checking"',
+			'\'Account IDs\' must be IDs separated by commas, such as 1,4, but got "Checking"',
 		],
 		[
 			{ options: { chartPeriod: '2W' } },
-			'Period must be one of 1D, 1W, 1M, 3M, 6M, 1Y, but got "2W"',
+			'\'Period\' must be one of 1D, 1W, 1M, 3M, 6M, 1Y, but got "2W"',
 		],
 		// The specification lists it, and the servers answer 422 to it.
 		[
 			{ options: { preselectedAccounts: 'empty' } },
-			'Accounts to Include must be one of all, assets, liabilities, but got "empty"',
+			'\'Accounts to Include\' must be one of all, assets, liabilities, but got "empty"',
 		],
 		// Firefly III would ignore the IDs without a word.
 		[
 			{ options: { accountIds: '1', preselectedAccounts: 'assets' } },
-			'Account IDs and Accounts to Include cannot be used together',
+			"'Account IDs' and 'Accounts to Include' cannot be used together",
 		],
 	])('refuses %j before the request', async (rest, message) => {
 		expect(await refusal({ parameters: chart(rest) })).toContain(message);

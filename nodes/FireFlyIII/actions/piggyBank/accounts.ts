@@ -74,14 +74,14 @@ export function asAccounts(
 	return list.map((entry, index) => {
 		const id = asRecordId(context, entry.accountId, itemIndex, 'Account');
 		if (id === undefined) {
-			throw fail(context, itemIndex, `Account is required in entry ${index + 1} of Accounts`);
+			throw fail(context, itemIndex, `'Account' is required in entry ${index + 1} of 'Accounts'`);
 		}
 		// Firefly III keeps the last of two entries for one account, or fails.
 		if (seen.has(id)) {
 			throw fail(
 				context,
 				itemIndex,
-				`Account ${id} is listed twice in Accounts`,
+				`Account ${id} is listed twice in 'Accounts'`,
 				'List each account of the piggy bank once.',
 			);
 		}

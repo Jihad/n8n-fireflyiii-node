@@ -257,18 +257,18 @@ describe('Tag: Create', () => {
 	});
 
 	it.each([
-		[{ tagName: '' }, 'Tag is required'],
-		[{ tagName: null }, 'Tag is required'],
+		[{ tagName: '' }, "'Tag' is required"],
+		[{ tagName: null }, "'Tag' is required"],
 		[
 			{ tagName: 'x', additionalFields: { latitude: 4 } },
-			'Latitude, Longitude and Zoom Level must be set together',
+			"'Latitude', 'Longitude' and 'Zoom Level' must be set together",
 		],
 		// The server stores nothing for a zoom level alone, and says nothing.
 		[
 			{ tagName: 'x', additionalFields: { zoomLevel: 4 } },
-			'Latitude, Longitude and Zoom Level must be set together',
+			"'Latitude', 'Longitude' and 'Zoom Level' must be set together",
 		],
-		[{ tagName: 'x', additionalFields: { date: 5 } }, 'Date must be a date, but got "5"'],
+		[{ tagName: 'x', additionalFields: { date: 5 } }, '\'Date\' must be a date, but got "5"'],
 	])('refuses %j before anything is sent', async (given, message) => {
 		expect(await refusal({ parameters: params('create', given) })).toBe(message);
 	});
@@ -508,7 +508,7 @@ describe('Tag: Update', () => {
 				updateFields: { removeLocation: false },
 			}),
 		});
-		expect(nothing).toBe('Add at least one field to Update Fields');
+		expect(nothing).toBe("Add at least one field to 'Update Fields'");
 	});
 
 	it('refuses to remove the place and set a new one at once', async () => {
@@ -518,7 +518,7 @@ describe('Tag: Update', () => {
 				updateFields: { latitude: 52.37, longitude: 4.89, zoomLevel: 10, removeLocation: true },
 			}),
 		});
-		expect(message).toBe('Remove Location cannot be used together with a new location');
+		expect(message).toBe("'Remove Location' cannot be used together with a new location");
 	});
 
 	it('reads and writes a tag with a slash by its ID', async () => {
@@ -552,16 +552,16 @@ describe('Tag: Update', () => {
 	});
 
 	it.each([
-		[{}, 'Add at least one field to Update Fields'],
-		[{ updateFields: {} }, 'Add at least one field to Update Fields'],
+		[{}, "Add at least one field to 'Update Fields'"],
+		[{ updateFields: {} }, "Add at least one field to 'Update Fields'"],
 		// A number field left empty by an expression is not sent.
-		[{ updateFields: { latitude: '' } }, 'Add at least one field to Update Fields'],
-		[{ updateFields: { tagName: '' } }, 'Tag cannot be empty'],
+		[{ updateFields: { latitude: '' } }, "Add at least one field to 'Update Fields'"],
+		[{ updateFields: { tagName: '' } }, "'Tag' cannot be empty"],
 		[
 			{ updateFields: { latitude: 52.37, longitude: 4.89 } },
-			'Latitude, Longitude and Zoom Level must be set together',
+			"'Latitude', 'Longitude' and 'Zoom Level' must be set together",
 		],
-		[{ updateFields: { date: true } }, 'Date must be a date, but got "true"'],
+		[{ updateFields: { date: true } }, '\'Date\' must be a date, but got "true"'],
 	])('refuses %j before anything is sent', async (given, message) => {
 		const parameters = params('update', { tag: picked('vacation'), ...given });
 		expect(await refusal({ parameters })).toBe(message);
@@ -607,7 +607,7 @@ describe('Tag: every operation', () => {
 		const message = await refusal({
 			parameters: params(operation, { ...given, options: { traceId: 'abc' } }),
 		});
-		expect(message).toBe('Trace ID must be a UUID, but got "abc"');
+		expect(message).toBe('\'Trace ID\' must be a UUID, but got "abc"');
 	});
 
 	const withTag = minimal.filter(([, given]) => 'tag' in given);
@@ -627,6 +627,6 @@ describe('Tag: every operation', () => {
 		const message = await refusal({
 			parameters: params(operation, { ...given, tag: picked(' ', 'nameOrId') }),
 		});
-		expect(message).toBe('Tag is required');
+		expect(message).toBe("'Tag' is required");
 	});
 });

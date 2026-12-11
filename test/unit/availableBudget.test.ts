@@ -158,11 +158,14 @@ describe('Available Budget: Get', () => {
 	});
 
 	it.each([
-		['', 'Available Budget ID is required'],
-		['  ', 'Available Budget ID is required'],
-		[null, 'Available Budget ID is required'],
-		['5/../../accounts', 'Available Budget ID must be a whole number, but got "5/../../accounts"'],
-		['July', 'Available Budget ID must be a whole number, but got "July"'],
+		['', "'Available Budget ID' is required"],
+		['  ', "'Available Budget ID' is required"],
+		[null, "'Available Budget ID' is required"],
+		[
+			'5/../../accounts',
+			'\'Available Budget ID\' must be a whole number, but got "5/../../accounts"',
+		],
+		['July', '\'Available Budget ID\' must be a whole number, but got "July"'],
 	])('refuses the ID %j before anything is sent', async (availableBudgetId, message) => {
 		expect(await refusal({ parameters: params('get', { availableBudgetId }) })).toBe(message);
 	});
@@ -248,10 +251,10 @@ describe('Available Budget: Get Many', () => {
 	it.each([
 		[
 			{ filters: { startDate: '2026-07-31', endDate: '2026-07-01' } },
-			'Start Date must not be after End Date',
+			"'Start Date' must not be after 'End Date'",
 		],
-		[{ filters: { startDate: 5 } }, 'Start Date must be a date, but got "5"'],
-		[{ limit: 0 }, 'Limit must be a whole number of 1 or more, but got 0'],
+		[{ filters: { startDate: 5 } }, '\'Start Date\' must be a date, but got "5"'],
+		[{ limit: 0 }, "'Limit' must be a whole number of 1 or more, but got 0"],
 	])('refuses %j before anything is sent', async (given, message) => {
 		expect(await refusal({ parameters: many(given) })).toBe(message);
 	});
@@ -280,7 +283,7 @@ describe('Available Budget: every operation', () => {
 		const message = await refusal({
 			parameters: params(operation, { ...given, options: { traceId: 'abc' } }),
 		});
-		expect(message).toBe('Trace ID must be a UUID, but got "abc"');
+		expect(message).toBe('\'Trace ID\' must be a UUID, but got "abc"');
 	});
 
 	it('refuses an operation that writes', async () => {

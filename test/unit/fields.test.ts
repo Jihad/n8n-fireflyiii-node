@@ -212,7 +212,7 @@ describe('fieldsToBody', () => {
 		expect(body({ amount: '' }, true)).toEqual({ amount: '0' });
 		// A field the server cannot clear is refused, by name.
 		const error = thrown(() => body({ notes: ' ' }, true));
-		expect(error.message).toBe('Notes cannot be empty');
+		expect(error.message).toBe("'Notes' cannot be empty");
 		expect(error.description).toContain('remove it from the fields');
 		// Neither rule matters when the field has a value, or on create.
 		expect(body({ notes: 'x', amount: '5' }, true)).toEqual({ notes: 'x', amount: '5' });
@@ -245,15 +245,15 @@ describe('fieldsToBody', () => {
 
 	// An unreadable value must not become an empty list: on update that removes every tag.
 	it.each([
-		[{ a: 1 }, 'Tags must be comma-separated text or a list of text values, but got an object'],
-		[true, 'Tags must be comma-separated text or a list of text values, but got "true"'],
+		[{ a: 1 }, "'Tags' must be comma-separated text or a list of text values, but got an object"],
+		[true, '\'Tags\' must be comma-separated text or a list of text values, but got "true"'],
 		[
 			[{ name: 'a' }],
-			'Tags must be comma-separated text or a list of text values, but got an object in the list',
+			"'Tags' must be comma-separated text or a list of text values, but got an object in the list",
 		],
 		[
 			['a', null],
-			'Tags must be comma-separated text or a list of text values, but got null in the list',
+			"'Tags' must be comma-separated text or a list of text values, but got null in the list",
 		],
 	])('refuses %j as a list', (tags, message) => {
 		expect(() => update({ tags } as IDataObject)).toThrow(message);
@@ -261,15 +261,18 @@ describe('fieldsToBody', () => {
 	});
 
 	it.each([
-		[{ amount: 'twelve' }, 'Amount must be a number such as 12.50, but got "twelve"'],
-		[{ order: 1.5 }, 'Order must be a whole number, but got "1.5"'],
-		[{ latitude: 'north' }, 'Latitude must be a number, but got "north"'],
-		[{ reconciled: 'maybe' }, 'Reconciled must be true or false, but got "maybe"'],
-		[{ notes: { a: 1 } }, 'Notes must be text, but got an object'],
-		[{ role: 'ccAsset' }, 'Role must be one of defaultAsset, savingAsset, but got "ccAsset"'],
-		[{ bookDate: 5 }, 'Book Date must be a date, but got "5"'],
-		[{ bill: { __rl: true, mode: 'id', value: 'Rent' } }, 'Bill ID must be a whole number'],
-		[{ bill: { __rl: true, mode: 'name', value: 'Rent' } }, 'Bill must be given by ID'],
+		[{ amount: 'twelve' }, '\'Amount\' must be a number such as 12.50, but got "twelve"'],
+		[{ order: 1.5 }, '\'Order\' must be a whole number, but got "1.5"'],
+		[{ latitude: 'north' }, '\'Latitude\' must be a number, but got "north"'],
+		[{ reconciled: 'maybe' }, '\'Reconciled\' must be true or false, but got "maybe"'],
+		[{ notes: { a: 1 } }, "'Notes' must be text, but got an object"],
+		[{ role: 'ccAsset' }, '\'Role\' must be one of defaultAsset, savingAsset, but got "ccAsset"'],
+		[{ bookDate: 5 }, '\'Book Date\' must be a date, but got "5"'],
+		[
+			{ bill: { __rl: true, mode: 'id', value: 'Rent' } },
+			"The ID in 'Bill' must be a whole number",
+		],
+		[{ bill: { __rl: true, mode: 'name', value: 'Rent' } }, "'Bill' must be given by ID"],
 	])('names the field when %j cannot be sent', (values, message) => {
 		expect(() => create(values as IDataObject)).toThrow(message);
 	});
@@ -306,9 +309,9 @@ describe('fields that are parameters of their own', () => {
 		const empty = fakeExecute({ parameters: { amount: '5' } });
 		const values = readFieldValues(empty.context, required, 0);
 		const body = fieldsToBody(empty.context, values, required, 0, { clearEmpty: false });
-		expect(() => requireFields(empty.context, body, required, 0)).toThrow('Category is required');
+		expect(() => requireFields(empty.context, body, required, 0)).toThrow("'Category' is required");
 		expect(() => requireFields(empty.context, body, required, 0, ' in split 2')).toThrow(
-			'Category is required in split 2',
+			"'Category' is required in split 2",
 		);
 	});
 

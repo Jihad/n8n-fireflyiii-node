@@ -79,10 +79,10 @@ export async function journalOf(
 	if (ids.includes(wanted)) return wanted;
 	throw new NodeOperationError(
 		context.getNode(),
-		`${label} ${wanted} is not a split of the transaction ${transactionId}`,
+		`'${label}' ${wanted} is not a split of the transaction ${transactionId}`,
 		{
 			itemIndex,
-			description: `The transaction has the ${ids.length === 1 ? 'split' : 'splits'} ${ids.join(', ')}. A split ID is the transaction_journal_id of a split, not the ID of the transaction.`,
+			description: `The transaction has the ${ids.length === 1 ? 'split' : 'splits'} ${ids.join(', ')}. A split ID is the 'transaction_journal_id' of a split, not the ID of the transaction.`,
 		},
 	);
 }

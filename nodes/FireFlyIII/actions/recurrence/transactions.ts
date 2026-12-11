@@ -2,7 +2,7 @@ import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workfl
 import { NodeOperationError } from 'n8n-workflow';
 
 import { fieldProperties, fieldsToBody, requireFields } from '../../helpers/fields';
-import { asRecordId } from '../../helpers/locators';
+import { asEnteredId } from '../../helpers/locators';
 import { asBoolean, asRows, isPlainObject } from '../../helpers/params';
 import { TRANSACTION_FIELDS, TRANSACTION_OPTIONAL, TRANSACTION_REQUIRED } from './fields';
 
@@ -166,10 +166,14 @@ export function readTransactionChanges(
 	const entries = readEntries(context, itemIndex, 'updateTransactions', 'fields');
 	return entries.map((entry, index) => {
 		const at = where(index, entries.length);
-		const id = asRecordId(context, entry.transactionId, itemIndex, `Transaction${at}`);
-		const remove = asBoolean(context, entry.remove, itemIndex, `Remove${at}`) === true;
+		const id = asEnteredId(context, entry.transactionId, itemIndex, {
+			name: 'Transaction ID',
+			where: at,
+		});
+		const remove =
+			asBoolean(context, entry.remove, itemIndex, { name: 'Remove', where: at }) === true;
 		if (remove && id === undefined) {
-			throw fail(context, itemIndex, `Transaction ID is required${at} to remove a transaction`);
+			throw fail(context, itemIndex, `'Transaction ID' is required${at} to remove a transaction`);
 		}
 		const fields = remove
 			? {}
@@ -181,7 +185,7 @@ export function readTransactionChanges(
 				context,
 				fields,
 				itemIndex,
-				`${at}, which is a new transaction because it has no Transaction ID`,
+				`${at}, which is a new transaction because it has no 'Transaction ID'`,
 			);
 		}
 		return { id, remove, fields };

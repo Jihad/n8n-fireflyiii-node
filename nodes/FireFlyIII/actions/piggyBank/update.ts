@@ -74,7 +74,7 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 		: undefined;
 
 	if (listed === undefined && Object.keys(body).length === 0) {
-		throw new NodeOperationError(this.getNode(), 'Add at least one field to Update Fields', {
+		throw new NodeOperationError(this.getNode(), "Add at least one field to 'Update Fields'", {
 			itemIndex,
 			description: 'Nothing was sent to Firefly III, because there is nothing to change.',
 		});
@@ -82,10 +82,10 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 	// Newer versions of Firefly III take an empty list and change nothing;
 	// older ones answer 422. Neither takes the accounts away.
 	if (listed !== undefined && listed.length === 0) {
-		throw new NodeOperationError(this.getNode(), 'Accounts cannot be empty', {
+		throw new NodeOperationError(this.getNode(), "'Accounts' cannot be empty", {
 			itemIndex,
 			description:
-				'A piggy bank needs at least one account. Remove Accounts from the fields to leave its accounts as they are.',
+				"A piggy bank needs at least one account. Remove 'Accounts' from the fields to leave its accounts as they are.",
 		});
 	}
 

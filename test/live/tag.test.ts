@@ -84,7 +84,7 @@ describe.each(servers)('Tag on Firefly III $version', (server) => {
 				tagName: 'tagx-partial',
 				additionalFields: { zoomLevel: 4 },
 			});
-			expect(partial.message).toBe('Latitude, Longitude and Zoom Level must be set together');
+			expect(partial.message).toBe("'Latitude', 'Longitude' and 'Zoom Level' must be set together");
 
 			// What the node prevents: a zoom level alone is dropped without a word,
 			// a latitude alone is refused.
@@ -293,7 +293,7 @@ describe.each(servers)('Tag on Firefly III $version', (server) => {
 				tag: byName('tagx-moved'),
 				updateFields: { zoomLevel: 3 },
 			});
-			expect(partial.message).toBe('Latitude, Longitude and Zoom Level must be set together');
+			expect(partial.message).toBe("'Latitude', 'Longitude' and 'Zoom Level' must be set together");
 		});
 
 		it('renames a tag, which keeps its transactions', async () => {
@@ -319,7 +319,7 @@ describe.each(servers)('Tag on Firefly III $version', (server) => {
 				tag: byName('tagx-named'),
 				updateFields: { tagName: '' },
 			});
-			expect(empty.message).toBe('Tag cannot be empty');
+			expect(empty.message).toBe("'Tag' cannot be empty");
 
 			const direct = await firefly.api('PUT', `tags/${id}`, { tag: null });
 			expect(direct.status).toBe(422);
