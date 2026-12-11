@@ -5,7 +5,7 @@ import { traceIdOption } from '../../helpers/descriptions';
 import { fieldProperties, fieldsToBody } from '../../helpers/fields';
 import { simplifyRecord } from '../../helpers/output';
 import { asTraceId, isPlainObject, readCollection } from '../../helpers/params';
-import { apiRequest } from '../../transport';
+import { apiRequest, apiRequestAllItems } from '../../transport';
 import {
 	journalOfSide,
 	linkIdProperty,
@@ -83,6 +83,9 @@ function changedSide(
 	return reference;
 }
 
+const idOf = (value: unknown) =>
+	typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+
 /** A stored ID, which must be there for the link to be sent back whole. */
 function storedId(
 	context: IExecuteFunctions,
@@ -91,13 +94,51 @@ function storedId(
 	linkId: string,
 	itemIndex: number,
 ): string {
-	const value = stored[key];
-	const id = typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+	const id = idOf(stored[key]);
 	if (/^[1-9]\d*$/.test(id)) return id;
 	throw new NodeOperationError(
 		context.getNode(),
 		`Firefly III returned the transaction link ${linkId} without ${key}`,
 		{ itemIndex, description: 'Nothing was changed.' },
+	);
+}
+
+/**
+ * Stops an update that would join two journals another link joins already.
+ * Firefly III refuses such a link on create, in either direction. On update
+ * it refuses only some (6.4.0 and 6.7.17): a link whose one side changes to
+ * make the pair of a link of another type is stored, in either direction, and
+ * which of the other cases are refused differs between the versions. So when
+ * a side changes, the links of the new inward journal are read first.
+ */
+async function refuseDuplicate(
+	context: IExecuteFunctions,
+	linkId: string,
+	next: IDataObject,
+	itemIndex: number,
+	traceId: string | undefined,
+): Promise<void> {
+	const pair = [idOf(next.inward_id), idOf(next.outward_id)].sort().join(',');
+	const others = await apiRequestAllItems(context, {
+		method: 'GET',
+		path: ['transaction-journals', idOf(next.inward_id), 'links'],
+		itemIndex,
+		traceId,
+	});
+	const duplicate = others.find((row) => {
+		const attributes = isPlainObject(row.attributes) ? row.attributes : {};
+		const joins = [idOf(attributes.inward_id), idOf(attributes.outward_id)].sort().join(',');
+		return idOf(row.id) !== linkId && joins === pair;
+	});
+	if (duplicate === undefined) return;
+	throw new NodeOperationError(
+		context.getNode(),
+		`The transaction link ${idOf(duplicate.id)} joins these two splits already`,
+		{
+			itemIndex,
+			description:
+				'Firefly III would store a second link between them. Nothing was changed. Update or delete the other link instead.',
+		},
 	);
 }
 
@@ -138,6 +179,10 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 				: await journalOfSide(this, outward, itemIndex, traceId),
 		notes: has(body, 'notes') ? body.notes : (stored.notes ?? null),
 	};
+
+	if (inward !== undefined || outward !== undefined) {
+		await refuseDuplicate(this, linkId, next, itemIndex, traceId);
+	}
 
 	const reply = await apiRequest(this, { method: 'PUT', path, body: next, itemIndex, traceId });
 	return [isPlainObject(reply.data) ? simplifyRecord(reply.data) : reply];

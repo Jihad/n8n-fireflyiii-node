@@ -85,6 +85,8 @@ const server =
 			return { body: { data: link('5', body) } };
 		}
 		if (url.startsWith(`${API}/transaction-links`)) return { body: { data: link('5') } };
+		// The link being updated is in the list of its own journals.
+		if (url.startsWith(`${API}/transaction-journals/`)) return page([link('5')]);
 		throw httpError(404, { message: 'Resource not found' });
 	};
 
@@ -474,9 +476,10 @@ describe('Transaction Link: Update', () => {
 		expect(sent).toEqual([
 			`GET ${API}/transaction-links/5`,
 			`GET ${API}/transactions/1`,
+			`GET ${API}/transaction-journals/12/links?limit=100&page=1`,
 			`PUT ${API}/transaction-links/5`,
 		]);
-		expect(requests[2].options.body).toEqual({
+		expect(requests[3].options.body).toEqual({
 			link_type_id: '2',
 			inward_id: '12',
 			outward_id: '21',
@@ -493,9 +496,39 @@ describe('Transaction Link: Update', () => {
 			`GET ${API}/transaction-links/5`,
 			`GET ${API}/transactions/2`,
 			`GET ${API}/transactions/1`,
+			`GET ${API}/transaction-journals/21/links?limit=100&page=1`,
 			`PUT ${API}/transaction-links/5`,
 		]);
-		expect(requests[3].options.body).toMatchObject({ inward_id: '21', outward_id: '11' });
+		// The link 5 is listed the other way round, but it is the one being turned.
+		expect(requests[4].options.body).toMatchObject({ inward_id: '21', outward_id: '11' });
+	});
+
+	it.each([
+		['the other way round', { inward_id: '12', outward_id: '11' }],
+		['the same way', { inward_id: '11', outward_id: '12' }],
+	])('refuses a side that would join the two splits of another link %s', async (_way, joins) => {
+		// Firefly III stores that on update when one side changes, though it refuses it on create.
+		const { context, requests } = fakeExecute({
+			parameters: update({ outwardTransaction: picked('1'), outwardJournalId: '12' }),
+			reply: server((url) =>
+				url.includes('/transaction-journals/11/') ? page([link('5'), link('8', joins)]) : undefined,
+			),
+		});
+		const error = await failure(router.call(context));
+		expect(error.message).toBe('The transaction link 8 joins these two splits already');
+		expect(sentOf(requests)).toEqual([
+			`GET ${API}/transaction-links/5`,
+			`GET ${API}/transactions/1`,
+			`GET ${API}/transaction-journals/11/links?limit=100&page=1`,
+		]);
+	});
+
+	it('does not look for other links when only the type or the notes change', async () => {
+		const { sent } = await run({
+			parameters: update({ linkType: picked('3'), notes: 'x' }),
+			reply: server(),
+		});
+		expect(sent).toEqual([`GET ${API}/transaction-links/5`, `PUT ${API}/transaction-links/5`]);
 	});
 
 	it.each([
