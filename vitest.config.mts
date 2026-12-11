@@ -6,6 +6,8 @@ const require = createRequire(import.meta.url);
 export default defineConfig({
 	test: {
 		include: ['test/**/*.test.ts'],
+		// The live tests need Docker and have a configuration of their own.
+		exclude: ['test/live/**'],
 		environment: 'node',
 		testTimeout: 20_000,
 		// n8n loads community nodes as CommonJS. Resolving n8n-workflow to the same

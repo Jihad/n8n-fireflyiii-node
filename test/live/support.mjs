@@ -1,0 +1,176 @@
+import { inject } from 'vitest';
+
+import { runNode, searchList } from '../support/n8n-harness.mjs';
+
+/**
+ * The servers to test against: one `describe.each(servers)` per test file.
+ *
+ * @type {import('./servers.mjs').LiveServer[]}
+ */
+export const servers = inject('fireflyServers');
+
+/** The value of a record picker, as n8n hands it to the node. */
+export const picked = (/** @type {unknown} */ value, mode = 'id') => ({
+	__rl: true,
+	mode,
+	value,
+});
+
+/** @typedef {Record<string, unknown>} Json */
+
+/**
+ * @param {unknown} value
+ * @returns {value is Json}
+ */
+const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * The built node inside n8n-core, and the API next to it, for one server. The
+ * API calls set the scene and read back what the node did.
+ *
+ * @param {import('./servers.mjs').LiveServer} server
+ */
+export function connect(server) {
+	const credentials = { baseUrl: server.url, accessToken: server.accessToken };
+
+	/**
+	 * One call to the API of Firefly III.
+	 *
+	 * @param {'GET' | 'POST' | 'PUT' | 'DELETE'} method
+	 * @param {string} path Below `/api/v1/`, with its query string.
+	 * @param {Json} [body]
+	 * @returns {Promise<{ status: number, json: unknown }>}
+	 */
+	async function api(method, path, body) {
+		const response = await fetch(`${server.url}/api/v1/${path}`, {
+			method,
+			headers: {
+				accept: 'application/json',
+				authorization: `Bearer ${server.accessToken}`,
+				'content-type': 'application/json',
+			},
+			body: body === undefined ? undefined : JSON.stringify(body),
+		});
+		const text = await response.text();
+		/** @type {unknown} */
+		let json;
+		try {
+			json = text === '' ? undefined : JSON.parse(text);
+		} catch {
+			json = text.slice(0, 300);
+		}
+		return { status: response.status, json };
+	}
+
+	/**
+	 * The `data` of a reply that must be a success.
+	 *
+	 * @param {'GET' | 'POST' | 'PUT'} method
+	 * @param {string} path
+	 * @param {Json} [body]
+	 * @returns {Promise<unknown>}
+	 */
+	async function dataOf(method, path, body) {
+		const reply = await api(method, path, body);
+		if (reply.status >= 300 || !isObject(reply.json)) {
+			throw new Error(`${method} ${path} answered ${reply.status}: ${JSON.stringify(reply.json)}`);
+		}
+		return reply.json.data;
+	}
+
+	return {
+		api,
+
+		/**
+		 * Runs the node once and returns the JSON of its items. A node that fails
+		 * fails the test.
+		 *
+		 * @param {Json} parameters
+		 * @param {{ items?: Json[], timezone?: string }} [extra]
+		 * @returns {Promise<Json[]>}
+		 */
+		async run(parameters, extra = {}) {
+			const result = await runNode({ credentials, parameters, ...extra });
+			if (result.error !== undefined || result.items === undefined) {
+				const { message = 'no items', description = '' } = result.error ?? {};
+				throw new Error(`The node failed: ${message} ${description}`.trim());
+			}
+			return result.items.map((item) => item.json);
+		},
+
+		/**
+		 * Runs the node once and returns the error it must fail with.
+		 *
+		 * @param {Json} parameters
+		 * @returns {Promise<import('../support/n8n-harness.mjs').NodeFailure>}
+		 */
+		async fail(parameters) {
+			const result = await runNode({ credentials, parameters });
+			if (result.error === undefined) {
+				throw new Error(`The node was expected to fail: ${JSON.stringify(result.items)}`);
+			}
+			return result.error;
+		},
+
+		/**
+		 * What a record picker offers.
+		 *
+		 * @param {string} method Name of the function in `methods.listSearch`.
+		 * @param {string} [filter]
+		 * @param {Json} [parameters] The parameters the editor holds.
+		 * @param {string} [pickerPath] Where the picker is, such as `parameters.source`.
+		 * @returns {Promise<Array<{ name: string, value: unknown }>>}
+		 */
+		async search(method, filter = '', parameters = {}, pickerPath = '') {
+			const found = await searchList({ credentials, parameters, pickerPath }, method, filter);
+			if (found.error !== undefined || found.results === undefined) {
+				throw new Error(`The search failed: ${found.error?.message ?? 'no results'}`);
+			}
+			return found.results;
+		},
+
+		/**
+		 * Creates a record through the API and returns its ID.
+		 *
+		 * @param {string} path
+		 * @param {Json} body
+		 * @returns {Promise<string>}
+		 */
+		async create(path, body) {
+			const data = await dataOf('POST', path, body);
+			if (!isObject(data) || typeof data.id !== 'string') {
+				throw new Error(`POST ${path} returned no record`);
+			}
+			return data.id;
+		},
+
+		/**
+		 * The attributes of one record, as the API returns them now.
+		 *
+		 * @param {string} path Such as `accounts/7`.
+		 * @returns {Promise<Json>}
+		 */
+		async attributes(path) {
+			const data = await dataOf('GET', path);
+			if (!isObject(data) || !isObject(data.attributes)) {
+				throw new Error(`GET ${path} returned no record`);
+			}
+			return data.attributes;
+		},
+
+		/**
+		 * The splits of a transaction, as the API returns them now.
+		 *
+		 * @param {unknown} transactionId
+		 * @returns {Promise<Json[]>}
+		 */
+		async splits(transactionId) {
+			const data = await dataOf('GET', `transactions/${String(transactionId)}`);
+			const list =
+				isObject(data) && isObject(data.attributes) ? data.attributes.transactions : undefined;
+			if (!Array.isArray(list))
+				throw new Error(`Transaction ${String(transactionId)} has no splits`);
+			return list.filter(isObject);
+		},
+	};
+}

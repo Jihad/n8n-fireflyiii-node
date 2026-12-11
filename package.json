@@ -39,6 +39,7 @@
 		"typecheck": "tsc --noEmit -p tsconfig.test.json",
 		"test": "pnpm build && vitest run",
 		"test:unit": "vitest run test/unit",
+		"test:live": "pnpm build && vitest run --config vitest.live.config.mts",
 		"release": "n8n-node release",
 		"prepublishOnly": "n8n-node prerelease"
 	},

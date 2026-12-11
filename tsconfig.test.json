@@ -10,5 +10,11 @@
 		"moduleResolution": "bundler",
 		"types": ["node"]
 	},
-	"include": ["credentials/**/*", "nodes/**/*", "test/**/*", "vitest.config.mts"]
+	"include": [
+		"credentials/**/*",
+		"nodes/**/*",
+		"test/**/*",
+		"vitest.config.mts",
+		"vitest.live.config.mts"
+	]
 }
