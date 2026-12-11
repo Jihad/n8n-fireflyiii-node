@@ -15,7 +15,7 @@ This is an n8n community node package that integrates with **Firefly III**, a se
 **Key Technologies:**
 - TypeScript (strict mode), no runtime dependencies
 - `@n8n/node-cli` (build, lint, dev), ESLint 9 flat config, Vitest
-- n8n 1.85 or later; Firefly III REST API v1 (6.4.0 or later)
+- n8n 1.93 or later (the node runs from 1.85, but the installer of 1.85 to 1.92 fails on the peer dependency `n8n-workflow`); Firefly III REST API v1 (6.4.0 or later)
 - Two credentials: Personal Access Token (default) and OAuth2 (PKCE)
 
 ## Development Commands

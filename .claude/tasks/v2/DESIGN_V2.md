@@ -350,7 +350,7 @@ The scanner (`@n8n/scan-community-package`) and a packed-tarball check run in CI
 ## 13. Tooling and release
 
 - `@n8n/node-cli`, ESLint 9 flat config, strict TypeScript. Gulp, `tslint.json`, the empty `index.js` and the `preinstall` script are removed.
-- `package.json`: real author, homepage and repository; a `files` allow-list; `n8n-workflow` as a peer dependency. The n8n lint rules require the peer range to be exactly `*`, so the minimum n8n version (1.85) is stated in the README instead.
+- `package.json`: real author, homepage and repository; a `files` allow-list; `n8n-workflow` as a peer dependency. The n8n lint rules require the peer range to be exactly `*`, so the minimum n8n version (1.85) is stated in the README instead. As released: 1.93, the first version whose installer leaves the peer dependency out (seen with a real install on 1.92.0 and 1.93.0; summary of slice 6).
 - GitHub Actions: `ci.yml` (format, lint, types, build, tests, scanner, tarball listing) and `publish.yml` (npm publish with provenance, on a `v*.*.*` tag).
 - Releasing: `npm version <new version>` and `git push --follow-tags`, as for 1.x. `n8n-node release` cannot be used locally because it insists on a branch named `main`; inside GitHub Actions the same command lints, builds and publishes.
 - Betas go to the `next` dist-tag: the publish workflow sets it for any version with a hyphen. `latest` moves to 2.0.0 only after the live tier passes.

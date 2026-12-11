@@ -6,7 +6,7 @@ Notable changes to `n8n-nodes-fireflyiii`. Versions follow [Semantic Versioning]
 
 Version 2 is a rewrite. It is not compatible with version 1: a Firefly III node saved by 1.x stops with a message that says so, and has to be replaced by a new node. [MIGRATION.md](MIGRATION.md) says what changed and where each action of version 1 went. Version 1.1.1 stays on npm for those who are not ready to rebuild their workflows.
 
-Requires n8n 1.85 or later and Firefly III 6.4.0 or later. Tested against Firefly III 6.4.0 and 6.7.17.
+Requires n8n 1.93 or later and Firefly III 6.4.0 or later. Tested with n8n 1.85.0 and 3.5.6 and against Firefly III 6.4.0 and 6.7.17. The node runs on n8n 1.85 to 1.92 too, but those versions can no longer install a community node from the interface; the README says how to install it by hand.
 
 ### Added
 
@@ -27,7 +27,7 @@ Requires n8n 1.85 or later and Firefly III 6.4.0 or later. Tested against Firefl
 
 ### Changed
 
-- **Requires n8n 1.85 or later.**
+- **Requires n8n 1.93 or later.**
 - One resource per kind of record, with the same operations on each. A list "of" something is a filter: "Accounts API → Get Transactions" is Transaction → Get Many with Filter By: Account.
 - A list returns one item per record, not one item with the whole reply.
 - An update sends only the fields you add. A field that is added and left empty is cleared.

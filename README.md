@@ -10,8 +10,10 @@ Install `n8n-nodes-fireflyiii` as the [n8n documentation for community nodes](ht
 
 |             | Version                                          |
 | ----------- | ------------------------------------------------ |
-| n8n         | 1.85 or later                                    |
+| n8n         | 1.93 or later (tested with 1.85.0 and 3.5.6)     |
 | Firefly III | 6.4.0 or later (tested against 6.4.0 and 6.7.17) |
+
+The node itself runs on n8n 1.85 and later. But n8n 1.85 to 1.92 can no longer install a community node from the interface: their installer also fetches the newest `n8n-workflow`, which those versions cannot build. There, install it by hand in `~/.n8n/nodes` with `npm install n8n-nodes-fireflyiii --legacy-peer-deps` and restart n8n.
 
 ## Credentials
 

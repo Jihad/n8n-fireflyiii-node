@@ -6,7 +6,7 @@ Version 2 of `n8n-nodes-fireflyiii` is a rewrite. It is not compatible with vers
 
 - **A node saved by version 1 stops working.** After the update it fails with "This node was created with n8n-nodes-fireflyiii 1.x and cannot run on version 2", before anything is sent to Firefly III. When the node is set to continue on error, each item goes to the error output with that message.
 - **You can stay on version 1.** 1.1.1 is the last release of version 1 and stays on npm. It gets no further changes. To go back, install `n8n-nodes-fireflyiii@1.1.1`.
-- **Version 2 needs n8n 1.85 or later and Firefly III 6.4.0 or later.**
+- **Version 2 needs n8n 1.93 or later and Firefly III 6.4.0 or later.** It runs on n8n 1.85 to 1.92 as well, but those versions can no longer install a community node from the interface, version 1.1.1 included; the README says how to install one by hand.
 - **Your OAuth2 credential keeps working.** It has the same name as before. Version 2 also has a second credential, Firefly III API, for a Personal Access Token. It is the simpler of the two and the default for a new node.
 
 ## How to move a workflow
