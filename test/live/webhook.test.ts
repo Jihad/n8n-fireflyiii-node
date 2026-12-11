@@ -359,12 +359,15 @@ describe.each(servers)('Trigger on Firefly III $version', (server) => {
 			await hook.deactivate();
 		});
 
-		const toThisHook = (delivery: Delivery) =>
-			delivery.path === new URL(url).pathname && delivery.status === 200;
+		/** By the payload as well: a message of the webhook as it was before may still be on its way. */
+		const toThisHook = (payload: string) => (delivery: Delivery) =>
+			delivery.path === new URL(url).pathname &&
+			delivery.status === 200 &&
+			delivery.message.response === payload;
 
 		it('gives the two accounts of a new withdrawal', async () => {
 			await withdrawal('Hook with accounts');
-			const delivery = await next(toThisHook);
+			const delivery = await next(toThisHook('ACCOUNTS'));
 			expect(delivery.message.response).toBe('ACCOUNTS');
 			expect(delivery.items.map((item) => [item.name, item.type]).sort()).toEqual([
 				['Hook checking', 'asset'],
@@ -388,10 +391,37 @@ describe.each(servers)('Trigger on Firefly III $version', (server) => {
 			expect(after).toMatchObject({ id: before.id, secret: before.secret, responses: ['NONE'] });
 
 			await withdrawal('Hook without payload');
-			const delivery = await next(toThisHook);
+			const delivery = await next(toThisHook('NONE'));
 			expect(delivery.message).toMatchObject({ response: 'NONE', content: [] });
 			expect(delivery.items).toEqual([
 				{ event: 'STORE_TRANSACTION', messageId: delivery.message.uuid },
+			]);
+		});
+	});
+
+	describe('any event', () => {
+		let hook: ReturnType<typeof workflow>;
+		let url: string;
+
+		beforeAll(async () => {
+			hook = workflow('any', { events: ['ANY'] });
+			({ url } = await hook.activate());
+		});
+		afterAll(async () => {
+			await hook.deactivate();
+		});
+
+		it('starts the workflow for a transaction and for a budget, and names the event that happened', async () => {
+			expect(await hooks()).toMatchObject([{ triggers: ['ANY'], responses: ['RELEVANT'] }]);
+
+			const transaction = await withdrawal('Hook for any event');
+			const stored = await next(about(url, 'STORE_TRANSACTION', transaction));
+			expect(stored.items).toMatchObject([{ id: transaction, event: 'STORE_TRANSACTION' }]);
+
+			const budget = await firefly.create('budgets', { name: 'Hook any budget' });
+			const budgeted = await next(about(url, 'STORE_BUDGET', budget));
+			expect(budgeted.items).toMatchObject([
+				{ id: budget, name: 'Hook any budget', event: 'STORE_BUDGET' },
 			]);
 		});
 	});
