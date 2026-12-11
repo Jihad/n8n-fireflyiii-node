@@ -59,7 +59,7 @@ const autoBudgetTypeField: Field = {
 		],
 		default: 'reset',
 		description:
-			'How Firefly III sets the limits of the budget by itself. A new auto-budget needs Auto-Budget Amount and Auto-Budget Period as well.',
+			"How Firefly III sets the limits of the budget by itself. A new auto-budget needs 'Auto-Budget Amount' and 'Auto-Budget Period' as well.",
 	},
 	kind: 'option',
 	api: 'auto_budget_type',

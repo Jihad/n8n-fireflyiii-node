@@ -15,7 +15,7 @@ import { isPlainObject } from '../../helpers/params';
  */
 
 export const FIELDS_DESCRIPTION =
-	'Comma-separated names of the fields to return, such as amount, description or group_title. A field of a split is returned for every split. The ID is always included.';
+	"Comma-separated names of the fields to return, such as 'amount', 'description' or 'group_title'. A field of a split is returned for every split. The ID is always included.";
 
 /** For the Options collection of the operations that return transactions. */
 export const splitOutOption: INodeProperties = {
@@ -24,7 +24,7 @@ export const splitOutOption: INodeProperties = {
 	type: 'boolean',
 	default: false,
 	description:
-		'Whether to return one item per split instead of one item per transaction. Each item then has the fields of the split, the ID of its transaction as transaction_id, and the group title. Has no effect when Output is Raw.',
+		"Whether to return one item per split instead of one item per transaction. Each item then has the fields of the split, the ID of its transaction as 'transaction_id', and the group title. Has no effect when 'Output' is Raw.",
 };
 
 function hasOwn(object: IDataObject, key: string): boolean {

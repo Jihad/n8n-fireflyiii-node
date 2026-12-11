@@ -154,7 +154,7 @@ export function asSplitId(
 
 export function splitIdProperty(
 	show: ShowFor,
-	description = 'The ID of one split of a transaction. Firefly III returns it as transaction_journal_id.',
+	description = "The ID of one split of a transaction. Firefly III returns it as 'transaction_journal_id'.",
 ): INodeProperties {
 	return {
 		displayName: 'Split ID',

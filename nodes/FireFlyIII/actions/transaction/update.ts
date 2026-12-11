@@ -49,7 +49,7 @@ export const description: INodeProperties[] = [
 	},
 	{
 		displayName:
-			'Firefly III deletes every split of the transaction that is not listed here with its Split ID. To remove a single split, use the Delete Split operation instead.',
+			"Firefly III deletes every split of the transaction that is not listed here with its 'Split ID'. To remove a single split, use the Delete Split operation instead.",
 		name: 'splitsNotice',
 		type: 'notice',
 		default: '',
@@ -81,7 +81,7 @@ export const description: INodeProperties[] = [
 						default: '',
 						placeholder: 'e.g. 42',
 						description:
-							'The ID of the split to keep or change, as Firefly III returns it in transaction_journal_id. Leave empty to add a new split.',
+							"The ID of the split to keep or change, as Firefly III returns it in 'transaction_journal_id'. Leave empty to add a new split.",
 					},
 					{
 						displayName: 'Fields',
@@ -99,7 +99,7 @@ export const description: INodeProperties[] = [
 	},
 	splitsJsonProperty(
 		show,
-		'A list of splits in the field names of the Firefly III API. Give transaction_journal_id to keep or change a split, and leave it out to add one.',
+		"A list of splits in the field names of the Firefly III API. Give 'transaction_journal_id' to keep or change a split, and leave it out to add one.",
 	),
 	{
 		displayName: 'Options',

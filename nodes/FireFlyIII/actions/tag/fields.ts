@@ -57,7 +57,7 @@ export const ADDITIONAL_FIELDS: Field[] = [
 			typeOptions: { minValue: -90, maxValue: 90 },
 			default: 0,
 			description:
-				'Latitude of the place the tag belongs to, between -90 and 90. Set Latitude, Longitude and Zoom Level together.',
+				"Latitude of the place the tag belongs to, between -90 and 90. Set 'Latitude', 'Longitude' and 'Zoom Level' together.",
 		},
 		kind: 'number',
 		api: 'latitude',
@@ -70,7 +70,7 @@ export const ADDITIONAL_FIELDS: Field[] = [
 			typeOptions: { minValue: -180, maxValue: 180 },
 			default: 0,
 			description:
-				'Longitude of the place the tag belongs to, between -180 and 180. Set Latitude, Longitude and Zoom Level together.',
+				"Longitude of the place the tag belongs to, between -180 and 180. Set 'Latitude', 'Longitude' and 'Zoom Level' together.",
 		},
 		kind: 'number',
 		api: 'longitude',
@@ -83,7 +83,7 @@ export const ADDITIONAL_FIELDS: Field[] = [
 			typeOptions: { minValue: 0, maxValue: 80 },
 			default: 6,
 			description:
-				'How far the map of the place of the tag is zoomed in, from 0 to 80. Set Latitude, Longitude and Zoom Level together.',
+				"How far the map of the place of the tag is zoomed in, from 0 to 80. Set 'Latitude', 'Longitude' and 'Zoom Level' together.",
 		},
 		kind: 'integer',
 		api: 'zoom_level',

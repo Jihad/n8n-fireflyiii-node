@@ -84,7 +84,7 @@ export function changedTransactionsProperty(
 						default: '',
 						placeholder: 'e.g. 12',
 						description:
-							'The ID of the transaction of the recurrence to change or remove, as Get returns it in transactions. Leave empty to add a transaction.',
+							"The ID of the transaction of the recurrence to change or remove, as Get returns it in 'transactions'. Leave empty to add a transaction.",
 					},
 					{
 						displayName: 'Remove',

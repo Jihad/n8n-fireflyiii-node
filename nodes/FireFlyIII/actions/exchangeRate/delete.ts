@@ -27,7 +27,7 @@ export const description: INodeProperties[] = [
 				name: 'All Rates From One Currency to Another',
 				value: 'pair',
 				description:
-					'Every rate from the From currency to the To currency, of every day. The rates from To to From are kept.',
+					"Every rate from the 'From Currency' to the 'To Currency', of every day. The rates from the 'To Currency' to the 'From Currency' are kept.",
 			},
 		],
 	},

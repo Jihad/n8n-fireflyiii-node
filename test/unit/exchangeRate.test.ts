@@ -156,7 +156,9 @@ describe('Exchange Rate: what the form offers', () => {
 		const pair = ((deleteBy?.options ?? []) as INodePropertyOptions[]).find(
 			(option) => option.value === 'pair',
 		);
-		expect(pair?.description).toContain('The rates from To to From are kept.');
+		expect(pair?.description).toContain(
+			"The rates from the 'To Currency' to the 'From Currency' are kept.",
+		);
 		// No mode for one day: no request deletes exactly that on both versions.
 		expect(valuesOf(deleteBy)).not.toContain('date');
 	});

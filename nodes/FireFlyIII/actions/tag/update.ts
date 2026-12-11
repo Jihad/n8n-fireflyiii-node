@@ -23,7 +23,7 @@ const removeLocation: INodeProperties = {
 	type: 'boolean',
 	default: false,
 	description:
-		'Whether to remove the place of the tag. Latitude, Longitude and Zoom Level cannot be left empty to do that.',
+		"Whether to remove the place of the tag. 'Latitude', 'Longitude' and 'Zoom Level' cannot be left empty to do that.",
 };
 
 export const description: INodeProperties[] = [

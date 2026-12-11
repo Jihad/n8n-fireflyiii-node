@@ -91,7 +91,7 @@ export const description: INodeProperties[] = [
 				type: 'dateTime',
 				default: '',
 				description:
-					'Export the transactions up to and including this day. Without a Start Date and an End Date, Firefly III exports the last twelve months, up to today.',
+					"Export the transactions up to and including this day. Without a 'Start Date' and an 'End Date', Firefly III exports the last twelve months, up to today.",
 			},
 			{
 				displayName: 'Start Date',
@@ -99,7 +99,7 @@ export const description: INodeProperties[] = [
 				type: 'dateTime',
 				default: '',
 				description:
-					'Export the transactions from this day on. Without a Start Date and an End Date, Firefly III exports the last twelve months, up to today.',
+					"Export the transactions from this day on. Without a 'Start Date' and an 'End Date', Firefly III exports the last twelve months, up to today.",
 			},
 		],
 	},

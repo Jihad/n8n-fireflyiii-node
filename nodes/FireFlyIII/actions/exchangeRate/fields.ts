@@ -22,7 +22,8 @@ export const rateField: Field = {
 		type: 'string',
 		default: '',
 		placeholder: 'e.g. 1.0825',
-		description: 'How much one unit of the From currency is worth in the To currency, above zero',
+		description:
+			"How much one unit of the 'From Currency' is worth in the 'To Currency', above zero",
 	},
 	kind: 'amount',
 	api: 'rate',

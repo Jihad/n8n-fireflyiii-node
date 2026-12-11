@@ -5,7 +5,7 @@ import { readDateRange } from '../../helpers/ranges';
 import type { QueryParams } from '../../transport';
 
 const DESCRIPTION =
-	'Firefly III lists when a bill is due (pay_dates) and when it was paid (paid_dates) between Start Date and End Date. Set both, or neither.';
+	"Firefly III lists when a bill is due ('pay_dates') and when it was paid ('paid_dates') between 'Start Date' and 'End Date'. Set both, or neither.";
 
 /** For the Options of the operations that return bills. */
 export const rangeOptions: INodeProperties[] = [

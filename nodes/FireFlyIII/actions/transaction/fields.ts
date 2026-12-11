@@ -43,7 +43,7 @@ const amountField: Field = {
 		default: '',
 		placeholder: 'e.g. 12.50',
 		description:
-			'The amount as a positive number. It is in the currency of the source account unless Currency is set.',
+			"The amount as a positive number. It is in the currency of the source account unless 'Currency' is set.",
 	},
 	kind: 'amount',
 	api: 'amount',
@@ -165,7 +165,7 @@ const pickerFields: Field[] = [
 			enterBy: 'code',
 			required: false,
 			description:
-				'The currency of the foreign amount. Firefly III takes it only together with Foreign Amount.',
+				"The currency of the foreign amount. Firefly III takes it only together with 'Foreign Amount'.",
 		}),
 		kind: 'code',
 		api: 'foreign_currency_code',

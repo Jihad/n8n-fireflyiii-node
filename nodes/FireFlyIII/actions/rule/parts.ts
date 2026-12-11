@@ -77,8 +77,8 @@ export function partsProperties(show: ShowFor, wording: PartsWording): INodeProp
 	const asFields = { show: { ...show, ruleInputMode: ['fields'] } };
 	const asJson = { show: { ...show, ruleInputMode: ['json'] } };
 	// Put together here: the lint rules cannot read a description that is a template.
-	const triggersJson = `${wording.triggers} Each entry takes "type", "value", "prohibited", "active" and "stop_processing".`;
-	const actionsJson = `${wording.actions} Each entry takes "type", "value", "active" and "stop_processing".`;
+	const triggersJson = `${wording.triggers} Each entry takes 'type', 'value', 'prohibited', 'active' and 'stop_processing'.`;
+	const actionsJson = `${wording.actions} Each entry takes 'type', 'value', 'active' and 'stop_processing'.`;
 	return [
 		{
 			displayName: 'Define Triggers and Actions',

@@ -59,7 +59,7 @@ export class FireflyiiiOAuth2Api implements ICredentialType {
 			default: '',
 			placeholder: 'e.g. https://firefly.example.com/oauth/authorize',
 			description:
-				'The Base URL followed by /oauth/authorize. Your browser opens this address, so it must be reachable from your computer.',
+				"The 'Base URL' followed by /oauth/authorize. Your browser opens this address, so it must be reachable from your computer.",
 			required: true,
 		},
 		{
@@ -69,7 +69,7 @@ export class FireflyiiiOAuth2Api implements ICredentialType {
 			default: '',
 			placeholder: 'e.g. https://firefly.example.com/oauth/token',
 			description:
-				'The Base URL followed by /oauth/token. The n8n server calls this address, so it must be reachable from n8n. It can differ from the host in the Authorization URL, for example inside a Docker network.',
+				"The 'Base URL' followed by /oauth/token. The n8n server calls this address, so it must be reachable from n8n. It can differ from the host in the 'Authorization URL', for example inside a Docker network.",
 			required: true,
 		},
 		{

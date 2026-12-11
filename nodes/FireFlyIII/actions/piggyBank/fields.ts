@@ -105,7 +105,7 @@ const SHARED_FIELDS: Field[] = [
 			type: 'dateTime',
 			default: '',
 			description:
-				'The day by which you want to have saved the target amount. Must be after Start Date.',
+				"The day by which you want to have saved the target amount. Must be after 'Start Date'.",
 		},
 		kind: 'date',
 		api: 'target_date',

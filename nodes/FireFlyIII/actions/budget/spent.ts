@@ -15,7 +15,7 @@ export const spentDateOptions: INodeProperties[] = [
 		type: 'dateTime',
 		default: '',
 		description:
-			'Report what was spent in the budget up to and including this day, in the field "spent". Needs Start Date.',
+			"Report what was spent in the budget up to and including this day, in the field 'spent'. Needs 'Start Date'.",
 	},
 	{
 		displayName: 'Start Date',
@@ -23,7 +23,7 @@ export const spentDateOptions: INodeProperties[] = [
 		type: 'dateTime',
 		default: '',
 		description:
-			'Report what was spent in the budget from this day on, in the field "spent". Needs End Date.',
+			"Report what was spent in the budget from this day on, in the field 'spent'. Needs 'End Date'.",
 	},
 ];
 

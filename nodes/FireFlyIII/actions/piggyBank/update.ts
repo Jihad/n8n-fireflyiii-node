@@ -13,7 +13,7 @@ import { UPDATE_FIELDS } from './fields';
 const show = { resource: ['piggyBank'], operation: ['update'] };
 
 const accounts = accountsProperty(
-	'The accounts the piggy bank saves in from now on. An account you do not list is taken off the piggy bank, and what was saved in it is no longer part of the piggy bank. Leave Accounts out to keep the accounts as they are.',
+	"The accounts the piggy bank saves in from now on. An account you do not list is taken off the piggy bank, and what was saved in it is no longer part of the piggy bank. Leave 'Accounts' out to keep the accounts as they are.",
 );
 
 export const description: INodeProperties[] = [

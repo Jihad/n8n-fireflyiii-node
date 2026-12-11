@@ -210,7 +210,7 @@ describe('Transaction Link: what the form offers', () => {
 	it('says that inward_id and outward_id are split IDs', () => {
 		for (const operation of ['get', 'getAll']) {
 			expect(named(operation, 'fields')?.description, operation).toContain(
-				'inward_id and outward_id are split IDs',
+				"'inward_id' and 'outward_id' are split IDs",
 			);
 		}
 	});

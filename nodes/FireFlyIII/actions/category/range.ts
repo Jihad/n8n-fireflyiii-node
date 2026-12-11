@@ -17,7 +17,7 @@ export const rangeOptions: INodeProperties[] = [
 		type: 'dateTime',
 		default: '',
 		description:
-			'Report what was spent, earned and transferred up to this day. Without a Start Date, from the first day Firefly III knows.',
+			"Report what was spent, earned and transferred up to this day. Without a 'Start Date', from the first day Firefly III knows.",
 	},
 	{
 		displayName: 'Start Date',
@@ -25,7 +25,7 @@ export const rangeOptions: INodeProperties[] = [
 		type: 'dateTime',
 		default: '',
 		description:
-			'Report what was spent, earned and transferred from this day. Without an End Date, up to the last day Firefly III knows.',
+			"Report what was spent, earned and transferred from this day. Without an 'End Date', up to the last day Firefly III knows.",
 	},
 ];
 

@@ -42,7 +42,7 @@ export const amountMaxField: Field = {
 		type: 'string',
 		default: '',
 		placeholder: 'e.g. 12.50',
-		description: 'The most a payment of this bill comes to. Not less than Minimum Amount.',
+		description: "The most a payment of this bill comes to. Not less than 'Minimum Amount'.",
 	},
 	kind: 'amount',
 	api: 'amount_max',
@@ -119,7 +119,7 @@ export const ADDITIONAL_FIELDS: Field[] = [
 			type: 'dateTime',
 			default: '',
 			description:
-				'The day after which the bill is no longer due. Must be after Date. Firefly III can change it later, but cannot remove it.',
+				"The day after which the bill is no longer due. Must be after 'Date'. Firefly III can change it later, but cannot remove it.",
 		},
 		kind: 'date',
 		api: 'end_date',
@@ -133,7 +133,7 @@ export const ADDITIONAL_FIELDS: Field[] = [
 			type: 'dateTime',
 			default: '',
 			description:
-				'The day by which the bill must be extended or cancelled. Must be after Date. Firefly III can change it later, but cannot remove it.',
+				"The day by which the bill must be extended or cancelled. Must be after 'Date'. Firefly III can change it later, but cannot remove it.",
 		},
 		kind: 'date',
 		api: 'extension_date',

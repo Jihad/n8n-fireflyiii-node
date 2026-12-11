@@ -27,7 +27,7 @@ const replaceFileProperty: INodeProperties = {
 	default: 'data',
 	placeholder: 'e.g. data',
 	description:
-		'The name of the binary field of the input item that holds the new file. It takes the place of the file the attachment has. The file name of the attachment stays as it is, unless you add File Name.',
+		"The name of the binary field of the input item that holds the new file. It takes the place of the file the attachment has. The file name of the attachment stays as it is, unless you add 'File Name'.",
 };
 
 export const description: INodeProperties[] = [

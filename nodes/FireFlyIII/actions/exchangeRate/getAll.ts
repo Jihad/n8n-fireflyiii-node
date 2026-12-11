@@ -32,7 +32,7 @@ export const description: INodeProperties[] = [
 				name: 'Pair',
 				value: 'pair',
 				description:
-					'The rates between two currencies, in both directions: From to To and To to From',
+					"The rates between two currencies, in both directions: 'From Currency' to 'To Currency' and 'To Currency' to 'From Currency'",
 			},
 		],
 	},

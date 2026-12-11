@@ -52,7 +52,7 @@ export const description: INodeProperties[] = [
 		placeholder: 'Add field',
 		default: {},
 		description:
-			'Without Repeat Until or Number of Repetitions, the recurrence repeats without end',
+			"Without 'Repeat Until' or 'Number of Repetitions', the recurrence repeats without end",
 		displayOptions: { show },
 		options: fieldProperties(OWN_FIELDS),
 	},

@@ -63,7 +63,7 @@ export const nrOfRepetitionsField: Field = {
 		typeOptions: { minValue: 1 },
 		default: 1,
 		description:
-			'How many transactions the recurrence creates before it stops. Cannot be set together with Repeat Until; setting it removes Repeat Until.',
+			"How many transactions the recurrence creates before it stops. Cannot be set together with 'Repeat Until'; setting it removes 'Repeat Until'.",
 	},
 	kind: 'integer',
 	api: 'nr_of_repetitions',
@@ -76,7 +76,7 @@ export const repeatUntilField: Field = {
 		type: 'dateTime',
 		default: '',
 		description:
-			'The last day the recurrence can create a transaction. Cannot be set together with Number of Repetitions; setting it removes Number of Repetitions. On an update, leave it empty to make the recurrence repeat without end.',
+			"The last day the recurrence can create a transaction. Cannot be set together with 'Number of Repetitions'; setting it removes 'Number of Repetitions'. On an update, leave it empty to make the recurrence repeat without end.",
 	},
 	kind: 'date',
 	api: 'repeat_until',
@@ -222,7 +222,7 @@ export const TRANSACTION_OPTIONAL: Field[] = [
 			searchListMethod: 'searchBills',
 			required: false,
 			description:
-				'The bill (called a subscription in Firefly III) each transaction pays. Firefly III returns it as subscription_id.',
+				"The bill (called a subscription in Firefly III) each transaction pays. Firefly III returns it as 'subscription_id'.",
 		}),
 		kind: 'record',
 		api: 'bill_id',
@@ -271,7 +271,7 @@ export const TRANSACTION_OPTIONAL: Field[] = [
 			default: '',
 			placeholder: 'e.g. 13.75',
 			description:
-				'The amount in the foreign currency. Firefly III takes it only together with Foreign Currency. On an update, leave it empty to remove it.',
+				"The amount in the foreign currency. Firefly III takes it only together with 'Foreign Currency'. On an update, leave it empty to remove it.",
 		},
 		kind: 'amount',
 		api: 'foreign_amount',
@@ -284,7 +284,7 @@ export const TRANSACTION_OPTIONAL: Field[] = [
 			enterBy: 'code',
 			required: false,
 			description:
-				'The currency of the foreign amount. Firefly III takes it only together with Foreign Amount.',
+				"The currency of the foreign amount. Firefly III takes it only together with 'Foreign Amount'.",
 		}),
 		kind: 'code',
 		api: 'foreign_currency_code',

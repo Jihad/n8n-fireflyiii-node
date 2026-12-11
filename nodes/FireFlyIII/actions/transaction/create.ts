@@ -91,7 +91,7 @@ export const description: INodeProperties[] = [
 	},
 	splitsJsonProperty(
 		show,
-		'A list of splits. Each needs type, date, amount and description, and takes any other field of a split in the Firefly III API, such as source_id, destination_name or category_name.',
+		"A list of splits. Each needs 'type', 'date', 'amount' and 'description', and takes any other field of a split in the Firefly III API, such as 'source_id', 'destination_name' or 'category_name'.",
 	),
 	{
 		displayName: 'Options',

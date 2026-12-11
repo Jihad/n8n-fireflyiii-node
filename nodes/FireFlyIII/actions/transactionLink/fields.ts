@@ -85,7 +85,7 @@ export function transactionPicker(side: Side, show?: ShowFor): INodeProperties {
  * @param onUpdate An update leaves a link on the split it is on, when that is a split of the transaction.
  */
 export function splitProperty(side: Side, onUpdate = false): INodeProperties {
-	const what = `For an ${side} transaction with several splits: the ID of the split to link, which Firefly III returns as transaction_journal_id.`;
+	const what = `For an ${side} transaction with several splits: the ID of the split to link, which Firefly III returns as 'transaction_journal_id'.`;
 	return {
 		displayName: `${SIDE_LABEL[side]} Split ID`,
 		name: `${side}SplitId`,
@@ -184,7 +184,7 @@ export async function journalOfSide(
 export const LINK_EXAMPLE_FIELDS = 'link_type_id,inward_id,outward_id';
 
 export const LINK_FIELDS_DESCRIPTION =
-	'Comma-separated names of the fields to return. The ID is always included. inward_id and outward_id are split IDs: the transaction_journal_id of a split, not the ID of a transaction.';
+	"Comma-separated names of the fields to return. The ID is always included. 'inward_id' and 'outward_id' are split IDs: the 'transaction_journal_id' of a split, not the ID of a transaction.";
 
 /** There is no list of links to pick from, so a link is named by its ID. */
 export function linkIdProperty(show: ShowFor): INodeProperties {

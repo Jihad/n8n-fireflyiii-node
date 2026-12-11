@@ -71,7 +71,7 @@ const byAccountOptions: INodeProperties[] = [
 		default: '',
 		placeholder: 'e.g. 1, 5, 12',
 		description:
-			'Cover only these accounts: their IDs, separated by commas. Firefly III refuses an ID it does not know. Not together with Accounts to Include.',
+			"Cover only these accounts: their IDs, separated by commas. Firefly III refuses an ID it does not know. Not together with 'Accounts to Include'.",
 	},
 	{
 		displayName: 'Accounts to Include',
@@ -79,7 +79,7 @@ const byAccountOptions: INodeProperties[] = [
 		type: 'options',
 		default: 'all',
 		description:
-			'Cover a kind of account. Without this and without Account IDs, Firefly III takes the accounts of its front page.',
+			"Cover a kind of account. Without this and without 'Account IDs', Firefly III takes the accounts of its front page.",
 		options: [
 			{
 				name: 'Asset Accounts',

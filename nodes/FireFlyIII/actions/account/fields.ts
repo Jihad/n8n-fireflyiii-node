@@ -258,7 +258,7 @@ export const ADDITIONAL_FIELDS: Field[] = [
 			typeOptions: { minValue: -90, maxValue: 90 },
 			default: 0,
 			description:
-				'Latitude of the place the account belongs to, between -90 and 90. Set Latitude, Longitude and Zoom Level together.',
+				"Latitude of the place the account belongs to, between -90 and 90. Set 'Latitude', 'Longitude' and 'Zoom Level' together.",
 		},
 		kind: 'number',
 		api: 'latitude',
@@ -271,7 +271,7 @@ export const ADDITIONAL_FIELDS: Field[] = [
 			typeOptions: { minValue: -180, maxValue: 180 },
 			default: 0,
 			description:
-				'Longitude of the place the account belongs to, between -180 and 180. Set Latitude, Longitude and Zoom Level together.',
+				"Longitude of the place the account belongs to, between -180 and 180. Set 'Latitude', 'Longitude' and 'Zoom Level' together.",
 		},
 		kind: 'number',
 		api: 'longitude',
@@ -295,7 +295,7 @@ export const ADDITIONAL_FIELDS: Field[] = [
 			default: '',
 			placeholder: 'e.g. 1250.00',
 			description:
-				'The amount the account held when you started to track it. Needs Opening Balance Date. On an update, leave it empty to remove the opening balance and its transaction.',
+				"The amount the account held when you started to track it. Needs 'Opening Balance Date'. On an update, leave it empty to remove the opening balance and its transaction.",
 		},
 		kind: 'amount',
 		api: 'opening_balance',
@@ -306,7 +306,7 @@ export const ADDITIONAL_FIELDS: Field[] = [
 			name: 'openingBalanceDate',
 			type: 'dateTime',
 			default: '',
-			description: 'The day the account held the opening balance. Needs Opening Balance.',
+			description: "The day the account held the opening balance. Needs 'Opening Balance'.",
 		},
 		kind: 'date',
 		api: 'opening_balance_date',
@@ -345,7 +345,7 @@ export const ADDITIONAL_FIELDS: Field[] = [
 			typeOptions: { minValue: 0, maxValue: 80 },
 			default: 6,
 			description:
-				'How far the map of the place of the account is zoomed in, from 0 to 80. Set Latitude, Longitude and Zoom Level together.',
+				"How far the map of the place of the account is zoomed in, from 0 to 80. Set 'Latitude', 'Longitude' and 'Zoom Level' together.",
 		},
 		kind: 'integer',
 		api: 'zoom_level',

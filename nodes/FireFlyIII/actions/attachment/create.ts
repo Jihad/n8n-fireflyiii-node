@@ -43,7 +43,7 @@ const splitProperty: INodeProperties = {
 	default: '',
 	placeholder: 'e.g. 42',
 	description:
-		'For a transaction with several splits: the ID of the split that gets the file, which Firefly III returns as transaction_journal_id. Without it, the file is attached to the split that was created first.',
+		"For a transaction with several splits: the ID of the split that gets the file, which Firefly III returns as 'transaction_journal_id'. Without it, the file is attached to the split that was created first.",
 	displayOptions: { show: { '/attachTo': ['transaction'] } },
 };
 
