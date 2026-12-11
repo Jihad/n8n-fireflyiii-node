@@ -296,11 +296,20 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 		throw explained;
 	}
 
-	const reply = await apiRequest(this, {
-		method: 'GET',
-		path: ['attachments', id],
-		itemIndex,
-		traceId,
-	});
-	return [simplifyRecord(recordOf(reply))];
+	try {
+		const reply = await apiRequest(this, {
+			method: 'GET',
+			path: ['attachments', id],
+			itemIndex,
+			traceId,
+		});
+		return [simplifyRecord(recordOf(reply))];
+	} catch (error) {
+		// The attachment is there by now, with its file: a second run would attach it twice.
+		const explained = withOutcome(
+			error,
+			`The attachment ${id} was created and has its file, but could not be read afterwards`,
+		);
+		throw explained;
+	}
 }

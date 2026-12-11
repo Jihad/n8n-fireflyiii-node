@@ -896,6 +896,25 @@ describe('Attachment: Create', () => {
 		expect(error.description).not.toContain('login page');
 	});
 
+	it('says that the attachment exists when it cannot be read after the upload', async () => {
+		const { error, sent } = await fails({
+			parameters: create(),
+			files: [{ data: receipt }],
+			reply: (request) => {
+				if (request.options.method === 'GET') {
+					throw httpError(500, { message: 'Internal Firefly III Exception: gone.' });
+				}
+				return creating()(request);
+			},
+		});
+		// Nothing is deleted: the attachment has its file.
+		expect(sent).toEqual(['POST /attachments', 'POST /attachments/5/upload', 'GET /attachments/5']);
+		expect(error).toMatchObject({ httpCode: '500' });
+		expect(error.message).toBe(
+			'Internal Firefly III Exception: gone. The attachment 5 was created and has its file, but could not be read afterwards',
+		);
+	});
+
 	it('passes on any other failure of the upload, and still cleans up', async () => {
 		const { error, sent } = await fails({
 			parameters: create(),
@@ -1367,6 +1386,23 @@ describe('Attachment: Update', () => {
 		expect(error).toMatchObject({ httpCode: '422' });
 		expect(error.message).toBe(
 			'Firefly III refused the file (HTTP 422). The other fields were changed, but the file was not replaced',
+		);
+	});
+
+	it('says that the file was replaced when the attachment cannot be read afterwards', async () => {
+		const { error, sent } = await fails({
+			parameters: one('update', { updateFields: { replaceFileFrom: 'data' } }),
+			files: [{ data: receipt }],
+			reply: (request) => {
+				if (request.options.method === 'GET') {
+					throw httpError(500, { message: 'Internal Firefly III Exception: gone.' });
+				}
+				return updating()(request);
+			},
+		});
+		expect(sent).toEqual(['POST /attachments/5/upload', 'GET /attachments/5']);
+		expect(error.message).toBe(
+			'Internal Firefly III Exception: gone. The file was replaced, but the attachment could not be read afterwards',
 		);
 	});
 

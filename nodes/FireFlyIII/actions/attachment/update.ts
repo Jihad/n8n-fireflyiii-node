@@ -94,7 +94,15 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 				: error;
 			throw explained;
 		}
-		reply = await apiRequest(this, { method: 'GET', path, itemIndex, traceId });
+		try {
+			reply = await apiRequest(this, { method: 'GET', path, itemIndex, traceId });
+		} catch (error) {
+			const explained = withOutcome(
+				error,
+				'The file was replaced, but the attachment could not be read afterwards',
+			);
+			throw explained;
+		}
 	}
 	return [simplifyRecord(recordOf(reply))];
 }
