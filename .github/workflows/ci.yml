@@ -57,8 +57,11 @@ jobs:
 
       # The checks n8n runs on a package before verifying it. The provenance
       # checks are skipped for a local folder and run after publishing.
+      # The result does not depend on the Node.js version, so it runs once.
       - name: Scan the package
+        if: matrix.node-version == 24
         run: pnpm dlx @n8n/scan-community-package@1 .
 
       - name: List the files that would be published
+        if: matrix.node-version == 24
         run: npm pack --dry-run
