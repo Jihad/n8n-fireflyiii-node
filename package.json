@@ -1,41 +1,55 @@
 {
 	"name": "n8n-nodes-fireflyiii",
-	"version": "1.1.0",
-	"description": "Control your Firefly III instance with n8n",
+	"version": "2.0.0-beta.0",
+	"description": "n8n community node for Firefly III, the self-hosted personal finance manager",
 	"keywords": [
-		"n8n-community-node-package"
+		"n8n-community-node-package",
+		"n8n",
+		"firefly-iii",
+		"fireflyiii",
+		"finance"
 	],
 	"license": "MIT",
-	"homepage": "",
+	"homepage": "https://github.com/Jihad/n8n-fireflyiii-node#readme",
+	"bugs": {
+		"url": "https://github.com/Jihad/n8n-fireflyiii-node/issues"
+	},
 	"author": {
-		"name": "JK",
-		"email": "test@test.com"
+		"name": "Jihad",
+		"email": "Jihad@users.noreply.github.com",
+		"url": "https://github.com/Jihad"
 	},
 	"repository": {
 		"type": "git",
 		"url": "https://github.com/Jihad/n8n-fireflyiii-node.git"
 	},
 	"engines": {
-		"node": ">=18.10",
-		"pnpm": ">=9.1"
+		"node": ">=20.19"
 	},
 	"packageManager": "pnpm@9.1.4",
-	"main": "index.js",
 	"scripts": {
-		"build": "tsc && gulp build:icons",
-		"dev": "tsc --watch",
+		"build": "n8n-node build",
+		"build:watch": "tsc --watch",
+		"dev": "n8n-node dev",
 		"start": "pnpm build && docker restart n8n-dev && docker logs n8n-dev -f",
-		"format": "prettier nodes credentials --write",
-		"lint": "eslint nodes credentials package.json",
-		"lintfix": "eslint nodes credentials package.json --fix",
-		"prepublishOnly": "pnpm build && pnpm lint -c .eslintrc.prepublish.js nodes credentials package.json"
+		"format": "prettier nodes credentials test --write",
+		"format:check": "prettier nodes credentials test --check",
+		"lint": "n8n-node lint",
+		"lint:fix": "n8n-node lint --fix",
+		"typecheck": "tsc --noEmit -p tsconfig.test.json",
+		"test": "pnpm build && vitest run",
+		"test:unit": "vitest run test/unit",
+		"release": "n8n-node release",
+		"prepublishOnly": "n8n-node prerelease"
 	},
 	"files": [
 		"dist"
 	],
 	"n8n": {
 		"n8nNodesApiVersion": 1,
+		"strict": true,
 		"credentials": [
+			"dist/credentials/FireflyiiiApi.credentials.js",
 			"dist/credentials/FireflyiiiOAuth2Api.credentials.js"
 		],
 		"nodes": [
@@ -43,14 +57,16 @@
 		]
 	},
 	"devDependencies": {
+		"@n8n/node-cli": "^1.5.5",
 		"@types/node": "^22.9.3",
-		"@typescript-eslint/parser": "^7.15.0",
-		"eslint": "^8.56.0",
-		"eslint-plugin-n8n-nodes-base": "^1.16.1",
-		"gulp": "^4.0.2",
-		"n8n-workflow": "*",
-		"prettier": "^3.3.2",
-		"typescript": "^5.5.3"
+		"eslint": "9.39.4",
+		"n8n-core": "^3.5.5",
+		"n8n-workflow": "^3.5.3",
+		"prettier": "3.8.3",
+		"release-it": "21.2.0",
+		"selfsigned": "^5.5.0",
+		"typescript": "5.9.3",
+		"vitest": "^5.1.2"
 	},
 	"peerDependencies": {
 		"n8n-workflow": "*"
