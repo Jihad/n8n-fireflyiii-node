@@ -6,10 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is an n8n community node package that integrates with **Firefly III**, a self-hosted personal finance manager. The node manages transactions, accounts, budgets, categories, tags, rules and other Firefly III resources from n8n workflows.
 
-**Version 2 is a rewrite in progress on the branch `v2`.** It is not compatible with version 1 (`master`, npm 1.1.x). Only the foundation and the System resource exist so far; the other resources are added slice by slice.
+**Version 2 is a rewrite in progress on the branch `v2`.** It is not compatible with version 1 (`master`, npm 1.1.x). Slices 0 and 1 are done: the foundation and the resources System, Transaction and Account. The other resources are added slice by slice.
 
 - Design: `.claude/tasks/v2/DESIGN_V2.md` (resources, conventions, transport, slices)
-- Status of the foundation: `.claude/tasks/v2/SLICE_0_IMPLEMENTATION_SUMMARY.md`
+- Status: `.claude/tasks/v2/SLICE_<n>_IMPLEMENTATION_SUMMARY.md`, one per finished slice
 - Why: `.claude/tasks/audit-2026-12/AUDIT_REPORT.md` (the audit of version 1)
 
 **Key Technologies:**
@@ -34,11 +34,12 @@ pnpm format:check
 pnpm typecheck      # sources and tests
 pnpm test           # builds first, then unit and integration tests
 pnpm test:unit      # unit tests only, no build needed
+pnpm test:live      # builds, then runs the node against Firefly III in Docker (6.4.0 and latest)
 
 pnpm dlx @n8n/scan-community-package@1 .   # the checks n8n runs before verifying a package
 ```
 
-Before calling work done, run `pnpm format:check`, `pnpm lint`, `pnpm typecheck` and `pnpm test`.
+Before calling work done, run `pnpm format:check`, `pnpm lint`, `pnpm typecheck` and `pnpm test`. Run `pnpm test:live` as well when a request or a field changed, and before each beta and release. It needs Docker and takes about a minute; `FIREFLY_LIVE_VERSIONS` picks the image tags and `FIREFLY_LIVE_KEEP=1` leaves the servers running.
 
 ## Code Layout
 
@@ -54,6 +55,7 @@ nodes/FireFlyIII/
   methods/listSearch.ts       one search function per record picker
   helpers/
     descriptions.ts           shared parameters: Return All, Limit, Output, Trace ID
+    fields.ts                 field tables: parameter, API key, conversion and clearing rule
     locators.ts               record picker factory and readers
     output.ts                 Simplified / Raw / Selected Fields
     params.ts                 typed parameter readers that name the field in their error
@@ -64,6 +66,7 @@ credentials/
 test/
   unit/                       helpers, and the request each action builds (fake context)
   integration/                the built node inside n8n-core against a local mock server
+  live/                       the built node against real Firefly III servers (pnpm test:live)
   support/                    fake-context.ts, mock-server.mjs, n8n-harness.mjs
 .claude/docs/firefly-iii-6.4.0-v1.yaml   OpenAPI spec of Firefly III API v1
 ```
@@ -76,6 +79,8 @@ test/
 - **Dates and amounts go through `asDate`, `asDateTime` and `asAmount`.** `{{ $now }}` arrives as a Luxon `DateTime`, not a string.
 - **Every parameter that names a record is a record picker** (`recordLocator`) backed by an `/autocomplete/*` search.
 - **An update sends only the fields the user added.** No field is sent empty by default.
+- **The fields of a resource are declared once, in a field table** (`helpers/fields.ts`). A field that was added and left empty is cleared the way its `clear` rule says: `null` by default, a special value, or a refusal when the server cannot clear it. Take the rule from a real server, not from the specification.
+- **An options parameter never shares its name with one that offers other values**, in the same place of another resource or operation. n8n keeps the value when the user switches, and it would not be among the new options.
 - **No secret and no request address in an error message.**
 - **No new runtime dependencies**, and none of Node's built-in modules (`node:*` imports) or the globals `process`, `setTimeout` and `globalThis`: the n8n lint rules forbid them in every `.ts` file of the package. Test support that needs them is written as `.mjs`.
 - Throw `NodeOperationError` or `NodeApiError` with `itemIndex`. Inside a `catch`, the lint rules do not allow `throw error` or `throw new Error()`.
@@ -85,7 +90,7 @@ test/
 1. Read the resource's section in `DESIGN_V2.md` and the endpoint in the OpenAPI spec. Where the two disagree with the server, the audit's section 4.3 says which is right.
 2. Add `actions/<resource>/<operation>.ts` with a `description` and an `execute`, and list it in `actions/<resource>/index.ts`.
 3. Register the resource in `actions/router.ts` and in the Resource options of `Fireflyiii.node.ts`. `test/unit/node.test.ts` fails if the two disagree, if an operation has no `action` label, or if options are not in alphabetical order.
-4. Add unit tests for the request each operation builds, and an integration test for behaviour that depends on n8n.
+4. Add unit tests for the request each operation builds, an integration test for behaviour that depends on n8n, and a live test file in `test/live/` for what the server does with it. Live test files share the servers, so the names of the records in a file start with a prefix of its own.
 5. Slices 4 to 6 need a short design note in `.claude/tasks/v2/` first.
 6. When a slice is done, write `.claude/tasks/v2/SLICE_<n>_IMPLEMENTATION_SUMMARY.md`: what exists, which checks ran with their results, what differs from the design, and what is still open.
 
@@ -103,7 +108,13 @@ Checked against n8n-core 3.5.5; see the design, section 7.
 ## Firefly III API Gotchas
 
 - **Transaction types.** Withdrawal: asset → expense. Deposit: revenue → asset. Transfer: asset → asset. The API value for an opening balance is `opening-balance` on create and update, and `opening_balance` in the list filter.
-- **Splits.** One transaction holds one or more journals (splits). On update, give `transaction_journal_id` to change a split and leave it out to add one. See [Firefly III API special cases](https://docs.firefly-iii.org/references/firefly-iii/api/specials/).
+- **Splits.** One transaction holds one or more journals (splits). On update, give `transaction_journal_id` to change a split and leave it out to add one. A split that is not sent back with its ID is deleted. See [Firefly III API special cases](https://docs.firefly-iii.org/references/firefly-iii/api/specials/).
+- **Updating splits.** Newer versions (seen on 6.7.17) answer 422 to two or more splits without `group_title`, even when the transaction has one. A new split needs `type`. A new split that lacks an account its type needs is dropped, and the answer is still 200. Splits come back in another order than they were sent.
+- **Clearing a field on update.** `null` clears most fields and `[]` clears tags. It is refused or ignored for a transaction's date, amount, description and currencies, and for an account's name, currency, interest, monthly payment date and opening balance date. Only `foreign_amount: "0"` removes a foreign amount, together with its currency.
+- **Lists of an account and of a bill.** Newer versions read `types` instead of `type`, return every type without it (`types=default` gives withdrawals, deposits and transfers), and answer 422 to a date range with one end or with the same day at both ends. `/recurrences/{id}/transactions` on 6.4.0 returns every transaction when the recurrence has created none.
+- **A tag name with a slash** cannot be used in a path, encoded or not. Use the tag's ID.
+- **Accounts.** `liability_direction` is accepted on update, and a new opening balance for a liability without it gives HTTP 500. Latitude, longitude and zoom level are stored only together. The account number is searched as a whole.
+- **A fresh server for tests.** Newer versions need `php artisan passport:client --personal` before a personal access token can be created.
 - **Dates.** `YYYY-MM-DD` for date fields; ISO 8601 with offset for the transaction date.
 - **Query parameters.** Booleans are the strings `true` and `false`. Lists are `name[]=a&name[]=b`, except `types` on autocomplete and `accounts` on export, which are one comma-separated value.
 - **Writes need `Content-Type: application/json`**, even without a body, or the server answers 415.
