@@ -80,7 +80,7 @@ function unsupportedVersionError(context: IExecuteFunctions): NodeOperationError
 		'This node was created with n8n-nodes-fireflyiii 1.x and cannot run on version 2',
 		{
 			description:
-				'Replace it with a new Firefly III node, or reinstall n8n-nodes-fireflyiii@1.1.0. See MIGRATION.md in the package repository for the new name of each action.',
+				'Replace it with a new Firefly III node, or reinstall n8n-nodes-fireflyiii@1.1.1. See MIGRATION.md in the package repository for the new name of each action.',
 		},
 	);
 }

@@ -109,7 +109,7 @@ describe('router', () => {
 		const error = await failure(router.call(context));
 		expect(error).toBeInstanceOf(NodeOperationError);
 		expect(error.message).toContain('created with n8n-nodes-fireflyiii 1.x');
-		expect(error.description).toContain('n8n-nodes-fireflyiii@1.1.0');
+		expect(error.description).toContain('n8n-nodes-fireflyiii@1.1.1');
 		expect(requests).toHaveLength(0);
 	});
 
