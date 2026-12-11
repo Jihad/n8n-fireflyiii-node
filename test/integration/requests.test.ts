@@ -363,6 +363,165 @@ describe('replies that are not what the API promises', () => {
 	});
 });
 
+describe('a request for a file', () => {
+	// Bytes that are not text: the second one is no valid UTF-8.
+	const bytes = Buffer.from([0x69, 0x64, 0x0a, 0xff, 0x00, 0xc3, 0xa9]);
+	const download = (body: Buffer = bytes): MockReply => ({
+		body,
+		headers: {
+			'content-type': 'application/octet-stream',
+			'content-disposition': 'attachment; filename=2026-12-11-export-accounts.csv',
+		},
+	});
+	const exportAccounts = { method: 'GET' as const, path: ['data', 'export', 'accounts'] };
+	const file = (result: unknown) =>
+		result as { data: Buffer; contentType: string; fileName?: string };
+
+	it('returns the bytes as they were sent, with the name of the file', async () => {
+		server.setHandler(() => download());
+		const { result, error } = await callTransport(
+			{
+				credentials: {
+					...credentials(),
+					customHeaders: { headers: [{ name: 'CF-Access-Client-Secret', value: 'cf-secret' }] },
+				},
+			},
+			'apiRequestFile',
+			{ ...exportAccounts, query: { start: '2026-01-01', accounts: '1,2' } },
+		);
+
+		expect(error).toBeUndefined();
+		expect(Buffer.isBuffer(file(result).data)).toBe(true);
+		expect([...file(result).data]).toEqual([...bytes]);
+		expect(file(result).contentType).toBe('application/octet-stream');
+		expect(file(result).fileName).toBe('2026-12-11-export-accounts.csv');
+
+		expect(server.requests).toHaveLength(1);
+		expect(server.requests[0]).toMatchObject({
+			method: 'GET',
+			path: '/api/v1/data/export/accounts',
+			query: 'start=2026-01-01&accounts=1%2C2',
+		});
+		expect(server.requests[0].headers).toMatchObject({
+			authorization: 'Bearer tok',
+			accept: 'application/json',
+			'cf-access-client-secret': 'cf-secret',
+		});
+	});
+
+	it('returns an empty file as one', async () => {
+		server.setHandler(() => download(Buffer.alloc(0)));
+		const { result, error } = await callTransport(setup(), 'apiRequestFile', exportAccounts);
+		expect(error).toBeUndefined();
+		expect(file(result).data).toHaveLength(0);
+	});
+
+	it('fails on a web page answered with HTTP 200, instead of returning it as the file', async () => {
+		server.setHandler(() => loginReply);
+		const { result, error } = await callTransport(setup(), 'apiRequestFile', {
+			...exportAccounts,
+			itemIndex: 3,
+		});
+		expect(result).toBeUndefined();
+		expect(error).toMatchObject({
+			name: 'NodeApiError',
+			message: 'Firefly III did not answer with a file',
+			httpCode: '200',
+			itemIndex: 3,
+		});
+		expect(error?.description).toContain('HTTP 200 with text/html');
+		expect(error?.description).toContain('reverse proxy');
+	});
+
+	it('does not follow a redirect to a file somewhere else', async () => {
+		const other = await startMockServer();
+		try {
+			other.setHandler(() => download());
+			server.setHandler(() => redirectTo(`${other.url}/api/v1/data/export/accounts?token=x`));
+			const { result, error } = await callTransport(
+				{
+					credentials: {
+						...credentials(),
+						customHeaders: { headers: [{ name: 'CF-Access-Client-Secret', value: 'cf-secret' }] },
+					},
+				},
+				'apiRequestFile',
+				exportAccounts,
+			);
+			expect(result).toBeUndefined();
+			expect(error).toMatchObject({
+				message: 'Firefly III answered with a redirect (HTTP 302)',
+				httpCode: '302',
+			});
+			expect(error?.description).not.toContain('token=');
+			expect(other.requests).toHaveLength(0);
+		} finally {
+			await other.close();
+		}
+	});
+
+	// n8n hands the body of an error reply over as bytes as well.
+	it('reports the validation messages of a 422 like any other request', async () => {
+		server.setHandler(() => ({
+			status: 422,
+			body: {
+				message: 'The start must be a date before end.',
+				errors: { start: ['The start must be a date before end.'] },
+			},
+		}));
+		const { error } = await callTransport(setup(), 'apiRequestFile', {
+			...exportAccounts,
+			itemIndex: 2,
+		});
+		expect(error).toEqual({
+			name: 'NodeApiError',
+			message: 'Firefly III rejected the data: start: The start must be a date before end.',
+			description: 'The start must be a date before end.',
+			httpCode: '422',
+			itemIndex: 2,
+		});
+	});
+
+	it('reports a 404 and a 500 with the message of the server', async () => {
+		const missing = await callTransport(setup(), 'apiRequestFile', exportAccounts);
+		expect(missing.error).toMatchObject({ message: 'Resource not found', httpCode: '404' });
+
+		server.setHandler(() => ({
+			status: 500,
+			body: { message: 'Internal Firefly III Exception.', exception: 'FireflyException' },
+		}));
+		const broken = await callTransport(setup(), 'apiRequestFile', exportAccounts);
+		expect(broken.error).toMatchObject({
+			message: 'Internal Firefly III Exception.',
+			httpCode: '500',
+		});
+	});
+
+	it('reports a rejected token, and an error page that is not from Firefly III', async () => {
+		server.setHandler(() => ({ status: 401, body: { message: 'Unauthenticated.' } }));
+		const rejected = await callTransport(setup(), 'apiRequestFile', exportAccounts);
+		expect(rejected.error).toMatchObject({
+			message: 'Firefly III rejected the credentials (HTTP 401)',
+			httpCode: '401',
+		});
+		expect(server.requests).toHaveLength(2);
+
+		server.setHandler(() => ({
+			status: 403,
+			body: '<html>Forbidden</html>',
+			headers: { 'content-type': 'text/html' },
+		}));
+		const page = await callTransport(setup(), 'apiRequestFile', exportAccounts);
+		expect(page.error).toMatchObject({
+			message: 'The server answered with HTTP 403, but not from the Firefly III API',
+			httpCode: '403',
+		});
+		for (const { error } of [rejected, page]) {
+			expect(`${error?.message} ${error?.description}`).not.toContain(server.url);
+		}
+	});
+});
+
 describe('lists', () => {
 	const TOTAL = 250;
 

@@ -55,7 +55,22 @@ interface Connection {
 interface FullResponse {
 	statusCode: number;
 	contentType: string;
+	/** The `Content-Disposition` header, which says whether the reply is a download. */
+	disposition: string;
 	body: unknown;
+}
+
+/** What a request is answered with: a JSON document, or the bytes of a file. */
+type ReplyKind = 'json' | 'file';
+
+/** A file Firefly III sent, such as an export or the content of an attachment. */
+export interface FileReply {
+	/** The bytes as they arrived. */
+	data: Buffer;
+	/** The media type the server named, without parameters. Firefly III says `application/octet-stream` for every file. */
+	contentType: string;
+	/** The name the server gave the file, without any folder. */
+	fileName?: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -216,7 +231,10 @@ function buildOptions(
 	context: FireflyContext,
 	connection: Connection,
 	request: FireflyRequest,
+	reply: ReplyKind,
 ): IHttpRequestOptions {
+	// Also for a file: Firefly III sends one whatever is accepted, and with this
+	// header its error replies stay JSON.
 	const headers: IDataObject = { Accept: 'application/json' };
 	if (request.traceId !== undefined && request.traceId !== '') {
 		headers['X-Trace-Id'] = request.traceId;
@@ -236,6 +254,12 @@ function buildOptions(
 		// custom headers to whatever address the redirect names.
 		disableFollowRedirect: true,
 	};
+
+	if (reply === 'file') {
+		// The body as bytes. n8n would otherwise read it as text, which damages
+		// every file that is not text.
+		options.encoding = 'arraybuffer';
+	}
 
 	if (connection.ignoreSsl) {
 		// n8n does not apply the credential's switch to this helper by itself.
@@ -293,6 +317,20 @@ interface ErrorFacts {
 	failure?: unknown;
 }
 
+/**
+ * The body of an error reply. A request for a file gets every body as bytes,
+ * Firefly III's JSON error document included.
+ */
+function readErrorBody(body: unknown): unknown {
+	if (!Buffer.isBuffer(body)) return body;
+	const text = body.toString('utf8');
+	try {
+		return JSON.parse(text) as unknown;
+	} catch {
+		return text;
+	}
+}
+
 /** Reads what n8n's request helper reports, whichever n8n version threw it. */
 function readErrorFacts(error: unknown): ErrorFacts {
 	if (!isRecord(error)) return {};
@@ -307,7 +345,7 @@ function readErrorFacts(error: unknown): ErrorFacts {
 	const messages: unknown[] = Array.isArray(error.messages) ? error.messages : [];
 	return {
 		status: toPositiveInt(error.httpCode) ?? toPositiveInt(response.status),
-		body: context.data ?? response.data,
+		body: readErrorBody(context.data ?? response.data),
 		location: firstString(headers.location),
 		message: firstString(error.message),
 		description: firstString(error.description),
@@ -447,6 +485,7 @@ function readFullResponse(response: unknown): FullResponse {
 	return {
 		statusCode: toPositiveInt(full.statusCode) ?? 0,
 		contentType: firstString(headers['content-type']) ?? '',
+		disposition: firstString(headers['content-disposition']) ?? '',
 		body: full.body,
 	};
 }
@@ -459,22 +498,49 @@ function isJsonBody(body: unknown): body is IDataObject | IDataObject[] {
 	return typeof body === 'object' && body !== null && !Buffer.isBuffer(body);
 }
 
+/** A successful reply that is not what the request must be answered with. */
+function unexpectedReplyError(
+	context: FireflyContext,
+	request: FireflyRequest,
+	response: FullResponse,
+	expected: 'JSON' | 'a file',
+): NodeApiError {
+	const type = response.contentType === '' ? 'no content type' : response.contentType;
+	return buildApiError(context, request, {
+		status: response.statusCode,
+		message: `Firefly III did not answer with ${expected}`,
+		description: `The reply was HTTP ${response.statusCode} with ${type}. ${PROXY_HINT}`,
+	});
+}
+
 function notJsonError(
 	context: FireflyContext,
 	request: FireflyRequest,
 	response: FullResponse,
 ): NodeApiError {
-	const type = response.contentType === '' ? 'no content type' : response.contentType;
-	return buildApiError(context, request, {
-		status: response.statusCode,
-		message: 'Firefly III did not answer with JSON',
-		description: `The reply was HTTP ${response.statusCode} with ${type}. ${PROXY_HINT}`,
-	});
+	return unexpectedReplyError(context, request, response, 'JSON');
 }
 
-async function send(context: FireflyContext, request: FireflyRequest): Promise<FullResponse> {
+/**
+ * The file name in a `Content-Disposition` header, quoted or not. Only what
+ * follows the last slash is kept, so that the name never leads out of the
+ * folder a workflow writes the file to.
+ */
+export function fileNameOf(disposition: string): string | undefined {
+	const quoted = /;\s*filename\s*=\s*"((?:[^"\\]|\\.)*)"/i.exec(disposition);
+	const bare = /;\s*filename\s*=\s*([^";]*)/i.exec(disposition);
+	const name = quoted === null ? bare?.[1] : quoted[1].replace(/\\(.)/g, '$1');
+	const last = name?.split(/[\\/]/).pop()?.trim();
+	return last === undefined || last === '' || last === '.' || last === '..' ? undefined : last;
+}
+
+async function send(
+	context: FireflyContext,
+	request: FireflyRequest,
+	reply: ReplyKind = 'json',
+): Promise<FullResponse> {
 	const connection = await getConnection(context, request.itemIndex);
-	const options = buildOptions(context, connection, request);
+	const options = buildOptions(context, connection, request, reply);
 	try {
 		const response: unknown = await context.helpers.httpRequestWithAuthentication.call(
 			context,
@@ -513,6 +579,32 @@ export async function apiRequestNoContent(
 		return;
 	}
 	throw notJsonError(context, request, response);
+}
+
+/**
+ * Sends a request that is answered with a file, such as an export, and returns
+ * its bytes untouched.
+ *
+ * Firefly III sends every file as a download (`Content-Disposition:
+ * attachment`). A successful reply without that header is not a file from
+ * Firefly III: a proxy's login page must fail here, not be saved as the export.
+ * The header decides and not the content type or the body, because an
+ * attachment may itself be a web page. An error reply is the usual JSON
+ * document and gives the same message as for any other request.
+ */
+export async function apiRequestFile(
+	context: FireflyContext,
+	request: FireflyRequest,
+): Promise<FileReply> {
+	const response = await send(context, request, 'file');
+	if (!Buffer.isBuffer(response.body) || !/^\s*attachment\b/i.test(response.disposition)) {
+		throw unexpectedReplyError(context, request, response, 'a file');
+	}
+	return {
+		data: response.body,
+		contentType: response.contentType.split(';')[0].trim().toLowerCase(),
+		fileName: fileNameOf(response.disposition),
+	};
 }
 
 interface ListPage {

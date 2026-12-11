@@ -113,6 +113,12 @@ function build(setup: FakeSetup) {
 					body: 'body' in reply ? reply.body : {},
 				};
 			},
+			// What n8n's own helper returns when it keeps binary data in memory.
+			prepareBinaryData: async (data: Buffer, fileName?: string, mimeType?: string) => ({
+				data: data.toString('base64'),
+				mimeType: mimeType ?? 'application/octet-stream',
+				...(fileName === undefined ? {} : { fileName }),
+			}),
 		},
 	};
 

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { startMockServer } from '../support/mock-server.mjs';
+import type { MockReply } from '../support/mock-server.mjs';
 import { callTransport, runNode, searchList } from '../support/n8n-harness.mjs';
 
 let server: Awaited<ReturnType<typeof startMockServer>>;
@@ -115,6 +116,34 @@ describe('a request with the OAuth2 credential', () => {
 			'/api/v1/autocomplete/tags',
 			'/oauth/token',
 			'/api/v1/autocomplete/tags',
+		]);
+	});
+
+	it('refreshes for a request for a file as well', async () => {
+		server.setHandler((request): MockReply => {
+			if (request.path === '/oauth/token') {
+				return { body: newTokens, headers: { 'content-type': 'application/json' } };
+			}
+			return request.headers.authorization === 'Bearer new-token'
+				? {
+						body: Buffer.from('id\n'),
+						headers: { 'content-disposition': 'attachment; filename=export.csv' },
+					}
+				: { status: 401, body: { message: 'Unauthenticated.' } };
+		});
+
+		const { result, error, savedTokens } = await callTransport(setup(), 'apiRequestFile', {
+			method: 'GET',
+			path: ['data', 'export', 'accounts'],
+		});
+
+		expect(error).toBeUndefined();
+		expect(result).toMatchObject({ fileName: 'export.csv' });
+		expect(savedTokens).toHaveLength(1);
+		expect(server.requests.map((request) => request.path)).toEqual([
+			'/api/v1/data/export/accounts',
+			'/oauth/token',
+			'/api/v1/data/export/accounts',
 		]);
 	});
 

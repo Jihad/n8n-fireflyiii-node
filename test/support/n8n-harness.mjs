@@ -13,14 +13,22 @@ process.env.N8N_USER_FOLDER = mkdtempSync(join(tmpdir(), 'n8n-fireflyiii-test-')
 const require = createRequire(import.meta.url);
 const { Workflow, NodeConnectionTypes, NodeHelpers } = require('n8n-workflow');
 const {
+	BinaryDataService,
 	ExecuteContext,
 	ExecutionLifecycleHooks,
 	LoadOptionsContext,
 	WorkflowExecute,
 } = require('n8n-core');
+// n8n-core's own copy of the container that holds its services.
+const { Container } = createRequire(require.resolve('n8n-core'))('@n8n/di');
 const { Fireflyiii } = require('../../dist/nodes/FireFlyIII/Fireflyiii.node.js');
 const { FireflyiiiApi } = require('../../dist/credentials/FireflyiiiApi.credentials.js');
 const transport = require('../../dist/nodes/FireFlyIII/transport/index.js');
+
+// n8n keeps the files of an execution in a store of its own, which an instance
+// starts when it boots. Here it writes to the throwaway folder.
+const binaryData = Container.get(BinaryDataService);
+await binaryData.init();
 
 const NODE_TYPE = 'n8n-nodes-fireflyiii.fireflyiii';
 const START_TYPE = 'test.start';
@@ -44,6 +52,16 @@ const CREDENTIAL_TYPES = { accessToken: 'fireflyiiiApi', oAuth2: 'fireflyiiiOAut
  * @property {Record<string, unknown>} json
  * @property {unknown} [pairedItem]
  * @property {boolean} hasError Whether the item carries an error object.
+ * @property {Record<string, OutputFile>} [files] The files of the item, by the name of
+ *   the binary field. Absent when the item has none.
+ */
+
+/**
+ * @typedef {object} OutputFile What n8n says about a file, and its bytes read back from n8n's store.
+ * @property {string} mimeType
+ * @property {string} [fileName]
+ * @property {string} [fileExtension]
+ * @property {Buffer} content
  */
 
 /**
@@ -180,6 +198,24 @@ function describeError(error) {
 	};
 }
 
+/**
+ * @param {Record<string, any>} binary The binary data of an item.
+ * @returns {Promise<Record<string, OutputFile>>}
+ */
+async function readFiles(binary) {
+	/** @type {Record<string, OutputFile>} */
+	const files = {};
+	for (const [property, file] of Object.entries(binary)) {
+		files[property] = {
+			mimeType: file.mimeType,
+			fileName: file.fileName,
+			fileExtension: file.fileExtension,
+			content: await binaryData.getAsBuffer(file),
+		};
+	}
+	return files;
+}
+
 function executeContext(setup) {
 	const built = build(setup);
 	const inputItems = (setup.items ?? [{}]).map((json) => ({ json }));
@@ -220,14 +256,16 @@ export async function runNode(setup) {
 	const { nodeType, context, savedTokens } = executeContext(setup);
 	try {
 		const [output] = await nodeType.execute.call(context);
-		return {
-			savedTokens,
-			items: output.map((item) => ({
+		const items = [];
+		for (const item of output) {
+			items.push({
 				json: item.json,
 				pairedItem: item.pairedItem,
 				hasError: item.error !== undefined,
-			})),
-		};
+				...(item.binary === undefined ? {} : { files: await readFiles(item.binary) }),
+			});
+		}
+		return { savedTokens, items };
 	} catch (error) {
 		return { savedTokens, error: describeError(error) };
 	}
@@ -248,7 +286,7 @@ export async function runNode(setup) {
  * real execution context. Used for behaviour no action exercises yet.
  *
  * @param {NodeSetup} setup
- * @param {'apiRequest' | 'apiRequestNoContent' | 'apiRequestAllItems'} fn
+ * @param {'apiRequest' | 'apiRequestNoContent' | 'apiRequestAllItems' | 'apiRequestFile'} fn
  * @param {TransportRequest} request
  * @param {number} [limit] Only for `apiRequestAllItems`.
  * @returns {Promise<{ result?: unknown, error?: NodeFailure, savedTokens: Array<Record<string, unknown>> }>}

@@ -15,7 +15,7 @@ import selfsigned from 'selfsigned';
  * @typedef {object} MockReply
  * @property {number} [status] Defaults to 200.
  * @property {Record<string, string>} [headers]
- * @property {unknown} [body] An object is sent as JSON, a string as it is, nothing as an empty body.
+ * @property {unknown} [body] An object is sent as JSON, a string or a Buffer as it is, nothing as an empty body.
  */
 
 /**
@@ -66,8 +66,9 @@ export async function startMockServer(options = {}) {
 				body: { message: 'Resource not found', exception: 'NotFoundHttpException' },
 			};
 			const headers = { ...reply.headers };
+			/** @type {string | Buffer} */
 			let payload = '';
-			if (typeof reply.body === 'string') {
+			if (typeof reply.body === 'string' || Buffer.isBuffer(reply.body)) {
 				payload = reply.body;
 			} else if (reply.body !== undefined) {
 				payload = JSON.stringify(reply.body);

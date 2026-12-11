@@ -1,6 +1,12 @@
-import type { IDataObject, IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
+import type {
+	IBinaryKeyData,
+	IDataObject,
+	IExecuteFunctions,
+	INodeExecutionData,
+} from 'n8n-workflow';
 import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 
+import { RecordWithFiles } from '../helpers/files';
 import { readString } from '../helpers/params';
 import * as account from './account';
 import * as availableBudget from './availableBudget';
@@ -18,6 +24,12 @@ import * as tag from './tag';
 import * as transaction from './transaction';
 
 /**
+ * What an operation returns for one output item: a plain record, or a record
+ * with files (see `helpers/files.ts`) when the item carries binary data.
+ */
+export type OperationRecord = IDataObject | RecordWithFiles;
+
+/**
  * One operation of one resource. It reads its parameters for the given item,
  * talks to Firefly III and returns plain records. Turning records into n8n
  * items is the router's job.
@@ -25,7 +37,7 @@ import * as transaction from './transaction';
 export type OperationHandler = (
 	this: IExecuteFunctions,
 	itemIndex: number,
-) => Promise<IDataObject[]>;
+) => Promise<OperationRecord[]>;
 
 export type ResourceHandlers = Record<string, OperationHandler>;
 
@@ -101,6 +113,23 @@ function toErrorItem(error: Error, itemIndex: number): INodeExecutionData {
 	return { json: { error: error.message }, pairedItem: { item: itemIndex } };
 }
 
+/** The item for a record with files. n8n's helper stores each file and describes it. */
+async function toFileItem(
+	context: IExecuteFunctions,
+	record: RecordWithFiles,
+	itemIndex: number,
+): Promise<INodeExecutionData> {
+	const binary: IBinaryKeyData = {};
+	for (const [property, file] of Object.entries(record.files)) {
+		binary[property] = await context.helpers.prepareBinaryData(
+			file.data,
+			file.fileName,
+			file.mimeType,
+		);
+	}
+	return { json: record.json, binary, pairedItem: { item: itemIndex } };
+}
+
 /** The node's only item loop. Every operation of every resource runs through it. */
 export async function router(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
 	const items = this.getInputData();
@@ -123,9 +152,17 @@ export async function router(this: IExecuteFunctions): Promise<INodeExecutionDat
 			const handler = findHandler(this, resource, operation, itemIndex);
 
 			const records = await handler.call(this, itemIndex);
-			for (const json of records) {
-				returnData.push({ json, pairedItem: { item: itemIndex } });
+			// All items of this input item before any is returned: if a file cannot
+			// be stored, the input item fails as a whole.
+			const outputs: INodeExecutionData[] = [];
+			for (const record of records) {
+				outputs.push(
+					record instanceof RecordWithFiles
+						? await toFileItem(this, record, itemIndex)
+						: { json: record, pairedItem: { item: itemIndex } },
+				);
 			}
+			for (const output of outputs) returnData.push(output);
 		} catch (error) {
 			const nodeError = toNodeError(this, error, itemIndex);
 			if (this.continueOnFail()) {

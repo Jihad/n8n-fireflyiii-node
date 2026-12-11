@@ -4,10 +4,12 @@ import { describe, expect, it } from 'vitest';
 import {
 	apiRequest,
 	apiRequestAllItems,
+	apiRequestFile,
 	apiRequestNoContent,
 	buildQuery,
 	describeFieldErrors,
 	encodePathSegment,
+	fileNameOf,
 	normalizeBaseUrl,
 } from '../../nodes/FireFlyIII/transport';
 import { failure } from '../support/expect-error';
@@ -628,6 +630,209 @@ describe('apiRequestAllItems', () => {
 	it('sends nothing for a limit of zero', async () => {
 		const { context, requests } = fakeExecute();
 		expect(await apiRequestAllItems(context, { method: 'GET', path: ['bills'] }, 0)).toEqual([]);
+		expect(requests).toHaveLength(0);
+	});
+});
+
+describe('fileNameOf', () => {
+	it.each([
+		['attachment; filename=2026-12-11-export-accounts.csv', '2026-12-11-export-accounts.csv'],
+		['attachment; filename="Invoice 12.pdf"', 'Invoice 12.pdf'],
+		['attachment; filename="a;b \\"c\\".txt"', 'a;b "c".txt'],
+		['Attachment;FileName = report.csv ; size=4', 'report.csv'],
+		// Only the last part of a path: the name must not lead out of a folder.
+		['attachment; filename="../../etc/passwd"', 'passwd'],
+		['attachment; filename="C:\\\\temp\\\\x.csv"', 'x.csv'],
+	])('reads %j', (header, name) => {
+		expect(fileNameOf(header)).toBe(name);
+	});
+
+	it.each(['', 'attachment', 'attachment; filename=', 'attachment; filename=".."', 'inline'])(
+		'finds no name in %j',
+		(header) => {
+			expect(fileNameOf(header)).toBeUndefined();
+		},
+	);
+});
+
+describe('apiRequestFile', () => {
+	const csv = Buffer.from('id,name\n1,"Caf\u00e9"\n', 'utf8');
+	const download = (body: unknown = csv, name = 'filename=2026-12-11-export-accounts.csv') => ({
+		headers: {
+			'content-type': 'application/octet-stream',
+			'content-disposition': `attachment; ${name}`,
+		},
+		body,
+	});
+	const exportAccounts = { method: 'GET' as const, path: ['data', 'export', 'accounts'] };
+
+	it('asks for the bytes, and keeps every rule of the other requests', async () => {
+		const { context, requests } = fakeExecute({
+			credentials: { baseUrl: 'https://firefly.test', ignoreSSLIssues: true },
+			reply: () => download(),
+		});
+		const traceId = '123e4567-e89b-12d3-a456-426614174000';
+		await apiRequestFile(context, { ...exportAccounts, query: { start: '2026-01-01' }, traceId });
+
+		expect(requests).toHaveLength(1);
+		expect(requests[0].credentialType).toBe('fireflyiiiApi');
+		expect(requests[0].options).toEqual({
+			method: 'GET',
+			url: 'https://firefly.test/api/v1/data/export/accounts?start=2026-01-01',
+			// Firefly III sends the file whatever is accepted, and its errors stay JSON.
+			headers: { Accept: 'application/json', 'X-Trace-Id': traceId },
+			json: true,
+			returnFullResponse: true,
+			disableFollowRedirect: true,
+			skipSslCertificateValidation: true,
+			encoding: 'arraybuffer',
+		});
+	});
+
+	it('leaves the other requests without an encoding', async () => {
+		const { context, requests } = fakeExecute();
+		await apiRequest(context, { method: 'GET', path: ['about'] });
+		expect('encoding' in requests[0].options).toBe(false);
+	});
+
+	it('returns the bytes untouched, the media type and the name of the file', async () => {
+		const { context } = fakeExecute({
+			reply: () => ({
+				headers: {
+					'content-type': 'Application/Octet-Stream; charset=binary',
+					'content-disposition': 'attachment; filename=2026-12-11-export-accounts.csv',
+				},
+				body: csv,
+			}),
+		});
+		const file = await apiRequestFile(context, exportAccounts);
+		expect(file.data).toBe(csv);
+		expect(file.contentType).toBe('application/octet-stream');
+		expect(file.fileName).toBe('2026-12-11-export-accounts.csv');
+	});
+
+	it('accepts a file that is empty, and one the server gave no name', async () => {
+		const { context } = fakeExecute({
+			reply: () => ({ headers: { 'content-disposition': 'attachment' }, body: Buffer.alloc(0) }),
+		});
+		const file = await apiRequestFile(context, exportAccounts);
+		expect(file.data).toHaveLength(0);
+		expect(file.contentType).toBe('');
+		expect(file.fileName).toBeUndefined();
+	});
+
+	it('takes a web page for the file it is when Firefly III sends it as a download', async () => {
+		// An attachment may be an HTML file. The header decides, not the body.
+		const page = Buffer.from('<!DOCTYPE html><html><body>Receipt</body></html>');
+		const { context } = fakeExecute({ reply: () => download(page, 'filename="receipt.html"') });
+		const file = await apiRequestFile(context, {
+			method: 'GET',
+			path: ['attachments', 3, 'download'],
+		});
+		expect(file.data).toBe(page);
+		expect(file.fileName).toBe('receipt.html');
+	});
+
+	it.each([
+		['a login page', { 'content-type': 'text/html; charset=UTF-8' }, '<html>Sign in</html>'],
+		['text without a type', {}, 'Access denied'],
+		['a JSON document', { 'content-type': 'application/json' }, '{"data":[]}'],
+		['a page shown in place', { 'content-disposition': 'inline' }, '<html></html>'],
+	])('fails on %s answered with HTTP 200', async (_what, headers, text) => {
+		const { context } = fakeExecute({ reply: () => ({ headers, body: Buffer.from(text) }) });
+		const error = await failure(apiRequestFile(context, { ...exportAccounts, itemIndex: 4 }));
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error.message).toBe('Firefly III did not answer with a file');
+		expect(error.description).toContain('HTTP 200 with');
+		expect(error.description).toContain('reverse proxy');
+		expect((error as NodeApiError).httpCode).toBe('200');
+		expect(error.context.itemIndex).toBe(4);
+	});
+
+	it('fails when the body did not arrive as bytes', async () => {
+		// Text may have been decoded on the way, which damages a file.
+		const { context } = fakeExecute({ reply: () => download('id,name\n') });
+		const error = await failure(apiRequestFile(context, exportAccounts));
+		expect(error.message).toBe('Firefly III did not answer with a file');
+	});
+
+	// An error reply arrives as bytes too. It must read like the error of any other request.
+	const asBytes = (body: unknown) => Buffer.from(JSON.stringify(body));
+
+	it('reports a validation error with the failing fields', async () => {
+		const body = {
+			message: 'The start must be a date before end.',
+			errors: { start: ['The start must be a date before end.'] },
+		};
+		const { context } = fakeExecute({
+			reply: () => {
+				throw httpError(422, asBytes(body));
+			},
+		});
+		const error = await failure(apiRequestFile(context, { ...exportAccounts, itemIndex: 2 }));
+		expect(error.message).toBe(
+			'Firefly III rejected the data: start: The start must be a date before end.',
+		);
+		expect(error.description).toBe('The start must be a date before end.');
+		expect((error as NodeApiError).httpCode).toBe('422');
+		expect(error.context.itemIndex).toBe(2);
+		expect(error.context.data).toEqual(body);
+	});
+
+	it("uses Firefly III's message for an error of the server", async () => {
+		const { context } = fakeExecute({
+			reply: () => {
+				throw httpError(
+					500,
+					asBytes({ message: 'Internal Firefly III Exception.', exception: 'FireflyException' }),
+				);
+			},
+		});
+		const error = await failure(apiRequestFile(context, exportAccounts));
+		expect(error.message).toBe('Internal Firefly III Exception.');
+		expect((error as NodeApiError).httpCode).toBe('500');
+	});
+
+	it('explains a rejected access token', async () => {
+		const { context } = fakeExecute({
+			reply: () => {
+				throw httpError(401, asBytes({ message: 'Unauthenticated.' }));
+			},
+		});
+		const error = await failure(apiRequestFile(context, exportAccounts));
+		expect(error.message).toBe('Firefly III rejected the credentials (HTTP 401)');
+	});
+
+	it('says that an error page did not come from Firefly III', async () => {
+		const { context } = fakeExecute({
+			reply: () => {
+				throw httpError(401, Buffer.from('<html>Sign in to Authelia</html>'));
+			},
+		});
+		const error = await failure(apiRequestFile(context, exportAccounts));
+		expect(error.message).toBe(
+			'The server answered with HTTP 401, but not from the Firefly III API',
+		);
+		expect(error.description).toContain('reverse proxy');
+	});
+
+	it('explains a redirect, which it does not follow', async () => {
+		const { context } = fakeExecute({
+			reply: () => {
+				throw httpError(302, Buffer.alloc(0), { location: 'https://sso.example.com/login?rd=x' });
+			},
+		});
+		const error = await failure(apiRequestFile(context, exportAccounts));
+		expect(error.message).toBe('Firefly III answered with a redirect (HTTP 302)');
+		expect(error.description).toContain('to https://sso.example.com/login and was not followed');
+	});
+
+	it('stops before sending for a path that is not allowed', async () => {
+		const { context, requests } = fakeExecute();
+		const error = await failure(
+			apiRequestFile(context, { method: 'GET', path: ['attachments', '..', 'download'] }),
+		);
+		expect(error).toBeInstanceOf(NodeOperationError);
 		expect(requests).toHaveLength(0);
 	});
 });

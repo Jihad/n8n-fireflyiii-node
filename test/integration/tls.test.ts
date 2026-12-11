@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { startMockServer } from '../support/mock-server.mjs';
-import { runNode } from '../support/n8n-harness.mjs';
+import { callTransport, runNode } from '../support/n8n-harness.mjs';
 
 // The server presents a self-signed certificate, generated for this run.
 
@@ -62,6 +62,33 @@ describe.each([
 		});
 	},
 );
+
+describe('a request for a file from a server with a self-signed certificate', () => {
+	const download = () => ({
+		body: Buffer.from('id\n'),
+		headers: { 'content-disposition': 'attachment; filename=export.csv' },
+	});
+	const request = { method: 'GET' as const, path: ['data', 'export', 'accounts'] };
+
+	it('is refused by default and accepted when Ignore SSL Issues is on', async () => {
+		server.setHandler(download);
+		const refused = await callTransport(
+			{ credentials: tokenCredential(false) },
+			'apiRequestFile',
+			request,
+		);
+		expect(refused.error?.description).toContain('turn on "Ignore SSL Issues" in the credential');
+		expect(server.requests).toHaveLength(0);
+
+		const accepted = await callTransport(
+			{ credentials: tokenCredential(true) },
+			'apiRequestFile',
+			request,
+		);
+		expect(accepted.error).toBeUndefined();
+		expect(accepted.result).toMatchObject({ fileName: 'export.csv' });
+	});
+});
 
 describe('an OAuth2 token refresh against a self-signed certificate', () => {
 	it('works when Ignore SSL Issues is on', async () => {
