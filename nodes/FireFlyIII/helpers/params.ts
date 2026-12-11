@@ -99,6 +99,24 @@ export function readNumber(
 	throw fail(context, itemIndex, `${label} must be a number, but got ${describe(value)}`);
 }
 
+/** One of a fixed set of values, read from a collection. `undefined` when the user did not add it. */
+export function asOption<T extends string>(
+	context: IExecuteFunctions,
+	value: unknown,
+	itemIndex: number,
+	label: string,
+	allowed: readonly T[],
+): T | undefined {
+	if (isEmpty(value)) return undefined;
+	const match = allowed.find((option) => option === value);
+	if (match !== undefined) return match;
+	throw fail(
+		context,
+		itemIndex,
+		`${label} must be one of ${allowed.join(', ')}, but got ${describe(value)}`,
+	);
+}
+
 /** One of a fixed set of values, as offered by an options parameter. */
 export function readOption<T extends string>(
 	context: IExecuteFunctions,
@@ -109,14 +127,7 @@ export function readOption<T extends string>(
 	fallback: T,
 ): T {
 	const value: unknown = context.getNodeParameter(name, itemIndex, fallback);
-	if (isEmpty(value)) return fallback;
-	const match = allowed.find((option) => option === value);
-	if (match !== undefined) return match;
-	throw fail(
-		context,
-		itemIndex,
-		`${label} must be one of ${allowed.join(', ')}, but got ${describe(value)}`,
-	);
+	return asOption(context, value, itemIndex, label, allowed) ?? fallback;
 }
 
 /** The keys the user added to a collection such as Additional Fields, Filters or Options. */

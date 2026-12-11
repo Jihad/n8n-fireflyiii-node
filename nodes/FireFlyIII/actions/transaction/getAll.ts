@@ -5,8 +5,8 @@ import { readLocatorText, readRecordId, recordLocator } from '../../helpers/loca
 import {
 	asBoolean,
 	asDate,
+	asOption,
 	asTraceId,
-	isEmpty,
 	readCollection,
 	readLimit,
 	readOption,
@@ -210,9 +210,8 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 	const options = readCollection(this, 'options', itemIndex);
 
 	const query: QueryParams = {};
-	if (!isEmpty(filters.type)) {
-		query.type = readOption(this, 'filters.type', itemIndex, 'Type', typeValues, 'all');
-	}
+	// Checked here: the list endpoint treats a type it does not know as no filter at all.
+	query.type = asOption(this, filters.type, itemIndex, 'Type', typeValues);
 	if (!WITHOUT_DATES.includes(filterBy)) {
 		query.start = asDate(this, filters.startDate, itemIndex, 'Start Date');
 		query.end = asDate(this, filters.endDate, itemIndex, 'End Date');

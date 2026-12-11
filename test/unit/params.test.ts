@@ -6,6 +6,7 @@ import {
 	asBoolean,
 	asDate,
 	asDateTime,
+	asOption,
 	asTraceId,
 	readBoolean,
 	readCollection,
@@ -100,6 +101,27 @@ describe('readOption', () => {
 			readOption(withParameters({ a: 'loan' }), 'a', 0, 'Type', allowed, 'asset'),
 		);
 		expect(error.message).toBe('Type must be one of asset, expense, but got "loan"');
+	});
+});
+
+describe('asOption', () => {
+	const allowed = ['asset', 'expense'] as const;
+	const context = withParameters({});
+
+	it('returns an allowed value, and nothing when the value is empty', () => {
+		expect(asOption(context, 'expense', 0, 'Type', allowed)).toBe('expense');
+		for (const empty of [undefined, null, '', ' ']) {
+			expect(asOption(context, empty, 0, 'Type', allowed)).toBeUndefined();
+		}
+	});
+
+	it('rejects a value that is not offered', () => {
+		expect(thrown(() => asOption(context, 'loan', 0, 'Type', allowed)).message).toBe(
+			'Type must be one of asset, expense, but got "loan"',
+		);
+		expect(thrown(() => asOption(context, ['asset'], 0, 'Type', allowed)).message).toBe(
+			'Type must be one of asset, expense, but got a list',
+		);
 	});
 });
 

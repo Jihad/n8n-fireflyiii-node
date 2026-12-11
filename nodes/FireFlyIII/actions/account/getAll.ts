@@ -1,16 +1,8 @@
 import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workflow';
-import { NodeOperationError } from 'n8n-workflow';
 
 import { listProperties, outputProperties, traceIdOption } from '../../helpers/descriptions';
 import { shapeOutput } from '../../helpers/output';
-import {
-	asDate,
-	asTraceId,
-	describe,
-	isEmpty,
-	readCollection,
-	readLimit,
-} from '../../helpers/params';
+import { asDate, asOption, asTraceId, readCollection, readLimit } from '../../helpers/params';
 import { apiRequestAllItems } from '../../transport';
 import { TYPE_FILTER_OPTIONS, valuesOf } from './types';
 
@@ -55,25 +47,6 @@ export const description: INodeProperties[] = [
 	},
 ];
 
-/**
- * The Type filter. `undefined` when it was not added. It is checked here so
- * that the error names the field: Firefly III answers 422 to an unknown type.
- */
-function asTypeFilter(
-	context: IExecuteFunctions,
-	value: unknown,
-	itemIndex: number,
-): string | undefined {
-	if (isEmpty(value)) return undefined;
-	const allowed = valuesOf(TYPE_FILTER_OPTIONS);
-	if (typeof value === 'string' && allowed.includes(value)) return value;
-	throw new NodeOperationError(
-		context.getNode(),
-		`Type must be one of ${allowed.join(', ')}, but got ${describe(value)}`,
-		{ itemIndex },
-	);
-}
-
 export async function execute(this: IExecuteFunctions, itemIndex: number): Promise<IDataObject[]> {
 	const filters = readCollection(this, 'filters', itemIndex);
 	const options = readCollection(this, 'options', itemIndex);
@@ -83,7 +56,9 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 			method: 'GET',
 			path: ['accounts'],
 			query: {
-				type: asTypeFilter(this, filters.type, itemIndex),
+				// Checked here so that the error names the field: Firefly III answers 422
+				// to an unknown type.
+				type: asOption(this, filters.type, itemIndex, 'Type', valuesOf(TYPE_FILTER_OPTIONS)),
 				date: asDate(this, filters.balanceDate, itemIndex, 'Balance Date'),
 			},
 			itemIndex,

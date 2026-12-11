@@ -7,7 +7,7 @@ import type {
 import { NodeOperationError } from 'n8n-workflow';
 
 import { asLocatorText, asRecordReference } from './locators';
-import { asAmount, asBoolean, asDate, asDateTime, describe, isEmpty } from './params';
+import { asAmount, asBoolean, asDate, asDateTime, asOption, describe, isEmpty } from './params';
 import { toList } from './values';
 
 /**
@@ -102,22 +102,10 @@ function asNumber(
 	throw fail(context, itemIndex, `${label} must be ${kind}, but got ${describe(value)}`);
 }
 
-function asOption(
-	context: IExecuteFunctions,
-	field: Field,
-	value: unknown,
-	itemIndex: number,
-	label: string,
-): string | undefined {
-	if (isEmpty(value)) return undefined;
-	const allowed = ((field.property.options ?? []) as INodePropertyOptions[]).map((option) =>
+/** The values an options parameter offers. */
+function optionValues(field: Field): string[] {
+	return ((field.property.options ?? []) as INodePropertyOptions[]).map((option) =>
 		String(option.value),
-	);
-	if (typeof value === 'string' && allowed.includes(value)) return value;
-	throw fail(
-		context,
-		itemIndex,
-		`${label} must be one of ${allowed.join(', ')}, but got ${describe(value)}`,
 	);
 }
 
@@ -148,7 +136,7 @@ function convert(
 		case 'boolean':
 			return single(asBoolean(context, value, itemIndex, label));
 		case 'option':
-			return single(asOption(context, field, value, itemIndex, label));
+			return single(asOption(context, value, itemIndex, label, optionValues(field)));
 		case 'code':
 			return single(asLocatorText(context, value, itemIndex, label));
 		case 'list': {
