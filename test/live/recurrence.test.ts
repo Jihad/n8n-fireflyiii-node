@@ -534,6 +534,28 @@ describe.each(servers)('Recurrence on Firefly III $version', (server) => {
 			expect(direct.status).toBe(422);
 		});
 
+		it('wants the currency again for a foreign amount that follows a removed one', async () => {
+			const id = await created(create({ transactions: { transaction: [withExtras()] } }));
+			const [before] = await transactionsOf(id);
+			const change = (fields: Json) =>
+				update(id, { updateTransactions: { transaction: [changed(before.id, fields)] } });
+
+			await recurrence(change({ foreignAmount: '' }));
+			const [cleared] = await transactionsOf(id);
+			// Firefly III keeps the currency of the amount it removed.
+			expect(cleared).toMatchObject({ foreign_amount: '', foreign_currency_code: 'USD' });
+
+			// The node does not bring that currency back, so the server asks for one.
+			const error = await refused(change({ foreignAmount: '6' }));
+			expect(error.httpCode).toBe('422');
+			expect(error.message).toContain('invalid without currency information');
+
+			await recurrence(change({ foreignAmount: '6', foreignCurrency: picked('USD', 'code') }));
+			const [after] = await transactionsOf(id);
+			expect(Number(after.foreign_amount)).toBe(6);
+			expect(after.foreign_currency_code).toBe('USD');
+		});
+
 		it('refuses to empty what Firefly III cannot clear', async () => {
 			const id = await created(create({ additionalFields: { description: 'Rec kept' } }));
 			const [before] = await transactionsOf(id);

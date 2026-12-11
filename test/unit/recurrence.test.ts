@@ -557,6 +557,26 @@ describe('Recurrence → Update', () => {
 		);
 	});
 
+	// Firefly III keeps the currency of a foreign amount that was removed. It is
+	// not the currency of a new amount, which the server must be told.
+	it('does not bring back the currency of a foreign amount that was removed', async () => {
+		const removed = current([
+			{
+				id: '7',
+				amount: '10',
+				description: 'Rent',
+				foreign_amount: '',
+				foreign_currency_code: 'CAD',
+			},
+		]);
+		const { body } = await sent(
+			update({ updateTransactions: { transaction: [change('7', { foreignAmount: '3' })] } }),
+			removed,
+		);
+		expect(body.transactions).toEqual([{ id: '7', foreign_amount: '3' }]);
+	});
+
+	// Taken for an empty list, the update would go out without the changes.
 	// Setting one end removes the other, so the end that was cleared is left out.
 	it('takes an end that is cleared next to one that is set', async () => {
 		const number = await sent(update({ updateFields: { repeatUntil: '', nrOfRepetitions: 2 } }));

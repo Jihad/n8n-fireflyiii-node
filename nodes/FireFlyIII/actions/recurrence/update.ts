@@ -105,6 +105,12 @@ function currentText(transaction: IDataObject | undefined, key: string): string 
 	return typeof value === 'string' && value.trim() !== '' ? value : undefined;
 }
 
+/** Whether the current transaction has a foreign amount. A removed one is empty, or zero. */
+function hasForeignAmount(transaction: IDataObject): boolean {
+	const amount = currentText(transaction, 'foreign_amount');
+	return amount !== undefined && Number(amount) !== 0;
+}
+
 /**
  * Firefly III takes a new foreign amount only with its currency, and a new
  * foreign currency only with its amount (422 otherwise). The part the user did
@@ -114,7 +120,11 @@ function completeForeign(fields: IDataObject, current: IDataObject): void {
 	const amount = fields.foreign_amount;
 	const code = fields.foreign_currency_code;
 	if (typeof amount === 'string' && code === undefined) {
-		const known = currentText(current, 'foreign_currency_code');
+		// Only of a foreign amount it still has: Firefly III keeps the currency
+		// of one that was removed, and would bring it back for the new amount.
+		const known = hasForeignAmount(current)
+			? currentText(current, 'foreign_currency_code')
+			: undefined;
 		if (known !== undefined) fields.foreign_currency_code = known;
 	}
 	if (typeof code === 'string' && amount === undefined) {
