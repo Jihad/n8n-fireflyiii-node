@@ -20,7 +20,9 @@ describe('picker searches', () => {
 		['searchDestinationAccounts', 'accounts'],
 		['searchObjectGroups', 'object-groups'],
 		['searchPiggyBanks', 'piggy-banks'],
+		['searchRecurrenceDestinationAccounts', 'accounts'],
 		['searchRecurrences', 'recurring'],
+		['searchRecurrenceSourceAccounts', 'accounts'],
 		['searchRuleGroups', 'rule-groups'],
 		['searchRules', 'rules'],
 		['searchSourceAccounts', 'accounts'],
@@ -34,7 +36,7 @@ describe('picker searches', () => {
 	});
 
 	it('covers every search method', () => {
-		expect(Object.keys(listSearch)).toHaveLength(15);
+		expect(Object.keys(listSearch)).toHaveLength(17);
 	});
 
 	it('uses no endpoint that newer Firefly III versions removed', async () => {
@@ -151,6 +153,54 @@ describe('picker searches', () => {
 			'https://firefly.test/api/v1/autocomplete/accounts?types=Asset%20account%2CLoan%2CDebt%2CMortgage&query=sav&limit=50',
 		);
 		expect(result.results).toEqual([{ name: 'Savings (Asset account)', value: '1' }]);
+	});
+
+	describe('accounts of a recurrence', () => {
+		async function types(
+			method: 'searchRecurrenceSourceAccounts' | 'searchRecurrenceDestinationAccounts',
+			parameters: IDataObject,
+		) {
+			const { context, requests } = fakeLoadOptions({
+				parameters,
+				pickerPath: 'transactions.transaction.0.source',
+				reply: () => ({ body: [] }),
+			});
+			await listSearch[method].call(context, '');
+			return new URL(requests[0].options.url).searchParams.get('types');
+		}
+		const create = (recurrenceType: string) => ({ operation: 'create', recurrenceType });
+
+		it('narrows withdrawals and deposits as a transaction of their type', async () => {
+			expect(await types('searchRecurrenceSourceAccounts', create('withdrawal'))).toBe(
+				'Asset account,Loan,Debt,Mortgage',
+			);
+			expect(await types('searchRecurrenceDestinationAccounts', create('withdrawal'))).toBe(
+				'Expense account,Cash account,Loan,Debt,Mortgage',
+			);
+			expect(await types('searchRecurrenceSourceAccounts', create('deposit'))).toBe(
+				'Revenue account,Cash account,Loan,Debt,Mortgage',
+			);
+		});
+
+		// 6.4.0 and 6.7.17 refuse a liability on either side of a recurring transfer.
+		it('offers only asset accounts for a transfer', async () => {
+			expect(await types('searchRecurrenceSourceAccounts', create('transfer'))).toBe(
+				'Asset account',
+			);
+			expect(await types('searchRecurrenceDestinationAccounts', create('transfer'))).toBe(
+				'Asset account',
+			);
+		});
+
+		it('does not narrow on Update, or when the type is an expression or a leftover', async () => {
+			const update = { operation: 'update', recurrenceType: 'transfer' };
+			expect(await types('searchRecurrenceSourceAccounts', update)).toBeNull();
+			const expression = create('={{ $json.type }}');
+			expect(await types('searchRecurrenceSourceAccounts', expression)).toBeNull();
+			// The Type of a transaction is not the type of a recurrence.
+			const transaction = { operation: 'create', type: 'deposit' };
+			expect(await types('searchRecurrenceSourceAccounts', transaction)).toBeNull();
+		});
 	});
 
 	it('uses the currency code as the value and shows it next to the name', async () => {

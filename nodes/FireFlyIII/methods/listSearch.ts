@@ -5,6 +5,7 @@ import type {
 	INodeListSearchResult,
 } from 'n8n-workflow';
 
+import { recurrenceAccountTypesFor } from '../actions/recurrence/types';
 import { accountTypesFor } from '../actions/transaction/types';
 import { apiRequest } from '../transport';
 import type { QueryParams } from '../transport';
@@ -90,6 +91,25 @@ function accountsFor(side: 'source' | 'destination'): ListSearch {
 /** The account types a piggy bank can save in, as `/autocomplete/accounts` takes them in `types`. */
 const PIGGY_BANK_ACCOUNT_TYPES = 'Asset account,Loan,Debt,Mortgage';
 
+/**
+ * The type of the recurrence the picker belongs to. Only Create has one: an
+ * update cannot change the type, so its pickers are not narrowed.
+ */
+function recurrenceType(context: ILoadOptionsFunctions): string | undefined {
+	if (context.getCurrentNodeParameter('operation') !== 'create') return undefined;
+	const value: unknown = context.getCurrentNodeParameter('recurrenceType');
+	return typeof value === 'string' && !value.startsWith('=') ? value : undefined;
+}
+
+/** Accounts that a recurrence of the chosen type can use on one side. */
+function recurrenceAccountsFor(side: 'source' | 'destination'): ListSearch {
+	return autocompleteSearch({
+		endpoint: 'accounts',
+		label: (row) => withDetail(row.name, row.type),
+		query: (context) => ({ types: recurrenceAccountTypesFor(side, recurrenceType(context)) }),
+	});
+}
+
 // The `currencies-with-code` and `transactions-with-id` endpoints of older
 // Firefly III versions are not used: they were removed after 6.4.0.
 export const listSearch = {
@@ -118,7 +138,9 @@ export const listSearch = {
 		query: () => ({ types: PIGGY_BANK_ACCOUNT_TYPES }),
 	}),
 	searchPiggyBanks: autocompleteSearch({ endpoint: 'piggy-banks', label: byName }),
+	searchRecurrenceDestinationAccounts: recurrenceAccountsFor('destination'),
 	searchRecurrences: autocompleteSearch({ endpoint: 'recurring', label: byName }),
+	searchRecurrenceSourceAccounts: recurrenceAccountsFor('source'),
 	searchRuleGroups: autocompleteSearch({ endpoint: 'rule-groups', label: byName }),
 	searchRules: autocompleteSearch({ endpoint: 'rules', label: byName }),
 	searchSourceAccounts: accountsFor('source'),
