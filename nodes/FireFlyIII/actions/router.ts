@@ -17,6 +17,7 @@ import * as category from './category';
 import * as objectGroup from './objectGroup';
 import * as piggyBank from './piggyBank';
 import * as recurrence from './recurrence';
+import * as report from './report';
 import * as rule from './rule';
 import * as ruleGroup from './ruleGroup';
 import * as system from './system';
@@ -51,6 +52,7 @@ export const resources: Record<string, ResourceHandlers> = {
 	objectGroup: objectGroup.operations,
 	piggyBank: piggyBank.operations,
 	recurrence: recurrence.operations,
+	report: report.operations,
 	rule: rule.operations,
 	ruleGroup: ruleGroup.operations,
 	system: system.operations,

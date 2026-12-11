@@ -15,6 +15,7 @@ import * as category from './actions/category';
 import * as objectGroup from './actions/objectGroup';
 import * as piggyBank from './actions/piggyBank';
 import * as recurrence from './actions/recurrence';
+import * as report from './actions/report';
 import { router } from './actions/router';
 import * as rule from './actions/rule';
 import * as ruleGroup from './actions/ruleGroup';
@@ -119,6 +120,11 @@ export class Fireflyiii implements INodeType {
 						description: 'A recurring transaction that Firefly III creates on a schedule',
 					},
 					{
+						name: 'Report',
+						value: 'report',
+						description: 'Sums of what was spent, earned and transferred, and exports as CSV files',
+					},
+					{
 						name: 'Rule',
 						value: 'rule',
 						description: 'Changes transactions that match its conditions',
@@ -151,6 +157,7 @@ export class Fireflyiii implements INodeType {
 			...objectGroup.description,
 			...piggyBank.description,
 			...recurrence.description,
+			...report.description,
 			...rule.description,
 			...ruleGroup.description,
 			...system.description,

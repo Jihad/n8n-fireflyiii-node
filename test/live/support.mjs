@@ -39,7 +39,8 @@ export function connect(server) {
 	 * @param {'GET' | 'POST' | 'PUT' | 'DELETE'} method
 	 * @param {string} path Below `/api/v1/`, with its query string.
 	 * @param {Json} [body]
-	 * @returns {Promise<{ status: number, json: unknown }>}
+	 * @returns {Promise<{ status: number, json: unknown, text: string }>} `text` is the
+	 *   reply as it came, for one that is not JSON, such as an export.
 	 */
 	async function api(method, path, body) {
 		const response = await fetch(`${server.url}/api/v1/${path}`, {
@@ -59,7 +60,7 @@ export function connect(server) {
 		} catch {
 			json = text.slice(0, 300);
 		}
-		return { status: response.status, json };
+		return { status: response.status, json, text };
 	}
 
 	/**
@@ -78,6 +79,22 @@ export function connect(server) {
 		return reply.json.data;
 	}
 
+	/**
+	 * Runs the node once and returns its items. A node that fails fails the test.
+	 *
+	 * @param {Json} parameters
+	 * @param {{ items?: Json[], timezone?: string }} [extra]
+	 * @returns {Promise<import('../support/n8n-harness.mjs').OutputItem[]>}
+	 */
+	async function itemsOf(parameters, extra = {}) {
+		const result = await runNode({ credentials, parameters, ...extra });
+		if (result.error !== undefined || result.items === undefined) {
+			const { message = 'no items', description = '' } = result.error ?? {};
+			throw new Error(`The node failed: ${message} ${description}`.trim());
+		}
+		return result.items;
+	}
+
 	return {
 		api,
 
@@ -90,13 +107,14 @@ export function connect(server) {
 		 * @returns {Promise<Json[]>}
 		 */
 		async run(parameters, extra = {}) {
-			const result = await runNode({ credentials, parameters, ...extra });
-			if (result.error !== undefined || result.items === undefined) {
-				const { message = 'no items', description = '' } = result.error ?? {};
-				throw new Error(`The node failed: ${message} ${description}`.trim());
-			}
-			return result.items.map((item) => item.json);
+			return (await itemsOf(parameters, extra)).map((item) => item.json);
 		},
+
+		/**
+		 * Runs the node once and returns its items whole: the JSON and, for an
+		 * operation that returns files, each file as n8n stored it.
+		 */
+		runItems: itemsOf,
 
 		/**
 		 * Runs the node once and returns the error it must fail with.
