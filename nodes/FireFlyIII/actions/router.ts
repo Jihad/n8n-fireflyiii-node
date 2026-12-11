@@ -8,6 +8,7 @@ import * as bill from './bill';
 import * as budget from './budget';
 import * as budgetLimit from './budgetLimit';
 import * as category from './category';
+import * as objectGroup from './objectGroup';
 import * as rule from './rule';
 import * as ruleGroup from './ruleGroup';
 import * as system from './system';
@@ -33,6 +34,7 @@ export const resources: Record<string, ResourceHandlers> = {
 	budget: budget.operations,
 	budgetLimit: budgetLimit.operations,
 	category: category.operations,
+	objectGroup: objectGroup.operations,
 	rule: rule.operations,
 	ruleGroup: ruleGroup.operations,
 	system: system.operations,
