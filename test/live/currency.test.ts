@@ -150,8 +150,10 @@ describe.each(servers)('Currency on Firefly III $version', (server) => {
 		it('lists enabled and disabled currencies alike', async () => {
 			const all = await currency({ operation: 'getAll', returnAll: true });
 			const codes = all.map((record) => record.code);
-			expect(codes).toEqual(expect.arrayContaining(['EUR', 'USD', 'T4A', 'T4B']));
-			expect(all.find((record) => record.code === 'USD')).toMatchObject({ enabled: false });
+			expect(codes).toEqual(expect.arrayContaining(['EUR', 'T4A', 'T4B']));
+			// T4A was created disabled. Other files may enable built-in ones such as USD.
+			expect(all.find((record) => record.code === 'T4A')).toMatchObject({ enabled: false });
+			expect(all.find((record) => record.code === 'EUR')).toMatchObject({ enabled: true });
 
 			expect(await currency({ operation: 'getAll', limit: 2 })).toHaveLength(2);
 		});
