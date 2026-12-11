@@ -16,7 +16,7 @@
 # A version with a hyphen (2.0.0-beta.1) is published under the dist-tag `next`
 # and marked as a pre-release on GitHub, so `npm install n8n-nodes-fireflyiii`
 # and n8n keep installing the last stable version. Any other version becomes
-# `latest`.
+# `latest`, and takes the dist-tag `next` away.
 
 name: Publish
 
@@ -81,6 +81,19 @@ jobs:
       # `npm publish` with provenance.
       - name: Publish
         run: pnpm run release
+
+      # After a stable release the dist-tag `next` would go on pointing at the
+      # last pre-release. Removing it needs "Allow npm dist-tag" on the trusted
+      # publisher at npmjs.com, and npm 11.21 or later, which Node 24 does not
+      # bring. A failure here does not undo the release.
+      - name: Remove the dist-tag "next" after a stable release
+        if: ${{ !contains(github.ref_name, '-') }}
+        continue-on-error: true
+        run: |
+          name="$(node -p "require('./package.json').name")"
+          if [ -n "$(npm view "$name" dist-tags.next)" ]; then
+            npx --yes npm@11.21.3 dist-tag rm "$name" next
+          fi
 
   # A separate job, so that it can be run again on its own if it fails after
   # the package is already on npm.

@@ -158,4 +158,4 @@ Checked against n8n-core 3.5.5; see the design, section 7.
 
 - `master`: version 2, since 2.0.0. Version 1 ends at the tag `v1.1.1`, its last release.
 - Commits: imperative summary, small and focused. Never push unless asked.
-- Releases: `npm version <new version>`, then `git push --follow-tags`. The tag `v*.*.*` starts `.github/workflows/publish.yml`, which publishes with npm provenance; a version with a hyphen goes to the dist-tag `next`. npm trusts that workflow file name (trusted publishing), so no token is stored. If a pushed tag does not start the workflow, delete the tag on the remote and push it again.
+- Releases: `npm version <new version>`, then `git push --follow-tags`. The tag `v*.*.*` starts `.github/workflows/publish.yml`, which publishes with npm provenance; a version with a hyphen goes to the dist-tag `next`, and a stable version takes that tag away again. npm trusts that workflow file name (trusted publishing), so no token is stored. If a pushed tag does not start the workflow, delete the tag on the remote and push it again.
