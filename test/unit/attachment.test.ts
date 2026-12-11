@@ -221,8 +221,11 @@ describe('Attachment: Get Many', () => {
 			{ id: '2', name: 'trips/2026/b', tag: 'trips/2026/b' },
 			{ id: '3', name: 'trips/2026', tag: 'trips/2026' },
 		];
-		const reply = (request: SentRequest): FakeReply =>
-			request.options.url.includes('/autocomplete/') ? { body: tags } : page([contract]);
+		const reply = (request: SentRequest): FakeReply => {
+			if (request.options.url.includes('/autocomplete/')) return { body: tags };
+			if (request.options.url.endsWith('/tags/3')) return { body: { data: { id: '3' } } };
+			return page([contract]);
+		};
 		const traceId = '4c0e2f7a-6d1b-4f5e-9a3c-8b7d6e5f4a3b';
 
 		const found = await run({
@@ -235,7 +238,7 @@ describe('Attachment: Get Many', () => {
 		});
 		expect(found.urls).toEqual([
 			`${API}/autocomplete/tags?query=trips%2F2026&limit=50`,
-			`${API}/autocomplete/tags?query=3&limit=50`,
+			`${API}/tags/3`,
 			`${API}/tags/3/attachments?limit=50&page=1`,
 		]);
 		// The lookups belong to the same call as the list.

@@ -113,11 +113,14 @@ describe('Attachment: Get Many inside n8n', () => {
 	});
 
 	it('addresses a tag by its name, and one with a slash by its ID', async () => {
-		server.setHandler((request) =>
-			request.path.includes('/autocomplete/')
-				? { body: [{ id: '8', name: 'trips/2026', tag: 'trips/2026' }] }
-				: page(['1']),
-		);
+		server.setHandler((request) => {
+			if (request.path.includes('/autocomplete/')) {
+				return { body: [{ id: '8', name: 'trips/2026', tag: 'trips/2026' }] };
+			}
+			// The node asks which tag the ID reaches, before it uses the ID.
+			if (request.path.endsWith('/tags/8')) return { body: { data: { id: '8' } } };
+			return page(['1']);
+		});
 		const run = await runNode({
 			...setup({ attachedTo: 'tag', tag: picked('={{ $json.tag }}', 'nameOrId') }),
 			items: [{ tag: 'Café & bar' }, { tag: 'trips/2026' }],
@@ -127,7 +130,7 @@ describe('Attachment: Get Many inside n8n', () => {
 		expect(sent()).toEqual([
 			'/api/v1/tags/Caf%C3%A9%20%26%20bar/attachments?limit=50&page=1',
 			'/api/v1/autocomplete/tags?query=trips%2F2026&limit=50',
-			'/api/v1/autocomplete/tags?query=8&limit=50',
+			'/api/v1/tags/8?',
 			'/api/v1/tags/8/attachments?limit=50&page=1',
 		]);
 	});

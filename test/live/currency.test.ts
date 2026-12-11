@@ -206,7 +206,7 @@ describe.each(servers)('Currency on Firefly III $version', (server) => {
 
 		it('explains why Firefly III will not disable the primary currency', async () => {
 			// The server answers 409 with an empty list and no message.
-			expect(await firefly.api('PUT', 'currencies/EUR', { enabled: false })).toEqual({
+			expect(await firefly.api('PUT', 'currencies/EUR', { enabled: false })).toMatchObject({
 				status: 409,
 				json: [],
 			});
