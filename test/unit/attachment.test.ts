@@ -645,16 +645,16 @@ describe('Attachment: Create', () => {
 				if (request.options.url.includes('/autocomplete/')) {
 					return { body: [{ id: '3', name: 'trips/2026', tag: 'trips/2026' }] };
 				}
-				if (request.options.url.endsWith('/tags/3')) return { body: { data: { id: '3' } } };
 				return creating()(request);
 			},
 		});
-		expect(calls(requests).slice(0, 3)).toEqual([
+		// The tag is not read by its ID: the ID goes into the body, where another
+		// tag that is named "3" cannot take its place.
+		expect(calls(requests).slice(0, 2)).toEqual([
 			'GET /autocomplete/tags?query=trips%2F2026&limit=50',
-			'GET /tags/3',
 			'POST /attachments',
 		]);
-		expect(requests[2].options.body).toMatchObject({ attachable_type: 'Tag', attachable_id: '3' });
+		expect(requests[1].options.body).toMatchObject({ attachable_type: 'Tag', attachable_id: '3' });
 	});
 
 	it('fails when Firefly III has no such tag, before a record is created', async () => {

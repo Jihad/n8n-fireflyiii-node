@@ -6,18 +6,15 @@ import { isPlainObject } from '../../helpers/params';
 import { apiRequest } from '../../transport';
 
 /**
- * The path segment for a tag, given by name or ID. A name goes into the path
- * as it is, except one with a slash: Firefly III answers 404 to it even when
- * the slash is encoded, so that tag is looked up and addressed by its ID.
+ * The ID of the tag that is named exactly so, from the search. For a name
+ * with a slash, which Firefly III cannot find by its address.
  */
-export async function tagSegment(
+export async function tagIdByName(
 	context: IExecuteFunctions,
 	tag: string,
 	itemIndex: number,
 	traceId: string | undefined,
 ): Promise<string> {
-	if (!tag.includes('/')) return tag;
-
 	// The search finds the tags that have the text somewhere in their name.
 	const rows = await apiRequest<IDataObject[]>(context, {
 		method: 'GET',
@@ -31,6 +28,22 @@ export async function tagSegment(
 	);
 	const id = match === undefined ? undefined : asRecordId(context, match.id, itemIndex, 'Tag');
 	if (id === undefined) throw fail(context, itemIndex, `There is no tag named "${tag}"`);
+	return id;
+}
+
+/**
+ * The path segment for a tag, given by name or ID. A name goes into the path
+ * as it is, except one with a slash: Firefly III answers 404 to it even when
+ * the slash is encoded, so that tag is looked up and addressed by its ID.
+ */
+export async function tagSegment(
+	context: IExecuteFunctions,
+	tag: string,
+	itemIndex: number,
+	traceId: string | undefined,
+): Promise<string> {
+	if (!tag.includes('/')) return tag;
+	const id = await tagIdByName(context, tag, itemIndex, traceId);
 
 	// Firefly III looks a tag up by name before it tries an ID. If another tag
 	// is named like this ID, the request would reach that tag instead. Only the

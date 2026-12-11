@@ -14,7 +14,7 @@ import {
 	readOption,
 } from '../../helpers/params';
 import { apiRequest, apiRequestNoContent, apiRequestUpload } from '../../transport';
-import { tagSegment } from '../tag/segment';
+import { tagIdByName } from '../tag/segment';
 import { journalOf } from '../transaction/journals';
 import {
 	PARENTS,
@@ -121,13 +121,14 @@ async function tagIdOf(
 	itemIndex: number,
 	traceId: string | undefined,
 ): Promise<string> {
-	const segment = await tagSegment(context, tag, itemIndex, traceId);
-	// A name with a slash was looked up there, and what its ID reaches was checked.
-	if (segment !== tag) return segment;
+	// A name with a slash cannot go into an address, so its ID comes from the
+	// search. The ID goes into the body of the request, where it means that tag
+	// even when another tag is named like it.
+	if (tag.includes('/')) return await tagIdByName(context, tag, itemIndex, traceId);
 
 	const reply = await apiRequest(context, {
 		method: 'GET',
-		path: ['tags', segment],
+		path: ['tags', tag],
 		itemIndex,
 		traceId,
 	});
