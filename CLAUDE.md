@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is an n8n community node package that integrates with **Firefly III**, a self-hosted personal finance manager. The node manages transactions, accounts, budgets, categories, tags, rules and other Firefly III resources from n8n workflows.
 
-**Version 2 is a rewrite in progress on the branch `v2`.** It is not compatible with version 1 (`master`, npm 1.1.x). Slices 0 and 1 are done: the foundation and the resources System, Transaction and Account. The other resources are added slice by slice.
+**Version 2 is a rewrite in progress on the branch `v2`.** It is not compatible with version 1 (`master`, npm 1.1.x). Slices 0 to 4 are done: the foundation and eighteen resources, which cover everything version 1 did, and writing rules, currencies and exchange rates. Open are slice 5 (attachment upload and download, report summary and chart, transaction links), slice 6 (the trigger node) and slice 7 (the release).
 
 - Design: `.claude/tasks/v2/DESIGN_V2.md` (resources, conventions, transport, slices)
 - Status: `.claude/tasks/v2/SLICE_<n>_IMPLEMENTATION_SUMMARY.md`, one per finished slice
@@ -56,11 +56,12 @@ nodes/FireFlyIII/
   helpers/
     descriptions.ts           shared parameters: Return All, Limit, Output, Trace ID
     fields.ts                 field tables: parameter, API key, conversion and clearing rule
+    files.ts                  a record that carries files; the router stores them as binary data
     locators.ts               record picker factory and readers
     output.ts                 Simplified / Raw / Selected Fields
     location.ts               latitude, longitude and zoom level come together (accounts, tags)
     params.ts                 typed parameter readers that name the field in their error
-    ranges.ts                 Start Date and End Date: read, refuse a start after the end, fill a missing end
+    ranges.ts                 Start Date and End Date: read, refuse text that is no date and a start after the end, fill a missing end
     values.ts                 dates, amounts, lists (pure functions)
 credentials/
   FireflyiiiApi.credentials.ts        access token, custom headers, Ignore SSL Issues
@@ -75,10 +76,10 @@ test/
 
 ## Rules for the Node Code
 
-- **An operation returns plain objects.** Only the router creates n8n items, pairs them with their input item, and handles continue-on-fail.
-- **Every request goes through the transport** (`apiRequest`, `apiRequestNoContent`, `apiRequestAllItems`). Pass path segments as an array; the transport encodes each one. Never build a URL by hand.
+- **An operation returns plain objects.** Only the router creates n8n items, pairs them with their input item, and handles continue-on-fail. An operation that has a file returns a `RecordWithFiles` (`helpers/files.ts`), and the router stores the bytes.
+- **Every request goes through the transport** (`apiRequest`, `apiRequestNoContent`, `apiRequestAllItems`, `apiRequestFile`). Pass path segments as an array; the transport encodes each one. Never build a URL by hand.
 - **Read parameters with the readers in `helpers/params.ts` and `helpers/locators.ts`**, not with `as` casts. A parameter holds whatever an expression evaluated to.
-- **Dates and amounts go through `asDate`, `asDateTime` and `asAmount`.** `{{ $now }}` arrives as a Luxon `DateTime`, not a string.
+- **Dates and amounts go through `asDate`, `asDateTime` and `asAmount`.** `{{ $now }}` arrives as a Luxon `DateTime`, not a string. A date for a query string goes through `asQueryDate` (`helpers/ranges.ts`): in a query the server often takes text it cannot read as a date without an error, and answers with an empty or an unfiltered list.
 - **Every parameter that names a record is a record picker** (`recordLocator`) backed by an `/autocomplete/*` search.
 - **An update sends only the fields the user added.** No field is sent empty by default.
 - **The fields of a resource are declared once, in a field table** (`helpers/fields.ts`). A field that was added and left empty is cleared the way its `clear` rule says: `null` by default, a special value, or a refusal when the server cannot clear it. Take the rule from a real server, not from the specification.
@@ -115,7 +116,7 @@ Checked against n8n-core 3.5.5; see the design, section 7.
 - **Updating splits.** Newer versions (seen on 6.7.17) answer 422 to two or more splits without `group_title`, even when the transaction has one. A new split needs `type`. A new split that lacks an account its type needs is dropped, and the answer is still 200. Splits come back in another order than they were sent.
 - **Clearing a field on update.** `null` clears most fields and `[]` clears tags. It is refused or ignored for a transaction's date, amount, description and currencies, and for an account's name, currency, interest, monthly payment date and opening balance date. Only `foreign_amount: "0"` removes a foreign amount, together with its currency.
 - **Lists of an account and of a bill.** Newer versions read `types` instead of `type`, return every type without it (`types=default` gives withdrawals, deposits and transfers), and answer 422 to a date range with one end or with the same day at both ends. `/recurrences/{id}/transactions` on 6.4.0 returns every transaction when the recurrence has created none.
-- **Tags in a path.** `/tags/{x}` looks for a tag named x before it tries the ID x, so the tag picker stores the name. A name with a slash cannot be used in a path, encoded or not: `actions/tag/segment.ts` looks up its ID, and refuses when another tag is named like that ID.
+- **Tags in a path.** `/tags/{x}` looks for a tag named x before it tries the ID x, so the tag picker stores the name. A name with a slash cannot be used in a path, encoded or not: `actions/tag/segment.ts` looks up its ID, asks `/tags/{ID}` which tag that reaches, and refuses when it is another one. The tag search cannot answer that: it returns at most 50 of the tags that have the text in their name.
 - **Updating a tag** removes its location unless the location is sent again. Accounts keep theirs.
 - **Category sums** (`spent`, `earned`, `transferred`) are reported only when both `start` and `end` are given, on Get and on the list. One end alone gives `null` without an error.
 - **Bills.** `repeat_freq` takes `weekly`, `monthly`, `quarterly`, `half-year` and `yearly`. A bill created without `active` is inactive. `order` is ignored on create. An end date or an extension date cannot be removed, and 6.4.0 cannot clear the notes. Payment dates need `start` and `end` together; newer versions answer 422 to the same day at both ends unless `end` is `YYYY-MM-DD 23:59:59`.
@@ -129,8 +130,13 @@ Checked against n8n-core 3.5.5; see the design, section 7.
 - **Query parameters.** Booleans are the strings `true` and `false`. Lists are `name[]=a&name[]=b`, except `types` on autocomplete and `accounts` on export, which are one comma-separated value.
 - **Writes need `Content-Type: application/json`**, even without a body, or the server answers 415.
 - **Removed endpoints.** `/autocomplete/currencies-with-code`, `transactions-with-id` and `piggy-banks-with-balance` do not exist in newer versions. Use the plain ones.
-- **Object groups** cannot be created directly. Creating a bill or piggy bank with `object_group_title` creates the group, and a group with no members is deleted. Only `title` and `order` can be updated.
-- **Where the spec is wrong** (audit section 4.3): budget auto-period is `half_year`; piggy bank accounts use `account_id`; a currency is required on piggy bank create; `name` is not required on updates.
+- **Object groups** cannot be created directly. Creating a bill or piggy bank with `object_group_title` creates the group. A group that has lost its last member stays, whatever the documentation says. Only `title` and `order` can be updated. Deleting a group takes its piggy banks out but not its bills, and on 6.4.0 such a bill and the whole list of bills then answer HTTP 500, so the node takes the bills out first.
+- **Piggy banks.** The accounts are a list of `account_id` entries, and only asset accounts and liabilities are taken (HTTP 500 otherwise). The currency goes as `transaction_currency_id`: given a code, the server stores the primary currency. An update must send the accounts again (6.4.0 answers 422 without them, and an account that is not listed is taken off), and on 6.4.0 the target date with a start date. 6.4.0 with SQLite answers HTTP 500 to an update that lists an account the piggy bank already has, after it has saved the other fields. `object_group_title: null` takes a piggy bank out of its group on newer versions only.
+- **Recurrences.** Every update must carry `transactions`, each with its ID: one that is not sent back is deleted. Accounts are taken by ID only: a name gives HTTP 500 on 6.4.0 and a cash account on newer versions. A category, budget, bill or piggy bank given by name is ignored. A transfer takes asset accounts only. `repeat_until` and `nr_of_repetitions` exclude each other. A repetition's `moment` is always text. The list takes no filter. Trigger needs `date` in the query and answers with an empty list when nothing was due.
+- **Export and insight.** `/data/export/piggy-banks` answers HTTP 500 once a piggy bank exists. The transaction export takes `accounts` as one comma-separated value, needs both ends of a range, and refuses the same day at both ends. `/insight` has 24 pairs of scope and group; the other twelve answer 404. An insight needs `start` and `end`.
+- **Currencies.** The switch for the primary currency is `default`, on create and update; `primary` is ignored. Disabling the primary currency, the only enabled one or one in use gives 409 with an empty body. No field can be cleared. Decimal places go up to 12. Codes keep their case, and `t4c` is not `T4C`. Deleting a currency leaves its exchange rates behind, and every list of rates then answers HTTP 500, so the node refuses to delete a currency that has rates. On 6.4.0 a currency that was created or updated through the API is no longer found by the currency search until an account uses it.
+- **Exchange rates.** Each direction is stored on its own. On SQLite a second rate for the same pair and day is added, not replaced. `DELETE /exchange-rates/{from}/{to}` removes every day of that direction and ignores `date`; the address with a date deletes nothing on SQLite (204 on 6.4.0, HTTP 500 on 6.7.17). An update needs `rate` and ignores `from` and `to`. 6.4.0 does not show the rates it comes with: they belong to no user group.
+- **Where the spec is wrong** (audit section 4.3): budget auto-period is `half_year`; piggy bank accounts use `account_id`; a currency is required on piggy bank create; `name` is not required on updates; a currency's decimal places end at 12, and its primary switch is `default`.
 
 ## Git Workflow
 
