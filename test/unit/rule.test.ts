@@ -381,6 +381,21 @@ describe.each(kinds)('$label', ({ resource, picker, label, path, record, simplif
 			expect(options.headers).toMatchObject({ 'X-Trace-Id': traceId });
 		});
 	});
+
+	it.each(['get', 'getAll', 'test', 'trigger'])(
+		'%s sends a trace ID, and refuses one that is not a UUID',
+		async (operation) => {
+			const traceId = '123e4567-e89b-12d3-a456-426614174000';
+			const { options } = await run({
+				parameters: one(operation, { options: { traceId } }),
+				reply: operation === 'trigger' ? noContent : () => onePage(record),
+			});
+			expect(options.headers).toMatchObject({ 'X-Trace-Id': traceId });
+			expect(await refusal({ parameters: one(operation, { options: { traceId: 'abc' } }) })).toBe(
+				'Trace ID must be a UUID, but got "abc"',
+			);
+		},
+	);
 });
 
 describe('Rule: Get Many', () => {

@@ -200,7 +200,7 @@ describe('Budget Limit: Update and Delete inside n8n', () => {
 	});
 
 	it('Delete reports a limit that is gone', async () => {
-		server.setHandler(() => ({ statusCode: 204, body: '' }));
+		server.setHandler(() => ({ status: 204 }));
 		const run = await runNode(
 			setup({ operation: 'delete', budgetId: picked('3'), budgetLimitId: '9' }),
 		);

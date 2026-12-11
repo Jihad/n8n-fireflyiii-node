@@ -352,6 +352,21 @@ describe('Bill: Get and Get Many', () => {
 		expect(all.options.url).toBe(`${API}/bills?start=2026-01-01&end=2026-12-31&limit=100&page=1`);
 	});
 
+	it('returns the fields that were selected, or the record as Firefly III sent it', async () => {
+		const selected = await run({
+			parameters: params('getAll', { output: 'selectedFields', fields: 'name,amount_max' }),
+			reply: () => onePage(rent),
+		});
+		// The ID is always there.
+		expect(selected.json).toEqual([{ id: '3', name: 'Rent', amount_max: '950' }]);
+
+		const raw = await run({
+			parameters: params('get', { billId: picked('3'), output: 'raw' }),
+			reply: () => ({ body: { data: rent } }),
+		});
+		expect(raw.json).toEqual([rent]);
+	});
+
 	it('lists the bills of an object group', async () => {
 		const { options } = await run({
 			parameters: params('getAll', {
@@ -484,6 +499,13 @@ describe('Bill: every operation', () => {
 
 		const plain = await run({ parameters: params(operation, given) });
 		expect(plain.options.headers).not.toHaveProperty('X-Trace-Id');
+	});
+
+	it.each(minimal)('%s refuses a trace ID that is not a UUID', async (operation, given) => {
+		const message = await refusal({
+			parameters: params(operation, { ...given, options: { traceId: 'abc' } }),
+		});
+		expect(message).toBe('Trace ID must be a UUID, but got "abc"');
 	});
 
 	const withBill = minimal.filter(([, given]) => 'billId' in given);
