@@ -1,6 +1,6 @@
 # Firefly III node version 2: design
 
-**Status:** built. Slices 0 to 6 are done (2026-12-11), and of slice 7 the README, the upgrade guide and the changelog; the release itself is open. This is the design as the owner accepted it (draft 2, 2026-12-11; section 15). Where the build differs, the implementation summary of the slice says so, and for slices 4 to 6 its design note, all next to this file.
+**Status:** built and released as 2.0.0 (2026-12-11). Slices 0 to 7 are done. This is the design as the owner accepted it (draft 2, 2026-12-11; section 15). Where the build differs, the implementation summary of the slice says so, and for slices 4 to 6 its design note, all next to this file.
 
 **Inputs:** the December 2026 audit (`../audit-2026-12/AUDIT_REPORT.md`), the bundled OpenAPI spec (`../../docs/firefly-iii-6.4.0-v1.yaml`), and the generated action map (`V1_TO_V2_MAP.md`, next to this file).
 

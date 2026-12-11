@@ -6,10 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is an n8n community node package that integrates with **Firefly III**, a self-hosted personal finance manager. The node manages transactions, accounts, budgets, categories, tags, rules and other Firefly III resources from n8n workflows. A second node, Firefly III Trigger, starts a workflow when Firefly III sends a webhook message.
 
-**Version 2 is a rewrite on the branch `v2`.** It is not compatible with version 1 (`master`, npm 1.1.x). Slices 0 to 6 are built: the foundation, nineteen resources with 100 operations, which cover everything version 1 did and add writing rules, currencies, exchange rates, transaction links, attachment upload and download and the report summary and charts, and the trigger node. Open is slice 7 (the release).
+**Version 2 is a rewrite, released as 2.0.0 on 2026-12-11.** It is not compatible with version 1 (npm 1.1.x, the tag `v1.1.1`). It has nineteen resources with 100 operations, which cover everything version 1 did and add writing rules, currencies, exchange rates, transaction links, attachment upload and download and the report summary and charts, and the trigger node. It was built in eight slices, 0 to 7; the last one was the release.
 
 - Design: `.claude/tasks/v2/DESIGN_V2.md` (resources, conventions, transport, slices)
-- Status: `.claude/tasks/v2/SLICE_<n>_IMPLEMENTATION_SUMMARY.md`, one per finished slice
+- Status: `.claude/tasks/v2/SLICE_<n>_IMPLEMENTATION_SUMMARY.md`, one per slice
 - Why: `.claude/tasks/audit-2026-12/AUDIT_REPORT.md` (the audit of version 1)
 
 **Key Technologies:**
@@ -155,6 +155,6 @@ Checked against n8n-core 3.5.5; see the design, section 7.
 
 ## Git Workflow
 
-- `master`: version 1 as published; 1.1.1 is the last 1.x release. `v2`: the rewrite.
+- `master`: version 2, since 2.0.0. Version 1 ends at the tag `v1.1.1`, its last release.
 - Commits: imperative summary, small and focused. Never push unless asked.
 - Releases: `npm version <new version>`, then `git push --follow-tags`. The tag `v*.*.*` starts `.github/workflows/publish.yml`, which publishes with npm provenance; a version with a hyphen goes to the dist-tag `next`. npm trusts that workflow file name (trusted publishing), so no token is stored. If a pushed tag does not start the workflow, delete the tag on the remote and push it again.
