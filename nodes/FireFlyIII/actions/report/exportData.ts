@@ -148,14 +148,30 @@ function readFilters(context: IExecuteFunctions, itemIndex: number): QueryParams
 }
 
 const QUOTE = 0x22;
+const BACKSLASH = 0x5c;
+const COMMA = 0x2c;
 const LINE_FEED = 0x0a;
 const CARRIAGE_RETURN = 0x0d;
+
+/** Whether a quote at this place is followed by the end of its field. */
+function endsField(csv: Buffer, index: number): boolean {
+	const next = csv[index + 1];
+	return next === undefined || next === COMMA || next === LINE_FEED || next === CARRIAGE_RETURN;
+}
 
 /**
  * The number of records in a CSV file, its header included. A line break
  * inside quotes belongs to a field, such as notes of several lines, so the
- * lines cannot be counted as they come. An escaped quote is two quotes, which
- * leaves the count as it was.
+ * lines cannot be counted as they come. A quote inside a field is written
+ * twice, which leaves the count as it was.
+ *
+ * Firefly III writes its files the way PHP does: inside quotes, a backslash
+ * and the character after it are taken as they are, so a quote after a
+ * backslash is written once. `back\"slash` becomes `"back\"slash"`. A field that
+ * ends with a backslash looks the same, so a quote after a backslash closes
+ * the field when a comma or the end of the line follows. A text that has
+ * `\"` right before a comma or a line break is therefore counted wrong, which
+ * no reader of such a file can avoid. Seen on 6.4.0 and 6.7.17.
  */
 export function countCsvRecords(csv: Buffer): number {
 	let records = 0;
@@ -164,7 +180,11 @@ export function countCsvRecords(csv: Buffer): number {
 	for (let index = 0; index < csv.length; index++) {
 		const byte = csv[index];
 		if (byte === QUOTE) quoted = !quoted;
-		if (byte === LINE_FEED && !quoted) {
+		if (byte === BACKSLASH && quoted) {
+			// The character after the backslash is part of the text, unless it closes the field.
+			if (!(csv[index + 1] === QUOTE && endsField(csv, index + 1))) index++;
+			blank = false;
+		} else if (byte === LINE_FEED && !quoted) {
 			if (!blank) records++;
 			blank = true;
 		} else if (byte !== CARRIAGE_RETURN) {

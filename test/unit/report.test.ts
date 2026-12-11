@@ -377,6 +377,21 @@ describe('countCsvRecords', () => {
 		['id,notes\n1,"first line\nsecond line"\n2,x\n', 3],
 		['id,notes\n1,"say ""hi""\nthere"\n', 2],
 		['id,notes\n1,"a\n\nb"\n\n', 2],
+		// Firefly III writes a quote after a backslash once, as PHP does.
+		['id,notes\n1,"back\\"slash"\n2,x\n', 3],
+		['id,notes\n1,"one\nwith \\" inside\nthree"\n2,x\n', 3],
+		['id,notes\n1,"say \\"hi\\""\n2,x\n', 3],
+		// A field that ends with a backslash, in the middle and at the end of a row.
+		['id,notes,date\n1,"ends with\\",2031\n2,x,2031\n', 3],
+		['id,notes\n1,"ends with\\"\n2,x\n', 3],
+		['id,notes\n1,"ends with\\"\r\n2,x\r\n', 3],
+		['id,notes\n1,"ends with\\"', 2],
+		// Two backslashes are a pair, and the quote after them is an ordinary one.
+		['id,notes\n1,"a\\\\""b\nc"\n2,x\n', 3],
+		['id,notes\n1,"ends with two\\\\"\n2,x\n', 3],
+		['id,notes\n1,"a\\\nb"\n2,x\n', 3],
+		// Outside quotes a backslash is a character like any other.
+		['id,notes\n1,a\\\n2,x\n', 3],
 	])('counts the records of %j', (text, records) => {
 		expect(countCsvRecords(Buffer.from(text))).toBe(records);
 	});

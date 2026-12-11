@@ -302,6 +302,37 @@ describe.each(servers)('Report on Firefly III $version', (server) => {
 			expect(csv.trim().split('\n').length).toBeGreaterThan(5);
 		});
 
+		it('counts the rows when a text has a quote after a backslash', async () => {
+			const texts = [
+				'Rep say "hi"',
+				'Rep back\\"slash',
+				'Rep ends with a backslash\\',
+				'Rep plain',
+			];
+			for (const [index, description] of texts.entries()) {
+				await booked({
+					type: 'withdrawal',
+					date: `2032-06-0${index + 1}`,
+					amount: '3',
+					description,
+					notes: index === 2 ? 'Rep one\nwith \\" inside\nRep three' : undefined,
+					source_id: checking,
+					destination_name: 'Rep Shop',
+				});
+			}
+			const item = await exported({
+				dataToExport: 'transactions',
+				filters: { accountIds: checking, startDate: '2032-06-01', endDate: '2032-06-30' },
+			});
+			const csv = String(item.files?.data.content);
+			// Firefly III writes a quote twice, but once when it follows a backslash.
+			expect(csv).toContain('"Rep say ""hi"""');
+			expect(csv).toContain('"Rep back\\"slash"');
+			expect(csv).toContain('"Rep ends with a backslash\\",');
+			expect(csv).toContain('"Rep one\nwith \\" inside\nRep three"');
+			expect(item.json.rows).toBe(4);
+		});
+
 		it('exports from a Start Date later than the End Date the node would add', async () => {
 			// No transaction can be that late, and the export is empty, not refused.
 			const item = await exported({
