@@ -1,3 +1,6 @@
+import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
+import { NodeOperationError } from 'n8n-workflow';
+
 import type { Field } from '../../helpers/fields';
 import { recordLocator } from '../../helpers/locators';
 import { TYPE_OPTIONS } from './types';
@@ -18,13 +21,19 @@ export const nameField: Field = {
 	},
 	kind: 'text',
 	api: 'name',
+	clear: false,
 };
 
-/** Create only: the update endpoint does not take a type. */
+/**
+ * Create only: the update endpoint does not take a type. The parameter is not
+ * named `type`, because n8n keeps the value of a parameter when the resource
+ * changes to one that has a parameter of the same name, and the type of a
+ * transaction is not the type of an account.
+ */
 export const typeField: Field = {
 	property: {
 		displayName: 'Type',
-		name: 'type',
+		name: 'accountType',
 		type: 'options',
 		options: TYPE_OPTIONS,
 		default: 'asset',
@@ -81,6 +90,8 @@ export const monthlyPaymentDateField: Field = {
 	},
 	kind: 'date',
 	api: 'monthly_payment_date',
+	// Firefly III keeps the old date when it gets an empty one.
+	clear: false,
 };
 
 export const liabilityTypeField: Field = {
@@ -99,7 +110,6 @@ export const liabilityTypeField: Field = {
 	api: 'liability_type',
 };
 
-/** Create only: the update endpoint does not take a direction. */
 export const liabilityDirectionField: Field = {
 	property: {
 		displayName: 'Liability Direction',
@@ -126,6 +136,8 @@ export const interestField: Field = {
 	},
 	kind: 'text',
 	api: 'interest',
+	// Not nullable on the server. Zero is the way to say "no interest".
+	clear: false,
 };
 
 // Firefly III validates the interest period against two different lists. On
@@ -217,6 +229,7 @@ export const ADDITIONAL_FIELDS: Field[] = [
 		}),
 		kind: 'code',
 		api: 'currency_code',
+		clear: false,
 	},
 	{
 		property: {
@@ -245,8 +258,10 @@ export const ADDITIONAL_FIELDS: Field[] = [
 			displayName: 'Latitude',
 			name: 'latitude',
 			type: 'number',
+			typeOptions: { minValue: -90, maxValue: 90 },
 			default: 0,
-			description: 'Latitude of the place the account belongs to, between -90 and 90',
+			description:
+				'Latitude of the place the account belongs to, between -90 and 90. Set Latitude, Longitude and Zoom Level together.',
 		},
 		kind: 'number',
 		api: 'latitude',
@@ -256,8 +271,10 @@ export const ADDITIONAL_FIELDS: Field[] = [
 			displayName: 'Longitude',
 			name: 'longitude',
 			type: 'number',
+			typeOptions: { minValue: -180, maxValue: 180 },
 			default: 0,
-			description: 'Longitude of the place the account belongs to, between -180 and 180',
+			description:
+				'Longitude of the place the account belongs to, between -180 and 180. Set Latitude, Longitude and Zoom Level together.',
 		},
 		kind: 'number',
 		api: 'longitude',
@@ -280,7 +297,8 @@ export const ADDITIONAL_FIELDS: Field[] = [
 			type: 'string',
 			default: '',
 			placeholder: 'e.g. 1250.00',
-			description: 'The amount the account held when you started to track it',
+			description:
+				'The amount the account held when you started to track it. Needs Opening Balance Date. On an update, leave it empty to remove the opening balance and its transaction.',
 		},
 		kind: 'amount',
 		api: 'opening_balance',
@@ -291,10 +309,12 @@ export const ADDITIONAL_FIELDS: Field[] = [
 			name: 'openingBalanceDate',
 			type: 'dateTime',
 			default: '',
-			description: 'The day the account held the opening balance',
+			description: 'The day the account held the opening balance. Needs Opening Balance.',
 		},
 		kind: 'date',
 		api: 'opening_balance_date',
+		// Removed together with the opening balance: see Opening Balance.
+		clear: false,
 	},
 	{
 		property: {
@@ -314,7 +334,8 @@ export const ADDITIONAL_FIELDS: Field[] = [
 			type: 'string',
 			default: '',
 			placeholder: 'e.g. 500.00',
-			description: 'An amount Firefly III adds to the balance it shows, such as a credit limit',
+			description:
+				'A positive amount Firefly III adds to the balance it shows, such as a credit limit. On an update, leave it empty to remove it.',
 		},
 		kind: 'amount',
 		api: 'virtual_balance',
@@ -324,18 +345,17 @@ export const ADDITIONAL_FIELDS: Field[] = [
 			displayName: 'Zoom Level',
 			name: 'zoomLevel',
 			type: 'number',
+			typeOptions: { minValue: 0, maxValue: 80 },
 			default: 6,
-			description: 'How far the map of the place of the account is zoomed in',
+			description:
+				'How far the map of the place of the account is zoomed in, from 0 to 80. Set Latitude, Longitude and Zoom Level together.',
 		},
 		kind: 'integer',
 		api: 'zoom_level',
 	},
 ];
 
-/**
- * Update: every field the endpoint takes. The type and the liability direction
- * are not among them.
- */
+/** Update: every field the endpoint takes. The type is not among them. */
 export const UPDATE_FIELDS: Field[] = [
 	nameField,
 	...ADDITIONAL_FIELDS,
@@ -343,6 +363,30 @@ export const UPDATE_FIELDS: Field[] = [
 	creditCardTypeField,
 	monthlyPaymentDateField,
 	liabilityTypeField,
+	liabilityDirectionField,
 	interestField,
 	updateInterestPeriodField,
 ];
+
+const LOCATION_KEYS = ['latitude', 'longitude', 'zoom_level'];
+
+/**
+ * Firefly III stores a location only when it gets all three parts. Given one
+ * or two, it either answers 422 or stores nothing without saying so.
+ */
+export function checkLocation(
+	context: IExecuteFunctions,
+	body: IDataObject,
+	itemIndex: number,
+): void {
+	const given = LOCATION_KEYS.filter((key) => body[key] !== undefined);
+	if (given.length === 0 || given.length === LOCATION_KEYS.length) return;
+	throw new NodeOperationError(
+		context.getNode(),
+		'Latitude, Longitude and Zoom Level must be set together',
+		{
+			itemIndex,
+			description: 'Firefly III stores the place of an account only when it gets all three.',
+		},
+	);
+}

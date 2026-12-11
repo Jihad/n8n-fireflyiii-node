@@ -81,6 +81,25 @@ describe('recordLocator', () => {
 		expect(pattern.test('42')).toBe(true);
 		expect(pattern.test('42a')).toBe(false);
 		expect(pattern.test('../1')).toBe(false);
+		expect(pattern.test('')).toBe(false);
+	});
+
+	it('accepts an empty By ID when the picker is optional', () => {
+		// n8n checks the pattern on an empty value too, and would mark the field.
+		const locator = recordLocator({
+			displayName: 'Bill',
+			name: 'bill',
+			searchListMethod: 's',
+			required: false,
+		});
+		const validation = locator.modes?.[1].validation?.[0];
+		if (validation === undefined || typeof validation === 'function') {
+			throw new Error('Expected By ID to be validated with a pattern');
+		}
+		const pattern = new RegExp((validation.properties as { regex: string }).regex);
+		expect(pattern.test('')).toBe(true);
+		expect(pattern.test('42')).toBe(true);
+		expect(pattern.test('42a')).toBe(false);
 	});
 });
 

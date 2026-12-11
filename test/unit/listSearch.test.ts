@@ -119,6 +119,19 @@ describe('picker searches', () => {
 			);
 		});
 
+		it('falls back to the Type of Create for a picker inside a split', async () => {
+			const create = { operation: 'create', type: 'deposit', splits: { split: [{}] } };
+			expect(await types('searchSourceAccounts', create, 'splits.split.0.source')).toBe(
+				'Revenue account,Cash account,Loan,Debt,Mortgage',
+			);
+		});
+
+		it('ignores a Type left over from Create on another operation', async () => {
+			// The editor keeps the values of parameters that are no longer shown.
+			const update = { operation: 'update', type: 'deposit', updateFields: {} };
+			expect(await types('searchSourceAccounts', update, 'updateFields.source')).toBeNull();
+		});
+
 		it('does not narrow when the type is unknown or an expression', async () => {
 			expect(await types('searchSourceAccounts', {})).toBeNull();
 			expect(await types('searchSourceAccounts', { type: '={{ $json.type }}' })).toBeNull();

@@ -23,8 +23,9 @@ export interface LocatorSpec {
 	 */
 	enterBy?: EnterBy;
 	/**
-	 * Adds a By Name mode. Only for fields where Firefly III accepts a name in
-	 * place of an ID and creates the record when it does not exist.
+	 * Adds a By Name mode, for fields where Firefly III accepts a name in place
+	 * of an ID. For an account or a category it creates the record when it does
+	 * not exist; for a bill, a budget or a piggy bank an unknown name is an error.
 	 */
 	allowName?: boolean;
 }
@@ -34,12 +35,13 @@ export interface LocatorSpec {
  * parameter that names an existing Firefly III record is built with this.
  */
 export function recordLocator(spec: LocatorSpec): INodeProperties {
+	const isRequired = spec.required ?? true;
 	const locator: INodeProperties = {
 		displayName: spec.displayName,
 		name: spec.name,
 		type: 'resourceLocator',
 		default: { mode: 'list', value: '' },
-		required: spec.required ?? true,
+		required: isRequired,
 		// Every mode there is. The ones this picker does not offer are removed below.
 		modes: [
 			{
@@ -56,7 +58,12 @@ export function recordLocator(spec: LocatorSpec): INodeProperties {
 				validation: [
 					{
 						type: 'regex',
-						properties: { regex: '^[0-9]+$', errorMessage: 'An ID is a whole number' },
+						// n8n checks the pattern on an empty value too, and an optional
+						// picker may be left empty.
+						properties: {
+							regex: isRequired ? '^[0-9]+$' : '^[0-9]*$',
+							errorMessage: 'An ID is a whole number',
+						},
 					},
 				],
 			},

@@ -24,7 +24,11 @@ const SEARCH_IN_OPTIONS: INodePropertyOptions[] = [
 	{ name: 'IBAN', value: 'iban' },
 	{ name: 'ID', value: 'id' },
 	{ name: 'Name', value: 'name' },
-	{ name: 'Number', value: 'number', description: 'The account number' },
+	{
+		name: 'Number',
+		value: 'number',
+		description: 'The account number, which must match the text in full',
+	},
 ];
 
 export const description: INodeProperties[] = [
@@ -49,9 +53,10 @@ export const description: INodeProperties[] = [
 	},
 	{
 		displayName: 'Type',
-		// Not `type`: that is the type an account is created with, which has other
-		// values. A node switched from Create to Search would carry its value over.
-		name: 'accountType',
+		// A name of its own: n8n keeps the value of a parameter when the operation
+		// changes to one that has a parameter of the same name, and the type an
+		// account is created with comes from another list.
+		name: 'typeFilter',
 		type: 'options',
 		options: TYPE_FILTER_OPTIONS,
 		default: 'all',
@@ -84,7 +89,7 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 	// searches other types instead, without saying so.
 	const type = readOption(
 		this,
-		'accountType',
+		'typeFilter',
 		itemIndex,
 		'Type',
 		valuesOf(TYPE_FILTER_OPTIONS),

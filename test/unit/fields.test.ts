@@ -9,6 +9,7 @@ import {
 } from '../../nodes/FireFlyIII/helpers/fields';
 import type { Field } from '../../nodes/FireFlyIII/helpers/fields';
 import { recordLocator } from '../../nodes/FireFlyIII/helpers/locators';
+import { thrown } from '../support/expect-error';
 import { fakeExecute } from '../support/fake-context';
 
 const fields: Field[] = [
@@ -180,7 +181,6 @@ describe('fieldsToBody', () => {
 				notes: '',
 				amount: '',
 				bookDate: null,
-				order: '',
 				tags: '',
 				category: { __rl: true, mode: 'name', value: '' },
 				currency: '',
@@ -189,15 +189,59 @@ describe('fieldsToBody', () => {
 			notes: null,
 			amount: null,
 			book_date: null,
-			order: null,
 			tags: [],
 			category_id: null,
 			currency_code: null,
 		});
 	});
 
-	it('never clears a switch or an option', () => {
-		expect(update({ reconciled: '', role: '' })).toEqual({});
+	it('never clears a switch, an option or a number', () => {
+		expect(update({ reconciled: '', role: '', order: '', latitude: null })).toEqual({});
+	});
+
+	it('follows the rule of a field that Firefly III does not clear with null', () => {
+		const [notes, amount] = fields;
+		const special = [
+			{ ...notes, clear: false as const },
+			{ ...amount, clear: '0' },
+		];
+		const body = (values: IDataObject, clearEmpty: boolean) =>
+			fieldsToBody(context, values, special, 0, { clearEmpty });
+
+		// A value that clears it, where null does not.
+		expect(body({ amount: '' }, true)).toEqual({ amount: '0' });
+		// A field the server cannot clear is refused, by name.
+		const error = thrown(() => body({ notes: ' ' }, true));
+		expect(error.message).toBe('Notes cannot be empty');
+		expect(error.description).toContain('remove it from the fields');
+		// Neither rule matters when the field has a value, or on create.
+		expect(body({ notes: 'x', amount: '5' }, true)).toEqual({ notes: 'x', amount: '5' });
+		expect(body({ notes: '', amount: '' }, false)).toEqual({});
+	});
+
+	it('reads a list from text or from a list of text and numbers', () => {
+		expect(create({ tags: ' a, b ,, ' })).toEqual({ tags: ['a', 'b'] });
+		expect(create({ tags: ['a', 7, ' b '] })).toEqual({ tags: ['a', '7', 'b'] });
+		expect(create({ tags: 7 })).toEqual({ tags: ['7'] });
+		expect(create({ tags: [] })).toEqual({});
+		expect(update({ tags: [] })).toEqual({ tags: [] });
+	});
+
+	// An unreadable value must not become an empty list: on update that removes every tag.
+	it.each([
+		[{ a: 1 }, 'Tags must be comma-separated text or a list of text values, but got an object'],
+		[true, 'Tags must be comma-separated text or a list of text values, but got "true"'],
+		[
+			[{ name: 'a' }],
+			'Tags must be comma-separated text or a list of text values, but got an object in the list',
+		],
+		[
+			['a', null],
+			'Tags must be comma-separated text or a list of text values, but got null in the list',
+		],
+	])('refuses %j as a list', (tags, message) => {
+		expect(() => update({ tags } as IDataObject)).toThrow(message);
+		expect(() => create({ tags } as IDataObject)).toThrow(message);
 	});
 
 	it.each([

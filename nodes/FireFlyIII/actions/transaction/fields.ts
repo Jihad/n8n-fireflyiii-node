@@ -32,6 +32,7 @@ const dateField: Field = {
 	},
 	kind: 'dateTime',
 	api: 'date',
+	clear: false,
 };
 
 const amountField: Field = {
@@ -46,6 +47,7 @@ const amountField: Field = {
 	},
 	kind: 'amount',
 	api: 'amount',
+	clear: false,
 };
 
 const descriptionField: Field = {
@@ -59,6 +61,8 @@ const descriptionField: Field = {
 	},
 	kind: 'text',
 	api: 'description',
+	// Firefly III keeps the old description when it gets an empty one.
+	clear: false,
 };
 
 const sourceField: Field = {
@@ -149,6 +153,9 @@ const pickerFields: Field[] = [
 		}),
 		kind: 'code',
 		api: 'currency_code',
+		// An empty code would make Firefly III switch the split to the default
+		// currency and keep the amount.
+		clear: false,
 	},
 	{
 		property: recordLocator({
@@ -157,10 +164,13 @@ const pickerFields: Field[] = [
 			searchListMethod: 'searchCurrencies',
 			enterBy: 'code',
 			required: false,
-			description: 'The currency of the foreign amount',
+			description:
+				'The currency of the foreign amount. Firefly III takes it only together with Foreign Amount.',
 		}),
 		kind: 'code',
 		api: 'foreign_currency_code',
+		// Removed together with the foreign amount: see Foreign Amount.
+		clear: false,
 	},
 ];
 
@@ -209,10 +219,13 @@ const detailFields: Field[] = [
 			type: 'string',
 			default: '',
 			placeholder: 'e.g. 13.75',
-			description: 'The amount in the foreign currency',
+			description:
+				'The amount in the foreign currency. On an update, leave it empty to remove the foreign amount and its currency.',
 		},
 		kind: 'amount',
 		api: 'foreign_amount',
+		// Firefly III ignores `null` here. Zero removes the foreign amount and its currency.
+		clear: '0',
 	},
 	{
 		property: {
@@ -332,11 +345,21 @@ const optionalFields: Field[] = [
 /** Additional Fields of a new split. */
 export const createExtraFields: Field[] = [...optionalFields, piggyBankField];
 
+/** The type as Update Fields offers it. */
+const updateTypeField: Field = {
+	...typeField,
+	property: {
+		...typeField.property,
+		description:
+			'The new type of the transaction. Firefly III changes it only when the source and the destination fit the new type, so set the accounts that change in the same update.',
+	},
+};
+
 /**
  * Update Fields of an existing split. Firefly III does not take a piggy bank on
  * update, so that field is not offered.
  */
-export const updateFields: Field[] = [typeField, ...mainFields, ...optionalFields];
+export const updateFields: Field[] = [updateTypeField, ...mainFields, ...optionalFields];
 
 /** Every field a new split can have, for reading one entry of the splits list. */
 export const createFields: Field[] = [...mainFields, ...createExtraFields];

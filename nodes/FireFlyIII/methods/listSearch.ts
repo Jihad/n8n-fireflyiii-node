@@ -67,7 +67,10 @@ function withDetail(name: unknown, detail: unknown): string {
  * of its own on create. An expression is not a type that can be read here.
  */
 function transactionType(context: ILoadOptionsFunctions): string | undefined {
-	for (const path of ['&type', 'type']) {
+	// Only Create has a Type of its own. On another operation a value of that
+	// name is a leftover.
+	const ownType = context.getCurrentNodeParameter('operation') === 'create' ? ['type'] : [];
+	for (const path of ['&type', ...ownType]) {
 		const value: unknown = context.getCurrentNodeParameter(path);
 		if (typeof value === 'string' && value !== '' && !value.startsWith('=')) return value;
 	}

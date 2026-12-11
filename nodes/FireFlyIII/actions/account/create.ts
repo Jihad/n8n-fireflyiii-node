@@ -14,6 +14,7 @@ import { apiRequest } from '../../transport';
 import {
 	ADDITIONAL_FIELDS,
 	accountRoleField,
+	checkLocation,
 	createInterestPeriodField,
 	creditCardTypeField,
 	interestField,
@@ -39,9 +40,9 @@ function ownParameter(field: Field, required: boolean, when: Record<string, stri
 	return { ...field, property };
 }
 
-const asset = { type: ['asset'] };
-const creditCard = { type: ['asset'], accountRole: ['ccAsset'] };
-const liability = { type: ['liability'] };
+const asset = { accountType: ['asset'] };
+const creditCard = { accountType: ['asset'], accountRole: ['ccAsset'] };
+const liability = { accountType: ['liability'] };
 
 const name = ownParameter(nameField, true);
 const type = ownParameter(typeField, true);
@@ -112,8 +113,11 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 		Object.assign(
 			body,
 			readRequired([liabilityType, liabilityDirection], ' when Type is Liability'),
-			read([interest, interestPeriod]),
+			read([interest]),
 		);
+		// The period has a default, so n8n always hands one over. It says nothing
+		// about an account that has no interest.
+		if (body.interest !== undefined) Object.assign(body, read([interestPeriod]));
 	}
 	Object.assign(
 		body,
@@ -125,6 +129,8 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 			{ clearEmpty: false },
 		),
 	);
+
+	checkLocation(this, body, itemIndex);
 
 	const options = readCollection(this, 'options', itemIndex);
 	const reply = await apiRequest(this, {

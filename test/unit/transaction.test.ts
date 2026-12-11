@@ -428,6 +428,7 @@ describe('Transaction: Update', () => {
 		expect(json[0]).toMatchObject({ id: '7' });
 	});
 
+	// What each emptied field does was checked on Firefly III 6.4.0 and 6.7.17.
 	it('clears a field that was added and left empty', async () => {
 		const { options } = await run(
 			{
@@ -437,8 +438,11 @@ describe('Transaction: Update', () => {
 					notes: '',
 					tags: '',
 					category: picked('', 'list'),
+					budget: picked('', 'name'),
 					bookDate: '',
-					foreignAmount: '',
+					externalId: null,
+					sepaCountry: ' ',
+					destination: picked('', 'list'),
 					reconciled: false,
 				},
 			},
@@ -451,10 +455,83 @@ describe('Transaction: Update', () => {
 					notes: null,
 					tags: [],
 					category_id: null,
+					budget_id: null,
 					book_date: null,
-					foreign_amount: null,
+					external_id: null,
+					sepa_country: null,
+					destination_id: null,
 					reconciled: false,
 				},
+			],
+		});
+	});
+
+	it('removes a foreign amount with zero, because Firefly III ignores null there', async () => {
+		const { options } = await run(
+			{ ...update, inputMode: 'single', updateFields: { foreignAmount: '' } },
+			current,
+		);
+		expect(options.body).toEqual({
+			transactions: [{ transaction_journal_id: '10', foreign_amount: '0' }],
+		});
+	});
+
+	it.each([
+		['date', 'Date'],
+		['amount', 'Amount'],
+		['description', 'Description'],
+		['currency', 'Currency'],
+		['foreignCurrency', 'Foreign Currency'],
+	])('refuses an empty %s, which Firefly III cannot clear', async (name, label) => {
+		const empty = name.toLowerCase().includes('currency') ? picked('', 'list') : '';
+		const { message, requests } = await failure({
+			...update,
+			inputMode: 'single',
+			updateFields: { notes: 'x', [name]: empty },
+		});
+		expect(message).toBe(`${label} cannot be empty`);
+		expect(requests).toHaveLength(0);
+	});
+
+	it('does not send an Order that an expression left empty', async () => {
+		const { options } = await run(
+			{ ...update, inputMode: 'single', updateFields: { notes: 'x', order: '' } },
+			current,
+		);
+		expect(options.body).toEqual({
+			transactions: [{ transaction_journal_id: '10', notes: 'x' }],
+		});
+	});
+
+	it('wants the foreign amount with a foreign currency, which alone is ignored', async () => {
+		const alone = await failure({
+			...update,
+			inputMode: 'single',
+			updateFields: { foreignCurrency: picked('USD', 'code') },
+		});
+		expect(alone.message).toBe('Foreign Currency needs Foreign Amount');
+		expect(alone.requests).toHaveLength(0);
+
+		const inSplit = await failure({
+			...update,
+			inputMode: 'splits',
+			updateSplits: {
+				split: [{ splitId: '10', fields: { foreignCurrency: picked('USD', 'code') } }],
+			},
+		});
+		expect(inSplit.message).toBe('Foreign Currency needs Foreign Amount in split 1');
+
+		const { options } = await run(
+			{
+				...update,
+				inputMode: 'single',
+				updateFields: { foreignCurrency: picked('USD', 'code'), foreignAmount: 7 },
+			},
+			current,
+		);
+		expect(options.body).toEqual({
+			transactions: [
+				{ transaction_journal_id: '10', foreign_currency_code: 'USD', foreign_amount: '7' },
 			],
 		});
 	});
@@ -506,7 +583,7 @@ describe('Transaction: Update', () => {
 	it('stops before any request when nothing was added', async () => {
 		for (const parameters of [
 			{ inputMode: 'single', updateFields: {} },
-			{ inputMode: 'splits', splits: {}, groupTitle: '' },
+			{ inputMode: 'splits', updateSplits: {}, groupTitle: '' },
 			{ inputMode: 'json', splitsJson: '[]' },
 		]) {
 			const { message, requests } = await failure({ ...update, ...parameters });
@@ -531,23 +608,36 @@ describe('Transaction: Update', () => {
 		expect(requests.map((request) => request.options.method)).toEqual(['GET']);
 	});
 
-	it('sends listed splits with their IDs, and a split without an ID as a new one', async () => {
+	const shopping = (): FakeReply => ({
+		body: {
+			data: record('7', [split(), split({ transaction_journal_id: '11' })], 'Shopping'),
+		},
+	});
+
+	it('sends listed splits with their IDs, without a lookup when nothing is missing', async () => {
 		const { requests } = await run({
 			...update,
 			inputMode: 'splits',
 			groupTitle: 'Shopping',
-			splits: {
+			updateSplits: {
 				split: [
 					{ splitId: '10', fields: { amount: '8' } },
 					{ splitId: 11, fields: {} },
 					{
 						splitId: '',
-						fields: { date: '2026-01-31', amount: '2', description: 'Bag', notes: '' },
+						fields: {
+							type: 'withdrawal',
+							date: '2026-01-31',
+							amount: '2',
+							description: 'Bag',
+							source: picked(1),
+							notes: '',
+						},
 					},
 				],
 			},
 		});
-		// No lookup in this mode: the user lists the splits.
+		// The user gave the group title and the type of the new split, so nothing is looked up.
 		expect(requests).toHaveLength(1);
 		expect(requests[0].options.body).toEqual({
 			group_title: 'Shopping',
@@ -555,9 +645,187 @@ describe('Transaction: Update', () => {
 				{ transaction_journal_id: '10', amount: '8' },
 				{ transaction_journal_id: '11' },
 				// A date without a time is sent as it is.
-				{ date: '2026-01-31', amount: '2', description: 'Bag', notes: null },
+				{
+					type: 'withdrawal',
+					date: '2026-01-31',
+					amount: '2',
+					description: 'Bag',
+					source_id: '1',
+					notes: null,
+				},
 			],
 		});
+	});
+
+	// Firefly III 6.7 answers 422 to two or more splits without a group title,
+	// even when the transaction has one.
+	it('sends back the current group title when several splits come without one', async () => {
+		const { requests } = await run(
+			{
+				...update,
+				inputMode: 'splits',
+				updateSplits: { split: [{ splitId: '10', fields: { amount: '8' } }, { splitId: '11' }] },
+			},
+			shopping,
+		);
+		expect(requests.map((request) => request.options.method)).toEqual(['GET', 'PUT']);
+		expect(requests[1].options.body).toEqual({
+			group_title: 'Shopping',
+			transactions: [
+				{ transaction_journal_id: '10', amount: '8' },
+				{ transaction_journal_id: '11' },
+			],
+		});
+
+		const json = await run(
+			{
+				...update,
+				inputMode: 'json',
+				splitsJson: [{ transaction_journal_id: '10' }, { transaction_journal_id: '11' }],
+			},
+			shopping,
+		);
+		expect((json.requests[1].options.body as IDataObject).group_title).toBe('Shopping');
+	});
+
+	it('asks for a group title when the transaction has none and gets a second split', async () => {
+		const { message, requests } = await failure(
+			{
+				...update,
+				inputMode: 'splits',
+				updateSplits: {
+					split: [
+						{ splitId: '10' },
+						{ fields: { date: '2026-01-31', amount: '2', description: 'Bag' } },
+					],
+				},
+			},
+			current,
+		);
+		expect(message).toBe('Group Title is required when a transaction has two or more splits');
+		// Only the lookup was sent.
+		expect(requests.map((request) => request.options.method)).toEqual(['GET']);
+	});
+
+	// Firefly III answers 422 to a new split without a type ("All splits must be of the same type").
+	it('gives a new split the type of the transaction unless one is set', async () => {
+		const opening = (): FakeReply => ({
+			body: { data: record('7', [split({ type: 'opening balance' })], 'Start') },
+		});
+		const added = {
+			fields: { date: '2026-01-31', amount: '2', description: 'Bag', source: picked(1) },
+		};
+		const { requests } = await run(
+			{
+				...update,
+				inputMode: 'splits',
+				groupTitle: 'Shopping',
+				updateSplits: { split: [{ splitId: '10' }, added] },
+			},
+			shopping,
+		);
+		expect(requests.map((request) => request.options.method)).toEqual(['GET', 'PUT']);
+		expect((requests[1].options.body as IDataObject).transactions).toEqual([
+			{ transaction_journal_id: '10' },
+			{
+				date: '2026-01-31',
+				amount: '2',
+				description: 'Bag',
+				source_id: '1',
+				type: 'withdrawal',
+			},
+		]);
+
+		// The type comes back as "opening balance" and is sent as "opening-balance".
+		const spelled = await run(
+			{
+				...update,
+				inputMode: 'splits',
+				groupTitle: 'Start',
+				updateSplits: { split: [{ splitId: '10' }, added] },
+			},
+			opening,
+		);
+		const sent = (spelled.requests[1].options.body as IDataObject).transactions as IDataObject[];
+		expect(sent[1].type).toBe('opening-balance');
+	});
+
+	it('needs a date, an amount and a description for a new split', async () => {
+		for (const [fields, label] of [
+			[{}, 'Date'],
+			[{ date: '2026-01-31' }, 'Amount'],
+			[{ date: '2026-01-31', amount: '2', description: '' }, 'Description'],
+		] as Array<[IDataObject, string]>) {
+			const { message, requests } = await failure({
+				...update,
+				inputMode: 'splits',
+				groupTitle: 'Shopping',
+				updateSplits: { split: [{ splitId: '10' }, { fields }] },
+			});
+			const expected =
+				label === 'Description'
+					? 'Description cannot be empty'
+					: `${label} is required in split 2, which is a new split because it has no Split ID`;
+			expect(message).toBe(expected);
+			expect(requests).toHaveLength(0);
+		}
+	});
+
+	// Firefly III answers 200 to such a split and leaves it out (6.4.0 and 6.7.17).
+	it('needs the accounts a new split cannot do without', async () => {
+		const added = { date: '2026-01-31', amount: '2', description: 'Bag' };
+		const cases: Array<[IDataObject, string]> = [
+			[{ type: 'withdrawal' }, 'Source Account is required in split 2, which is a new withdrawal'],
+			[
+				{ type: 'withdrawal', destination: picked('Market', 'name') },
+				'Source Account is required in split 2, which is a new withdrawal',
+			],
+			[
+				{ type: 'deposit', source: picked('Employer', 'name') },
+				'Destination Account is required in split 2, which is a new deposit',
+			],
+			[
+				{ type: 'transfer', source: picked(1) },
+				'Destination Account is required in split 2, which is a new transfer',
+			],
+		];
+		for (const [accounts, expected] of cases) {
+			const { message, requests } = await failure({
+				...update,
+				inputMode: 'splits',
+				groupTitle: 'Shopping',
+				updateSplits: { split: [{ splitId: '10' }, { fields: { ...added, ...accounts } }] },
+			});
+			expect(message).toBe(expected);
+			expect(requests).toHaveLength(0);
+		}
+
+		// The type the transaction has counts too. Only the lookup was sent.
+		const looked = await failure(
+			{
+				...update,
+				inputMode: 'splits',
+				groupTitle: 'Shopping',
+				updateSplits: { split: [{ splitId: '10' }, { fields: added }] },
+			},
+			shopping,
+		);
+		expect(looked.message).toBe('Source Account is required in split 2, which is a new withdrawal');
+		expect(looked.requests.map((request) => request.options.method)).toEqual(['GET']);
+
+		// A withdrawal with a source alone is complete: Firefly III pays it to the cash account.
+		const { options } = await run({
+			...update,
+			inputMode: 'splits',
+			groupTitle: 'Shopping',
+			updateSplits: {
+				split: [
+					{ splitId: '10' },
+					{ fields: { ...added, type: 'withdrawal', source: picked('Checking', 'name') } },
+				],
+			},
+		});
+		expect((options.body as IDataObject).transactions).toHaveLength(2);
 	});
 
 	it('can change only the group title', async () => {
@@ -565,7 +833,7 @@ describe('Transaction: Update', () => {
 			...update,
 			inputMode: 'splits',
 			groupTitle: 'New title',
-			splits: {},
+			updateSplits: {},
 		});
 		expect(options.body).toEqual({ group_title: 'New title' });
 	});
@@ -609,7 +877,7 @@ describe('Transaction: Update', () => {
 		const split = await failure({
 			...update,
 			inputMode: 'splits',
-			splits: { split: [{ splitId: 'abc', fields: {} }] },
+			updateSplits: { split: [{ splitId: 'abc', fields: {} }] },
 		});
 		expect(split.message).toBe('Split ID must be a whole number, but got "abc"');
 	});
@@ -752,32 +1020,37 @@ describe('Transaction: Get Many', () => {
 
 	it('uses the endpoint of the record it filters by', async () => {
 		const cases: Array<[IDataObject, string]> = [
-			[{ filterBy: 'account', accountId: picked(1, 'list') }, '/accounts/1/transactions'],
-			[{ filterBy: 'bill', billId: picked(2) }, '/bills/2/transactions'],
-			[{ filterBy: 'budget', budgetId: picked(3) }, '/budgets/3/transactions'],
+			// Newer servers read `types` on these two, and return every type without it.
+			[
+				{ filterBy: 'account', accountId: picked(1, 'list') },
+				'/accounts/1/transactions?types=default&',
+			],
+			[{ filterBy: 'bill', billId: picked(2) }, '/bills/2/transactions?types=default&'],
+			[{ filterBy: 'budget', budgetId: picked(3) }, '/budgets/3/transactions?'],
 			[
 				{ filterBy: 'budgetLimit', budgetId: picked(3), budgetLimitId: 9 },
-				'/budgets/3/limits/9/transactions',
+				'/budgets/3/limits/9/transactions?',
 			],
-			[{ filterBy: 'category', categoryId: picked(4) }, '/categories/4/transactions'],
-			[{ filterBy: 'recurrence', recurrenceId: picked(5) }, '/recurrences/5/transactions'],
-			[{ filterBy: 'tag', tag: picked('groceries', 'list') }, '/tags/groceries/transactions'],
-			[{ filterBy: 'withoutBudget' }, '/budgets/transactions-without-budget'],
+			[{ filterBy: 'category', categoryId: picked(4) }, '/categories/4/transactions?'],
+			[{ filterBy: 'recurrence', recurrenceId: picked(5) }, '/recurrences/5/transactions?'],
+			[{ filterBy: 'tag', tag: picked('groceries', 'list') }, '/tags/groceries/transactions?'],
+			[{ filterBy: 'withoutBudget' }, '/budgets/transactions-without-budget?'],
 		];
 		for (const [parameters, path] of cases) {
 			const { options } = await run({ operation: 'getAll', ...parameters }, list);
-			expect(options.url).toBe(`${BASE}${path}?limit=50&page=1`);
+			expect(options.url).toBe(`${BASE}${path}limit=50&page=1`);
 		}
 	});
 
 	it('encodes a tag name, and accepts a tag ID', async () => {
 		const named = await run(
-			{ operation: 'getAll', filterBy: 'tag', tag: picked('#vacation 2026/a', 'nameOrId') },
+			{ operation: 'getAll', filterBy: 'tag', tag: picked('#vacation 2026?', 'nameOrId') },
 			list,
 		);
 		expect(named.options.url).toBe(
-			`${BASE}/tags/%23vacation%202026%2Fa/transactions?limit=50&page=1`,
+			`${BASE}/tags/%23vacation%202026%3F/transactions?limit=50&page=1`,
 		);
+		expect(named.requests).toHaveLength(1);
 
 		const byId = await run(
 			{ operation: 'getAll', filterBy: 'tag', tag: picked(12, 'nameOrId') },
@@ -794,20 +1067,105 @@ describe('Transaction: Get Many', () => {
 		expect(requests).toHaveLength(0);
 	});
 
+	// Firefly III answers 404 to a tag name with a slash, encoded or not (6.4.0 and 6.7.17).
+	it('looks up the ID of a tag whose name has a slash', async () => {
+		const tags = [
+			{ id: '2', name: 'trips/2026/b', tag: 'trips/2026/b' },
+			{ id: 3, name: 'trips/2026', tag: 'trips/2026' },
+		];
+		const reply = (request: SentRequest): FakeReply =>
+			urlOf(request).includes('/autocomplete/') ? { body: tags } : list();
+
+		const found = await run(
+			{ operation: 'getAll', filterBy: 'tag', tag: picked('trips/2026', 'list') },
+			reply,
+		);
+		expect(found.requests.map(urlOf)).toEqual([
+			`${BASE}/autocomplete/tags?query=trips%2F2026&limit=50`,
+			`${BASE}/tags/3/transactions?limit=50&page=1`,
+		]);
+
+		const missing = await failure(
+			{ operation: 'getAll', filterBy: 'tag', tag: picked('trips/2027', 'nameOrId') },
+			reply,
+		);
+		expect(missing.message).toBe('There is no tag named "trips/2027"');
+		expect(missing.requests).toHaveLength(1);
+	});
+
 	it('sends the type and the dates as the list endpoint wants them', async () => {
 		const today = DateTime.fromISO('2026-01-31T00:00:00', { zone: 'UTC' });
 		const { options } = await run(
 			{
 				operation: 'getAll',
-				filterBy: 'account',
-				accountId: picked(1),
+				filterBy: 'budget',
+				budgetId: picked(3),
 				filters: { type: 'opening_balance', startDate: '2026-01-01T00:00:00', endDate: today },
 			},
 			list,
 		);
 		expect(options.url).toBe(
-			`${BASE}/accounts/1/transactions?type=opening_balance&start=2026-01-01&end=2026-01-31&limit=50&page=1`,
+			`${BASE}/budgets/3/transactions?type=opening_balance&start=2026-01-01&end=2026-01-31&limit=50&page=1`,
 		);
+	});
+
+	// On 6.7.17 the lists of an account and of a bill read `types`, and answer
+	// 422 to a range with one end or with the same day at both ends.
+	it.each([
+		['account', { accountId: picked(1) }, '/accounts/1'],
+		['bill', { billId: picked(2) }, '/bills/2'],
+	])('sends what newer servers want for the list of a %s', async (filterBy, record, path) => {
+		const sent = async (filters: IDataObject) => {
+			const { options } = await run({ operation: 'getAll', filterBy, ...record, filters }, list);
+			const query = new URL(options.url).searchParams;
+			query.delete('limit');
+			query.delete('page');
+			expect(options.url.startsWith(`${BASE}${path}/transactions?`)).toBe(true);
+			return Object.fromEntries(query);
+		};
+		expect(await sent({})).toEqual({ types: 'default' });
+		expect(await sent({ type: 'opening_balance' })).toEqual({
+			type: 'opening_balance',
+			types: 'opening_balance',
+		});
+		expect(await sent({ startDate: '2026-01-01', endDate: '2026-01-31' })).toEqual({
+			types: 'default',
+			start: '2026-01-01',
+			end: '2026-01-31',
+		});
+		expect(await sent({ startDate: '2026-01-01' })).toEqual({
+			types: 'default',
+			start: '2026-01-01',
+			end: '2038-01-16',
+		});
+		expect(await sent({ endDate: '2026-01-31' })).toEqual({
+			types: 'default',
+			start: '1970-01-03',
+			end: '2026-01-31',
+		});
+		expect(await sent({ startDate: '2026-01-31', endDate: '2026-01-31T18:00:00' })).toEqual({
+			types: 'default',
+			start: '2026-01-31',
+			end: '2026-01-31 23:59:59',
+		});
+	});
+
+	// 6.4.0 returns every transaction for a recurrence that has created none.
+	it('keeps only the transactions the recurrence created', async () => {
+		const from = (id: string, recurrence: string | number | null) =>
+			record(id, [split({ recurrence_id: recurrence })]);
+		const { json } = await run(
+			{ operation: 'getAll', filterBy: 'recurrence', recurrenceId: picked(5) },
+			() => page([from('1', null), from('2', '5'), from('3', 5), from('4', '6')]),
+		);
+		expect(json.map((item) => item.id)).toEqual(['2', '3']);
+
+		// A server that does not name the recurrence is taken at its word.
+		const unnamed = await run(
+			{ operation: 'getAll', filterBy: 'recurrence', recurrenceId: picked(5) },
+			list,
+		);
+		expect(unnamed.json.map((item) => item.id)).toEqual(['7', '8']);
 	});
 
 	it('refuses a type the list endpoint would silently ignore', async () => {
@@ -845,6 +1203,15 @@ describe('Transaction: Get Many', () => {
 			budgetLimitId: '',
 		});
 		expect(message).toBe('Budget Limit ID is required');
+
+		const path = await failure({
+			operation: 'getAll',
+			filterBy: 'budgetLimit',
+			budgetId: picked(3),
+			budgetLimitId: '9/../../accounts',
+		});
+		expect(path.message).toBe('Budget Limit ID must be a whole number, but got "9/../../accounts"');
+		expect(path.requests).toHaveLength(0);
 	});
 
 	it('reads every page when Return All is on, and stops at the limit otherwise', async () => {

@@ -8,7 +8,10 @@ import { readSplitId, splitIdProperty } from './splits';
 const show = { resource: ['transaction'], operation: ['deleteSplit'] };
 
 export const description: INodeProperties[] = [
-	splitIdProperty(show),
+	splitIdProperty(
+		show,
+		'The ID of the split to delete. Firefly III returns it as transaction_journal_id. Deleting the only split of a transaction deletes the transaction.',
+	),
 	{
 		displayName: 'Options',
 		name: 'options',

@@ -28,7 +28,8 @@ export const description: INodeProperties[] = [
 			},
 			{
 				displayName: 'Type',
-				name: 'type',
+				// Not `type`: the filters of a transaction list have one with other values.
+				name: 'typeFilter',
 				type: 'options',
 				options: TYPE_FILTER_OPTIONS,
 				default: 'all',
@@ -58,7 +59,7 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 			query: {
 				// Checked here so that the error names the field: Firefly III answers 422
 				// to an unknown type.
-				type: asOption(this, filters.type, itemIndex, 'Type', valuesOf(TYPE_FILTER_OPTIONS)),
+				type: asOption(this, filters.typeFilter, itemIndex, 'Type', valuesOf(TYPE_FILTER_OPTIONS)),
 				date: asDate(this, filters.balanceDate, itemIndex, 'Balance Date'),
 			},
 			itemIndex,

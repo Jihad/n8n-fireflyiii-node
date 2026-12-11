@@ -322,33 +322,74 @@ describe('Transaction: Update inside n8n', () => {
 		expect(server.requests.map((request) => request.method)).toEqual(['GET']);
 	});
 
-	it('reads the list of splits, with a picker inside each', async () => {
-		server.setHandler(one);
+	it('reads the list of splits, with a picker inside each, and fills in what the server wants again', async () => {
+		server.setHandler(() => ({
+			body: { data: record('7', [split(), split({ transaction_journal_id: '11' })], 'Shopping') },
+		}));
 		const run = await runNode({
 			...setup({
 				operation: 'update',
 				transactionId: picked('={{ $json.id }}'),
 				inputMode: 'splits',
-				splits: {
+				updateSplits: {
 					split: [
 						{ splitId: '={{ $json.first }}', fields: { category: picked('Food', 'name') } },
 						{ splitId: '11' },
-						{ fields: { date: '2026-01-31', amount: 2, description: 'Bag' } },
+						{
+							fields: {
+								date: '2026-01-31',
+								amount: 2,
+								description: 'Bag',
+								source: picked('={{ $json.account }}'),
+							},
+						},
 					],
 				},
 			}),
-			items: [{ id: 7, first: 10 }],
+			items: [{ id: 7, first: 10, account: 1 }],
 		});
 		expect(run.error).toBeUndefined();
-		expect(server.requests).toHaveLength(1);
-		expect(server.requests[0]).toMatchObject({ method: 'PUT', path: '/api/v1/transactions/7' });
-		expect(bodyOf(0)).toEqual({
+		// The group title and the type of the new split are looked up, then sent.
+		expect(server.requests.map((request) => `${request.method} ${request.path}`)).toEqual([
+			'GET /api/v1/transactions/7',
+			'PUT /api/v1/transactions/7',
+		]);
+		expect(bodyOf(1)).toEqual({
+			group_title: 'Shopping',
 			transactions: [
 				{ transaction_journal_id: '10', category_name: 'Food' },
 				{ transaction_journal_id: '11' },
-				{ date: '2026-01-31', amount: '2', description: 'Bag' },
+				{
+					date: '2026-01-31',
+					amount: '2',
+					description: 'Bag',
+					source_id: '1',
+					type: 'withdrawal',
+				},
 			],
 		});
+	});
+
+	it('stops before any request when a new split lacks the account its type needs', async () => {
+		server.setHandler(one);
+		const run = await runNode(
+			setup({
+				operation: 'update',
+				transactionId: picked('7'),
+				inputMode: 'splits',
+				groupTitle: 'Shopping',
+				updateSplits: {
+					split: [
+						{ splitId: '10' },
+						{ fields: { type: 'deposit', date: '2026-01-31', amount: 2, description: 'Refund' } },
+					],
+				},
+			}),
+		);
+		expect(run.error?.message).toBe(
+			'Destination Account is required in split 2, which is a new deposit',
+		);
+		expect(server.requests).toHaveLength(0);
 	});
 });
 
@@ -382,6 +423,28 @@ describe('Transaction: reading inside n8n', () => {
 		expect(limit.error).toBeUndefined();
 		expect(server.requests[1].path).toBe('/api/v1/budgets/3/limits/9/transactions');
 		expect(server.requests[1].query).toBe('type=withdrawal&limit=100&page=1');
+	});
+
+	it('Get Many of an account sends a full date range and the type both ways', async () => {
+		server.setHandler(() => page([record('7', [split()])]));
+		const run = await runNode({
+			...setup({
+				operation: 'getAll',
+				filterBy: 'account',
+				accountId: picked('1'),
+				filters: { startDate: '={{ $today }}', endDate: '={{ $now }}' },
+			}),
+			timezone: 'UTC',
+		});
+		expect(run.error).toBeUndefined();
+		expect(server.requests[0].path).toBe('/api/v1/accounts/1/transactions');
+		const query = new URLSearchParams(server.requests[0].query);
+		const start = query.get('start') ?? '';
+		expect(start).toMatch(/^\d{4}-\d\d-\d\d$/);
+		// One day: the end is its last second, or newer servers answer 422.
+		expect(query.get('end')).toBe(`${start} 23:59:59`);
+		expect(query.get('types')).toBe('default');
+		expect(query.has('type')).toBe(false);
 	});
 
 	it('Get Many by tag encodes the name', async () => {
@@ -506,9 +569,11 @@ describe('Transaction: account pickers inside n8n', () => {
 				...setup({
 					operation: 'update',
 					inputMode: 'splits',
-					splits: { split: [{ fields: { type: 'withdrawal' } }, { fields: { type: 'deposit' } }] },
+					updateSplits: {
+						split: [{ fields: { type: 'withdrawal' } }, { fields: { type: 'deposit' } }],
+					},
 				}),
-				pickerPath: 'parameters.splits.split[1].fields.destination',
+				pickerPath: 'parameters.updateSplits.split[1].fields.destination',
 			},
 			'searchDestinationAccounts',
 			'',
@@ -517,7 +582,8 @@ describe('Transaction: account pickers inside n8n', () => {
 
 		await searchList(
 			{
-				...setup({ operation: 'update', updateFields: { description: 'x' } }),
+				// The Type of Create, still held by a node that was switched to Update.
+				...setup({ operation: 'update', type: 'deposit', updateFields: { description: 'x' } }),
 				pickerPath: 'parameters.updateFields.source',
 			},
 			'searchSourceAccounts',

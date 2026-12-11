@@ -151,7 +151,7 @@ function readFormSplits(
 					...readCollection(context, 'additionalFields', itemIndex),
 				},
 			]
-		: readSplitEntries(context, itemIndex, 'additionalFields');
+		: readSplitEntries(context, itemIndex, 'splits', 'additionalFields');
 
 	return entries.map((values, index) => {
 		const split = fieldsToBody(context, values, createFields, itemIndex, { clearEmpty: false });

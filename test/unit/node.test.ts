@@ -1,4 +1,5 @@
-import type { INodeProperties, INodePropertyOptions } from 'n8n-workflow';
+import { NodeHelpers } from 'n8n-workflow';
+import type { INode, INodeParameters, INodeProperties, INodePropertyOptions } from 'n8n-workflow';
 import { describe, expect, it } from 'vitest';
 
 import { resources } from '../../nodes/FireFlyIII/actions/router';
@@ -108,6 +109,101 @@ describe('node description', () => {
 			const values = optionsOf(property).map((option) => option.value);
 			expect(values).toContain(property.default);
 		}
+	});
+
+	it('tells two parameters of one name apart by a parameter that takes no expression', () => {
+		// n8n picks the one that is shown. It cannot tell when the parameter that
+		// decides is an expression, which is evaluated only when the node runs.
+		const fixed = description.properties
+			.filter((property) => property.noDataExpression === true)
+			.map((property) => property.name);
+		const showOf = (property: INodeProperties) => property.displayOptions?.show ?? {};
+		const toldApart = (a: INodeProperties, b: INodeProperties) =>
+			fixed.some((name) => {
+				const [first, second] = [showOf(a)[name], showOf(b)[name]];
+				if (first === undefined || second === undefined) return false;
+				return !first.some((value) => second.includes(value));
+			});
+
+		const byName = new Map<string, INodeProperties[]>();
+		for (const property of description.properties) {
+			byName.set(property.name, [...(byName.get(property.name) ?? []), property]);
+		}
+		for (const [name, sameName] of byName) {
+			sameName.forEach((property, index) => {
+				for (const other of sameName.slice(index + 1)) {
+					expect(toldApart(property, other), name).toBe(true);
+				}
+			});
+		}
+	});
+
+	it('offers the same values wherever a list of options has the same name', () => {
+		// n8n keeps the value of a parameter when the resource or the operation
+		// changes to one that has a parameter of the same name in the same place.
+		// With another list of values there, the value kept would not be among them.
+		const lists = new Map<string, string>();
+		const visit = (properties: INodeProperties[], parents: string[]) => {
+			for (const property of properties) {
+				const path = [...parents, property.name];
+				if (property.type === 'options' || property.type === 'multiOptions') {
+					const values = optionsOf(property)
+						.map((option) => String(option.value))
+						.sort()
+						.join(', ');
+					const key = path.join('.');
+					expect(lists.get(key) ?? values, key).toBe(values);
+					lists.set(key, values);
+					continue;
+				}
+				for (const option of property.options ?? []) {
+					if ('values' in option) visit(option.values, [...path, option.name]);
+					else if ('type' in option) visit([option], path);
+				}
+			}
+		};
+		// The operation is the exception n8n itself makes: every resource has its own.
+		visit(
+			description.properties.filter((property) => property.name !== 'operation'),
+			[],
+		);
+		expect(lists.size).toBeGreaterThan(5);
+	});
+
+	it('accepts an optional picker that was added and left empty', () => {
+		// n8n checks the pattern of By ID on an empty value too.
+		const issuesOf = (parameters: INodeParameters) => {
+			const stub = { typeVersion: 2 };
+			const filled = NodeHelpers.getNodeParameters(
+				description.properties,
+				parameters,
+				true,
+				false,
+				stub,
+				description,
+			);
+			const workflowNode: INode = {
+				id: '1',
+				name: 'Firefly III',
+				type: 'n8n-nodes-fireflyiii.fireflyiii',
+				typeVersion: 2,
+				position: [0, 0],
+				parameters: filled ?? {},
+			};
+			return NodeHelpers.getNodeParametersIssues(description.properties, workflowNode, description);
+		};
+		const empty = { __rl: true, mode: 'id', value: '' };
+		const update = {
+			resource: 'transaction',
+			operation: 'update',
+			transactionId: { __rl: true, mode: 'id', value: '7' },
+			inputMode: 'single',
+		};
+		expect(issuesOf({ ...update, updateFields: { bill: empty, budget: empty } })).toBeNull();
+		// A required picker left empty is still reported.
+		expect(issuesOf({ ...update, transactionId: empty })?.parameters).toHaveProperty(
+			'transactionId',
+		);
 	});
 
 	it('backs every picker with a search method that exists', () => {

@@ -100,7 +100,7 @@ const LIABILITY_TYPES = ['loan', 'debt', 'mortgage'];
 const TYPE_FILTERS = ['all', 'asset', 'cash', 'expense', 'liabilities', 'revenue'];
 const ACCEPTED = {
 	create: {
-		type: ['asset', 'expense', 'revenue', 'cash', 'liabilities', 'liability'],
+		accountType: ['asset', 'expense', 'revenue', 'cash', 'liabilities', 'liability'],
 		accountRole: ROLES,
 		creditCardType: CARD_TYPES,
 		liabilityType: LIABILITY_TYPES,
@@ -112,6 +112,7 @@ const ACCEPTED = {
 		accountRole: ROLES,
 		creditCardType: CARD_TYPES,
 		liabilityType: LIABILITY_TYPES,
+		liabilityDirection: ['credit', 'debit'],
 		interestPeriod: ['daily', 'monthly', 'yearly'],
 	},
 };
@@ -153,7 +154,12 @@ describe('Account: what the form offers', () => {
 	);
 
 	it('offers the values of each list in full', () => {
-		expect(sorted(offered('create', 'type'))).toEqual(['asset', 'expense', 'liability', 'revenue']);
+		expect(sorted(offered('create', 'accountType'))).toEqual([
+			'asset',
+			'expense',
+			'liability',
+			'revenue',
+		]);
 		for (const name of ['accountRole', 'creditCardType', 'liabilityType', 'interestPeriod']) {
 			const key = name as keyof typeof ACCEPTED.update;
 			expect(sorted(offered('create', name)), name).toEqual(sorted(ACCEPTED.create[key]));
@@ -173,8 +179,8 @@ describe('Account: what the form offers', () => {
 	});
 
 	it('offers the same account types to narrow Get Many and Search', () => {
-		expect(offered('getAll', 'type', 'filters')).toEqual(TYPE_FILTERS);
-		expect(offered('search', 'accountType')).toEqual(TYPE_FILTERS);
+		expect(offered('getAll', 'typeFilter', 'filters')).toEqual(TYPE_FILTERS);
+		expect(offered('search', 'typeFilter')).toEqual(TYPE_FILTERS);
 		expect(offered('search', 'searchIn')).toEqual(['all', 'iban', 'id', 'name', 'number']);
 	});
 
@@ -185,25 +191,47 @@ describe('Account: what the form offers', () => {
 			expect([resource, operation]).toEqual([['account'], ['create']]);
 			return { when, required: property?.required === true };
 		};
-		const creditCard = { type: ['asset'], accountRole: ['ccAsset'] };
+		const asset = { accountType: ['asset'] };
+		const liability = { accountType: ['liability'] };
+		const creditCard = { ...asset, accountRole: ['ccAsset'] };
 		expect(shownWhen('name')).toEqual({ when: {}, required: true });
-		expect(shownWhen('type')).toEqual({ when: {}, required: true });
-		expect(shownWhen('accountRole')).toEqual({ when: { type: ['asset'] }, required: true });
+		expect(shownWhen('accountType')).toEqual({ when: {}, required: true });
+		expect(shownWhen('accountRole')).toEqual({ when: asset, required: true });
 		expect(shownWhen('creditCardType')).toEqual({ when: creditCard, required: true });
 		expect(shownWhen('monthlyPaymentDate')).toEqual({ when: creditCard, required: true });
-		expect(shownWhen('liabilityType')).toEqual({ when: { type: ['liability'] }, required: true });
-		expect(shownWhen('liabilityDirection')).toEqual({
-			when: { type: ['liability'] },
-			required: true,
-		});
-		expect(shownWhen('interest')).toEqual({ when: { type: ['liability'] }, required: false });
-		expect(shownWhen('interestPeriod')).toEqual({ when: { type: ['liability'] }, required: false });
+		expect(shownWhen('liabilityType')).toEqual({ when: liability, required: true });
+		expect(shownWhen('liabilityDirection')).toEqual({ when: liability, required: true });
+		expect(shownWhen('interest')).toEqual({ when: liability, required: false });
+		expect(shownWhen('interestPeriod')).toEqual({ when: liability, required: false });
 	});
 
-	it('has no type and no liability direction among the update fields', () => {
+	it('names no parameter after one that holds other values elsewhere in the node', () => {
+		// n8n keeps a value when the resource or the operation changes to one with
+		// a parameter of the same name. `type` is the type of a transaction.
+		for (const operation of ['create', 'getAll', 'search', 'update']) {
+			expect(namesOf(parameters(operation)), operation).not.toContain('type');
+		}
+		expect(namesOf(parameters('getAll', 'filters'))).not.toContain('type');
+		// The type an account is created with and the type a search is narrowed
+		// by come from two lists.
+		expect(namesOf(parameters('search'))).not.toContain('accountType');
+	});
+
+	it('limits the three parts of a location in the editor', () => {
+		const limits = (name: string) =>
+			parameters('create', 'additionalFields').find((property) => property.name === name)
+				?.typeOptions;
+		expect(limits('latitude')).toEqual({ minValue: -90, maxValue: 90 });
+		expect(limits('longitude')).toEqual({ minValue: -180, maxValue: 180 });
+		expect(limits('zoomLevel')).toEqual({ minValue: 0, maxValue: 80 });
+	});
+
+	it('has no type among the update fields, and has the liability direction', () => {
 		const names = namesOf(parameters('update', 'updateFields'));
 		expect(names).not.toContain('type');
-		expect(names).not.toContain('liabilityDirection');
+		expect(names).not.toContain('accountType');
+		// Checked on 6.4.0 and 6.7.17: the server takes it, although the specification does not list it.
+		expect(names).toContain('liabilityDirection');
 	});
 
 	it('offers pagination on Get Many and not on Search', () => {
@@ -213,7 +241,7 @@ describe('Account: what the form offers', () => {
 		expect(namesOf(parameters('search'))).toEqual([
 			'query',
 			'searchIn',
-			'accountType',
+			'typeFilter',
 			'output',
 			'fields',
 			'options',
@@ -253,7 +281,7 @@ describe('Account: Create', () => {
 		const { json, options } = await run({
 			parameters: params('create', {
 				name: 'Checking',
-				type: 'asset',
+				accountType: 'asset',
 				accountRole: 'defaultAsset',
 			}),
 			reply: () => ({ body: { data: checking } }),
@@ -268,7 +296,7 @@ describe('Account: Create', () => {
 		const { options } = await run({
 			parameters: params('create', {
 				name: 'Car loan',
-				type: 'liability',
+				accountType: 'liability',
 				liabilityType: 'loan',
 				liabilityDirection: 'debit',
 				interest: 5.3,
@@ -285,14 +313,16 @@ describe('Account: Create', () => {
 		});
 	});
 
-	it('leaves the interest of a liability out when none is given', async () => {
+	it('leaves the interest and its period out when a liability has none', async () => {
 		const { options } = await run({
 			parameters: params('create', {
 				name: 'Owed by Sam',
-				type: 'liability',
+				accountType: 'liability',
 				liabilityType: 'debt',
 				liabilityDirection: 'credit',
 				interest: '',
+				// What n8n hands over when the field was never touched: its default.
+				interestPeriod: 'monthly',
 			}),
 		});
 		expect(options.body).toEqual({
@@ -314,7 +344,7 @@ describe('Account: Create', () => {
 			timezone: 'America/New_York',
 			parameters: params('create', {
 				name: 'Visa',
-				type: 'asset',
+				accountType: 'asset',
 				accountRole: 'ccAsset',
 				creditCardType: 'monthlyFull',
 				monthlyPaymentDate,
@@ -341,12 +371,12 @@ describe('Account: Create', () => {
 			interestPeriod: 'monthly',
 		};
 		const expense = await run({
-			parameters: params('create', { ...leftovers, name: 'Supermarket', type: 'expense' }),
+			parameters: params('create', { ...leftovers, name: 'Supermarket', accountType: 'expense' }),
 		});
 		expect(expense.options.body).toEqual({ name: 'Supermarket', type: 'expense' });
 
 		const revenue = await run({
-			parameters: params('create', { ...leftovers, name: 'Employer', type: 'revenue' }),
+			parameters: params('create', { ...leftovers, name: 'Employer', accountType: 'revenue' }),
 		});
 		expect(revenue.options.body).toEqual({ name: 'Employer', type: 'revenue' });
 
@@ -354,7 +384,7 @@ describe('Account: Create', () => {
 			parameters: params('create', {
 				...leftovers,
 				name: 'Savings',
-				type: 'asset',
+				accountType: 'asset',
 				accountRole: 'savingAsset',
 			}),
 		});
@@ -390,7 +420,7 @@ describe('Account: Create', () => {
 			timezone: 'Europe/Berlin',
 			parameters: params('create', {
 				name: 'Checking',
-				type: 'asset',
+				accountType: 'asset',
 				accountRole: 'defaultAsset',
 				additionalFields: everyAdditionalField,
 			}),
@@ -420,7 +450,7 @@ describe('Account: Create', () => {
 		const { options } = await run({
 			parameters: params('create', {
 				name: 'Supermarket',
-				type: 'expense',
+				accountType: 'expense',
 				additionalFields: { iban: '', notes: '  ', openingBalance: '', currency: picked('') },
 			}),
 		});
@@ -431,51 +461,56 @@ describe('Account: Create', () => {
 		const { options } = await run({
 			parameters: params('create', {
 				name: 'Mortgage',
-				type: 'liability',
+				accountType: 'liability',
 				liabilityType: 'mortgage',
 				liabilityDirection: 'debit',
+				interest: '4',
 				interestPeriod: period,
 			}),
 		});
-		expect(options.body).toMatchObject({ interest_period: period });
+		expect(options.body).toMatchObject({ interest: '4', interest_period: period });
 	});
 
 	it.each([
-		[{ name: '  ', type: 'asset', accountRole: 'defaultAsset' }, 'Name is required'],
-		[{ name: 'A', type: '' }, 'Type is required'],
+		[{ name: '  ', accountType: 'asset', accountRole: 'defaultAsset' }, 'Name is required'],
+		[{ name: 'A', accountType: '' }, 'Type is required'],
 		[
-			{ name: 'A', type: 'cash' },
+			{ name: 'A', accountType: 'cash' },
 			'Type must be one of asset, expense, liability, revenue, but got "cash"',
 		],
-		[{ name: 'A', type: 'asset', accountRole: '' }, 'Account Role is required when Type is Asset'],
 		[
-			{ name: 'A', type: 'asset', accountRole: 'ccAsset', monthlyPaymentDate: '2026-01-15' },
+			{ name: 'A', accountType: 'asset', accountRole: '' },
+			'Account Role is required when Type is Asset',
+		],
+		[
+			{ name: 'A', accountType: 'asset', accountRole: 'ccAsset', monthlyPaymentDate: '2026-01-15' },
 			'Card Type is required when Account Role is Credit Card',
 		],
 		[
-			{ name: 'A', type: 'asset', accountRole: 'ccAsset', creditCardType: 'monthlyFull' },
+			{ name: 'A', accountType: 'asset', accountRole: 'ccAsset', creditCardType: 'monthlyFull' },
 			'Monthly Payment Date is required when Account Role is Credit Card',
 		],
 		[
-			{ name: 'A', type: 'liability', liabilityDirection: 'debit' },
+			{ name: 'A', accountType: 'liability', liabilityDirection: 'debit' },
 			'Liability Type is required when Type is Liability',
 		],
 		[
-			{ name: 'A', type: 'liability', liabilityType: 'loan' },
+			{ name: 'A', accountType: 'liability', liabilityType: 'loan' },
 			'Liability Direction is required when Type is Liability',
 		],
 		[
 			{
 				name: 'A',
-				type: 'liability',
+				accountType: 'liability',
 				liabilityType: 'loan',
 				liabilityDirection: 'debit',
+				interest: '5',
 				interestPeriod: 'daily',
 			},
 			'Interest Period must be one of half-year, monthly, quarterly, weekly, yearly, but got "daily"',
 		],
 		[
-			{ name: 'A', type: 'expense', additionalFields: { openingBalance: 'a lot' } },
+			{ name: 'A', accountType: 'expense', additionalFields: { openingBalance: 'a lot' } },
 			'Opening Balance must be a number such as 12.50, but got "a lot"',
 		],
 	])('refuses %j before anything is sent', async (given, message) => {
@@ -560,19 +595,19 @@ describe('Account: Get Many', () => {
 		const { options } = await run({
 			timezone: 'Europe/Berlin',
 			parameters: params('getAll', {
-				filters: { type: 'liabilities', balanceDate: '2026-12-31T23:30:00.000Z' },
+				filters: { typeFilter: 'liabilities', balanceDate: '2026-12-31T23:30:00.000Z' },
 			}),
 			reply: () => onePage(),
 		});
 		expect(options.url).toBe(`${API}/accounts?type=liabilities&date=2027-01-01&limit=50&page=1`);
 	});
 
-	it.each(TYPE_FILTERS)('sends the type %s as offered', async (type) => {
+	it.each(TYPE_FILTERS)('sends the type %s as offered', async (typeFilter) => {
 		const { options } = await run({
-			parameters: params('getAll', { filters: { type } }),
+			parameters: params('getAll', { filters: { typeFilter } }),
 			reply: () => onePage(),
 		});
-		expect(options.url).toBe(`${API}/accounts?type=${type}&limit=50&page=1`);
+		expect(options.url).toBe(`${API}/accounts?type=${typeFilter}&limit=50&page=1`);
 	});
 
 	it('stops at the limit', async () => {
@@ -605,7 +640,9 @@ describe('Account: Get Many', () => {
 	});
 
 	it('refuses a type the server does not know', async () => {
-		const message = await refusal({ parameters: params('getAll', { filters: { type: 'loan' } }) });
+		const message = await refusal({
+			parameters: params('getAll', { filters: { typeFilter: 'loan' } }),
+		});
 		expect(message).toBe(
 			'Type must be one of all, asset, cash, expense, liabilities, revenue, but got "loan"',
 		);
@@ -633,7 +670,7 @@ describe('Account: Search', () => {
 		'always sends the field, here %s, and never a limit or a page',
 		async (searchIn) => {
 			const { options } = await run({
-				parameters: params('search', { query: 'NL02', searchIn, accountType: 'asset' }),
+				parameters: params('search', { query: 'NL02', searchIn, typeFilter: 'asset' }),
 				reply: () => ({ body: { data: [] } }),
 			});
 			const sent = query(options.url);
@@ -645,9 +682,9 @@ describe('Account: Search', () => {
 		},
 	);
 
-	it.each(TYPE_FILTERS)('sends the type %s as offered', async (accountType) => {
-		const { options } = await run({ parameters: params('search', { query: 'a', accountType }) });
-		expect(query(options.url).get('type')).toBe(accountType);
+	it.each(TYPE_FILTERS)('sends the type %s as offered', async (typeFilter) => {
+		const { options } = await run({ parameters: params('search', { query: 'a', typeFilter }) });
+		expect(query(options.url).get('type')).toBe(typeFilter);
 	});
 
 	it('sends one request even when the reply claims there are more pages', async () => {
@@ -687,7 +724,7 @@ describe('Account: Search', () => {
 			'Search In must be one of all, iban, id, name, number, but got "bic"',
 		],
 		[
-			{ query: 'a', accountType: 'liability' },
+			{ query: 'a', typeFilter: 'liability' },
 			'Type must be one of all, asset, cash, expense, liabilities, revenue, but got "liability"',
 		],
 	])('refuses %j before anything is sent', async (given, message) => {
@@ -711,26 +748,113 @@ describe('Account: Update', () => {
 		expect(json).toEqual([simplifiedChecking]);
 	});
 
+	// What each emptied field does was checked on Firefly III 6.4.0 and 6.7.17.
 	it('clears a field that was added and left empty', async () => {
 		const { options } = await run({
 			parameters: params('update', {
 				accountId: picked('7'),
 				updateFields: {
+					accountNumber: '',
+					bic: null,
 					iban: '',
 					notes: '  ',
-					openingBalanceDate: '',
+					openingBalance: '',
 					virtualBalance: null,
-					latitude: '',
 				},
 			}),
 		});
 		expect(options.body).toEqual({
+			account_number: null,
+			bic: null,
 			iban: null,
 			notes: null,
-			opening_balance_date: null,
+			opening_balance: null,
 			virtual_balance: null,
-			latitude: null,
 		});
+	});
+
+	it('does not send a number or a switch that an expression left empty', async () => {
+		const { options } = await run({
+			parameters: params('update', {
+				accountId: picked('7'),
+				updateFields: { notes: 'x', order: '', latitude: null, zoomLevel: '', active: '' },
+			}),
+		});
+		expect(options.body).toEqual({ notes: 'x' });
+	});
+
+	it.each([
+		['name', 'Name'],
+		['currency', 'Currency'],
+		['interest', 'Interest'],
+		['monthlyPaymentDate', 'Monthly Payment Date'],
+		['openingBalanceDate', 'Opening Balance Date'],
+	])('refuses an empty %s, which Firefly III cannot clear', async (name, label) => {
+		const empty = name === 'currency' ? picked('') : '';
+		const parameters = params('update', {
+			accountId: picked('7'),
+			updateFields: { notes: 'x', [name]: empty },
+		});
+		expect(await refusal({ parameters })).toBe(`${label} cannot be empty`);
+	});
+
+	it('sends the three parts of a location together or not at all', async () => {
+		for (const part of [{ latitude: 1 }, { latitude: 1, longitude: 2 }, { zoomLevel: 3 }]) {
+			const parameters = params('update', { accountId: picked('7'), updateFields: part });
+			expect(await refusal({ parameters })).toBe(
+				'Latitude, Longitude and Zoom Level must be set together',
+			);
+		}
+		const created = params('create', {
+			name: 'Shop',
+			accountType: 'expense',
+			additionalFields: { longitude: 2 },
+		});
+		expect(await refusal({ parameters: created })).toBe(
+			'Latitude, Longitude and Zoom Level must be set together',
+		);
+	});
+
+	it('sends the direction of a liability with a new opening balance', async () => {
+		// Without it Firefly III answers 500 for a liability (6.4.0 and 6.7.17).
+		const loan = record('7', { name: 'Loan', type: 'liabilities', liability_direction: 'debit' });
+		const { requests } = await run({
+			parameters: params('update', {
+				accountId: picked('7'),
+				updateFields: { openingBalance: '500', openingBalanceDate: '2026-01-01' },
+			}),
+			reply: () => ({ body: { data: loan } }),
+		});
+		expect(requests.map((request) => request.options.method)).toEqual(['GET', 'PUT']);
+		expect(requests[1].options.body).toEqual({
+			opening_balance: '500',
+			opening_balance_date: '2026-01-01',
+			liability_direction: 'debit',
+		});
+
+		// An asset account has no direction, and none is sent.
+		const asset = await run({
+			parameters: params('update', {
+				accountId: picked('7'),
+				updateFields: { openingBalance: '500', openingBalanceDate: '2026-01-01' },
+			}),
+			reply: () => ({ body: { data: checking } }),
+		});
+		expect(asset.requests[1].options.body).toEqual({
+			opening_balance: '500',
+			opening_balance_date: '2026-01-01',
+		});
+
+		// No lookup when the direction is given, or when the opening balance is removed.
+		for (const updateFields of [
+			{ openingBalance: '500', openingBalanceDate: '2026-01-01', liabilityDirection: 'credit' },
+			{ openingBalance: '' },
+		]) {
+			const direct = await run({
+				parameters: params('update', { accountId: picked('7'), updateFields }),
+			});
+			expect(direct.requests.map((request) => request.options.method)).toEqual(['PUT']);
+		}
 	});
 
 	const everyUpdateField = {
@@ -745,6 +869,7 @@ describe('Account: Update', () => {
 		interest: 1.5,
 		interestPeriod: 'daily',
 		latitude: -33.9,
+		liabilityDirection: 'credit',
 		liabilityType: 'mortgage',
 		longitude: 151.2,
 		monthlyPaymentDate: '2026-02-15T00:00:00',
@@ -753,7 +878,7 @@ describe('Account: Update', () => {
 		openingBalance: '10',
 		openingBalanceDate: '2026-02-01',
 		order: '3',
-		virtualBalance: 0,
+		virtualBalance: 250,
 		zoomLevel: 10,
 	};
 
@@ -777,6 +902,7 @@ describe('Account: Update', () => {
 			interest: '1.5',
 			interest_period: 'daily',
 			latitude: -33.9,
+			liability_direction: 'credit',
 			liability_type: 'mortgage',
 			longitude: 151.2,
 			monthly_payment_date: '2026-02-15',
@@ -785,7 +911,7 @@ describe('Account: Update', () => {
 			opening_balance: '10',
 			opening_balance_date: '2026-02-01',
 			order: 3,
-			virtual_balance: '0',
+			virtual_balance: '250',
 			zoom_level: 10,
 		});
 	});
@@ -800,20 +926,20 @@ describe('Account: Update', () => {
 		expect(options.body).toEqual({ interest_period: period });
 	});
 
-	it('does not send a type or a liability direction, which the server does not take', async () => {
+	it('does not send a type, which the server does not take on update', async () => {
 		const { options } = await run({
 			parameters: params('update', {
 				accountId: picked('7'),
-				updateFields: { name: 'Renamed', type: 'expense', liabilityDirection: 'credit' },
+				updateFields: { name: 'Renamed', accountType: 'expense', liabilityDirection: 'credit' },
 			}),
 		});
-		expect(options.body).toEqual({ name: 'Renamed' });
+		expect(options.body).toEqual({ name: 'Renamed', liability_direction: 'credit' });
 	});
 
 	it.each([
 		[{}, 'Add at least one field to Update Fields'],
 		[{ updateFields: {} }, 'Add at least one field to Update Fields'],
-		[{ updateFields: { type: 'expense' } }, 'Add at least one field to Update Fields'],
+		[{ updateFields: { accountType: 'expense' } }, 'Add at least one field to Update Fields'],
 		[
 			{ updateFields: { interestPeriod: 'quarterly' } },
 			'Interest Period must be one of daily, monthly, yearly, but got "quarterly"',
@@ -847,7 +973,7 @@ describe('Account: Delete', () => {
 describe('Account: every operation', () => {
 	const account = { accountId: picked('7') };
 	const minimal: Array<[string, IDataObject]> = [
-		['create', { name: 'Supermarket', type: 'expense' }],
+		['create', { name: 'Supermarket', accountType: 'expense' }],
 		['delete', account],
 		['get', account],
 		['getAll', {}],

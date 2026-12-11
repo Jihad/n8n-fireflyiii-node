@@ -7,7 +7,7 @@ import { readRecordId, recordLocator } from '../../helpers/locators';
 import { simplifyRecord } from '../../helpers/output';
 import { asTraceId, isPlainObject, readCollection } from '../../helpers/params';
 import { apiRequest } from '../../transport';
-import { UPDATE_FIELDS } from './fields';
+import { UPDATE_FIELDS, checkLocation } from './fields';
 
 const show = { resource: ['account'], operation: ['update'] };
 
@@ -24,8 +24,7 @@ export const description: INodeProperties[] = [
 		type: 'collection',
 		placeholder: 'Add field',
 		default: {},
-		description:
-			'Only the fields added here are changed. A field that is added and left empty is cleared.',
+		description: 'Only the fields you add are changed. A field you add and leave empty is cleared.',
 		displayOptions: { show },
 		options: fieldProperties(UPDATE_FIELDS),
 	},
@@ -56,13 +55,33 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 		});
 	}
 
+	checkLocation(this, body, itemIndex);
+
 	const options = readCollection(this, 'options', itemIndex);
+	const traceId = asTraceId(this, options.traceId, itemIndex);
+
+	// Firefly III answers 500 when the opening balance of a liability is set
+	// without its direction, so the node sends back the one the account has.
+	if (typeof body.opening_balance === 'string' && body.liability_direction === undefined) {
+		const current = await apiRequest(this, {
+			method: 'GET',
+			path: ['accounts', id],
+			itemIndex,
+			traceId,
+		});
+		const attributes = isPlainObject(current.data) ? current.data.attributes : undefined;
+		const direction: unknown = isPlainObject(attributes)
+			? attributes.liability_direction
+			: undefined;
+		if (typeof direction === 'string' && direction !== '') body.liability_direction = direction;
+	}
+
 	const reply = await apiRequest(this, {
 		method: 'PUT',
 		path: ['accounts', id],
 		body,
 		itemIndex,
-		traceId: asTraceId(this, options.traceId, itemIndex),
+		traceId,
 	});
 	return [isPlainObject(reply.data) ? simplifyRecord(reply.data) : reply];
 }

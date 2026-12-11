@@ -47,12 +47,20 @@ export interface Field {
 	api: string;
 	/** For a `record` with a By Name mode: the key that takes the name. */
 	apiName?: string;
+	/**
+	 * What an update sends when the user added the field and left it empty.
+	 * Left out: `null`, or `[]` for a list, which is how Firefly III clears most
+	 * fields. `false`: the server cannot clear this field (it answers 422, or
+	 * keeps the old value without saying so), so the node refuses. A string:
+	 * the value that clears it, where `null` does not.
+	 */
+	clear?: false | string;
 }
 
 export interface BodyOptions {
 	/**
 	 * What a field means when the user added it and left it empty. On an update
-	 * that is a request to clear it, so `null` is sent. On a create it is left
+	 * that is a request to clear it: see `Field.clear`. On a create it is left
 	 * out.
 	 */
 	clearEmpty: boolean;
@@ -65,8 +73,13 @@ export function fieldProperties(fields: Field[]): INodeProperties[] {
 		.sort((a, b) => a.displayName.localeCompare(b.displayName));
 }
 
-function fail(context: IExecuteFunctions, itemIndex: number, message: string): NodeOperationError {
-	return new NodeOperationError(context.getNode(), message, { itemIndex });
+function fail(
+	context: IExecuteFunctions,
+	itemIndex: number,
+	message: string,
+	description?: string,
+): NodeOperationError {
+	return new NodeOperationError(context.getNode(), message, { itemIndex, description });
 }
 
 function asText(
@@ -100,6 +113,33 @@ function asNumber(
 	}
 	const kind = whole ? 'a whole number' : 'a number';
 	throw fail(context, itemIndex, `${label} must be ${kind}, but got ${describe(value)}`);
+}
+
+const isListEntry = (entry: unknown) =>
+	typeof entry === 'string' || (typeof entry === 'number' && Number.isFinite(entry));
+
+/**
+ * A list of text values. A value that is not one is an error, not an empty
+ * list: on an update an empty list removes what the record has.
+ */
+function asList(
+	context: IExecuteFunctions,
+	value: unknown,
+	itemIndex: number,
+	label: string,
+): string[] {
+	if (isEmpty(value)) return [];
+	const entries: unknown[] = Array.isArray(value) ? value : [value];
+	const unreadable = entries.findIndex((entry) => !isListEntry(entry));
+	if (unreadable !== -1) {
+		const where = Array.isArray(value) ? ' in the list' : '';
+		throw fail(
+			context,
+			itemIndex,
+			`${label} must be comma-separated text or a list of text values, but got ${describe(entries[unreadable])}${where}`,
+		);
+	}
+	return toList(value);
 }
 
 /** The values an options parameter offers. */
@@ -140,7 +180,7 @@ function convert(
 		case 'code':
 			return single(asLocatorText(context, value, itemIndex, label));
 		case 'list': {
-			const list = toList(value);
+			const list = asList(context, value, itemIndex, label);
 			return list.length === 0 ? undefined : { [field.api]: list };
 		}
 		case 'record': {
@@ -153,8 +193,31 @@ function convert(
 	}
 }
 
-/** Kinds that have no empty state to send: a switch is on or off, an option is one of its values. */
-const NEVER_CLEARED: FieldKind[] = ['boolean', 'option'];
+/**
+ * Kinds that have no empty state to send: a switch is on or off, an option is
+ * one of its values, and a number field always holds a number in the editor.
+ * Left empty by an expression, such a field is not sent.
+ */
+const NEVER_CLEARED: FieldKind[] = ['boolean', 'option', 'integer', 'number'];
+
+/** What an update sends for a field that was added and left empty. `undefined`: nothing. */
+function emptied(
+	context: IExecuteFunctions,
+	field: Field,
+	itemIndex: number,
+): IDataObject[string] | undefined {
+	if (NEVER_CLEARED.includes(field.kind)) return undefined;
+	if (field.clear === false) {
+		throw fail(
+			context,
+			itemIndex,
+			`${field.property.displayName} cannot be empty`,
+			'Firefly III cannot clear this field. Give it a value, or remove it from the fields to leave it as it is.',
+		);
+	}
+	if (field.clear !== undefined) return field.clear;
+	return field.kind === 'list' ? [] : null;
+}
 
 /**
  * Builds the request body from the values the user entered. Only keys that
@@ -176,8 +239,9 @@ export function fieldsToBody(
 		const converted = convert(context, field, values[name], itemIndex);
 		if (converted !== undefined) {
 			Object.assign(body, converted);
-		} else if (options.clearEmpty && !NEVER_CLEARED.includes(field.kind)) {
-			body[field.api] = field.kind === 'list' ? [] : null;
+		} else if (options.clearEmpty) {
+			const value = emptied(context, field, itemIndex);
+			if (value !== undefined) body[field.api] = value;
 		}
 	}
 	return body;

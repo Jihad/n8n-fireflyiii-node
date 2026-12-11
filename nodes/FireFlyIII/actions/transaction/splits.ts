@@ -146,15 +146,16 @@ export function readJsonSplits(context: IExecuteFunctions, itemIndex: number): I
 }
 
 /**
- * Reads the entries of the Splits list. Each entry is returned flat: its own
- * fields together with those of the collection nested in it (`nested`).
+ * Reads the entries of the Splits list `name`. Each entry is returned flat: its
+ * own fields together with those of the collection nested in it (`nested`).
  */
 export function readSplitEntries(
 	context: IExecuteFunctions,
 	itemIndex: number,
+	name: string,
 	nested: string,
 ): IDataObject[] {
-	const raw: unknown = context.getNodeParameter('splits', itemIndex, {});
+	const raw: unknown = context.getNodeParameter(name, itemIndex, {});
 	const entries: unknown = isPlainObject(raw) ? raw.split : undefined;
 	if (entries === undefined || entries === null) return [];
 	const list: unknown[] = Array.isArray(entries) ? entries : [entries];
@@ -182,7 +183,10 @@ export function asSplitId(
 	return asRecordId(context, value, itemIndex, 'Split');
 }
 
-export function splitIdProperty(show: ShowFor): INodeProperties {
+export function splitIdProperty(
+	show: ShowFor,
+	description = 'The ID of one split of a transaction. Firefly III returns it as transaction_journal_id.',
+): INodeProperties {
 	return {
 		displayName: 'Split ID',
 		name: 'splitId',
@@ -190,8 +194,7 @@ export function splitIdProperty(show: ShowFor): INodeProperties {
 		default: '',
 		required: true,
 		placeholder: 'e.g. 42',
-		description:
-			'The ID of one split of a transaction. Firefly III returns it as transaction_journal_id.',
+		description,
 		displayOptions: { show },
 	};
 }
