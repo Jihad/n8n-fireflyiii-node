@@ -2,6 +2,20 @@
 
 Notable changes to `n8n-nodes-fireflyiii`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 2.0.1 (2026-12-12)
+
+Nothing changes in what the nodes do.
+
+### Changed
+
+- **Shorter action names.** The actions in the node list have no article, as n8n's guidelines ask: "Create account" in place of "Create an account".
+- **Descriptions that name their record.** Nine operations say which record they are for, for example "Get a transaction link by its ID".
+- **A reachable author address.** The package names an email address that receives mail. n8n sends the confirmation for its verification there.
+
+### Added
+
+- **Example workflows** in the README: one to paste into n8n, one that builds a split transaction from a list, and one for the trigger.
+
 ## 2.0.0 (2026-12-11)
 
 Version 2 is a rewrite. It is not compatible with version 1: a Firefly III node saved by 1.x stops with a message that says so, and has to be replaced by a new node. [MIGRATION.md](MIGRATION.md) says what changed and where each action of version 1 went. Version 1.1.1 stays on npm for those who are not ready to rebuild their workflows.
