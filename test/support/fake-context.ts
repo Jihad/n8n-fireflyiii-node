@@ -5,7 +5,7 @@ import type {
 	ILoadOptionsFunctions,
 	INode,
 } from 'n8n-workflow';
-import { NodeApiError } from 'n8n-workflow';
+import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 
 /** What the fake request helper answers with. Mirrors n8n's full response. */
 export interface FakeReply {
@@ -19,11 +19,20 @@ export interface SentRequest {
 	options: IHttpRequestOptions;
 }
 
+/** A file of an input item, as a node before this one would have stored it. */
+export interface FakeFile {
+	data: Buffer;
+	fileName?: string;
+	mimeType?: string;
+}
+
 export interface FakeSetup {
 	/** Node parameters. An array gives each input item its own set. */
 	parameters?: IDataObject | IDataObject[];
 	credentials?: IDataObject;
 	items?: IDataObject[];
+	/** The files of each input item, by the name of the binary field. */
+	files?: Array<Record<string, FakeFile> | undefined>;
 	continueOnFail?: boolean;
 	typeVersion?: number;
 	timezone?: string;
@@ -122,7 +131,7 @@ function build(setup: FakeSetup) {
 		},
 	};
 
-	return { requests, items, shared, read };
+	return { requests, items, node, shared, read };
 }
 
 /** A stand-in for n8n's execution context, with the request helper replaced by a recorder. */
@@ -130,9 +139,31 @@ export function fakeExecute(setup: FakeSetup = {}): {
 	context: IExecuteFunctions;
 	requests: SentRequest[];
 } {
-	const { requests, items, shared, read } = build(setup);
+	const { requests, items, node, shared, read } = build(setup);
+	// What n8n's own helpers do with a file that is kept in memory.
+	const assertBinaryData = (itemIndex: number, name: string) => {
+		const file = setup.files?.[itemIndex]?.[name];
+		if (file === undefined) {
+			throw new NodeOperationError(
+				node,
+				`The item has no binary field '${name}' [item ${itemIndex}]`,
+				{ itemIndex },
+			);
+		}
+		return {
+			data: file.data.toString('base64'),
+			mimeType: file.mimeType ?? 'application/octet-stream',
+			...(file.fileName === undefined ? {} : { fileName: file.fileName }),
+		};
+	};
 	const context = {
 		...shared,
+		helpers: {
+			...shared.helpers,
+			assertBinaryData,
+			getBinaryDataBuffer: async (itemIndex: number, name: string) =>
+				Buffer.from(assertBinaryData(itemIndex, name).data, 'base64'),
+		},
 		getInputData: () => items.map((json) => ({ json })),
 		continueOnFail: () => setup.continueOnFail ?? false,
 		getNodeParameter: (name: string, itemIndex: number, fallback?: unknown) =>
