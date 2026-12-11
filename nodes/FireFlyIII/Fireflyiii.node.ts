@@ -11,6 +11,7 @@ import * as bill from './actions/bill';
 import * as category from './actions/category';
 import { router } from './actions/router';
 import * as system from './actions/system';
+import * as tag from './actions/tag';
 import * as transaction from './actions/transaction';
 import { listSearch } from './methods/listSearch';
 
@@ -86,6 +87,10 @@ export class Fireflyiii implements INodeType {
 						value: 'system',
 					},
 					{
+						name: 'Tag',
+						value: 'tag',
+					},
+					{
 						name: 'Transaction',
 						value: 'transaction',
 					},
@@ -96,6 +101,7 @@ export class Fireflyiii implements INodeType {
 			...bill.description,
 			...category.description,
 			...system.description,
+			...tag.description,
 			...transaction.description,
 		],
 	};

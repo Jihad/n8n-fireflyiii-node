@@ -6,6 +6,7 @@ import * as account from './account';
 import * as bill from './bill';
 import * as category from './category';
 import * as system from './system';
+import * as tag from './tag';
 import * as transaction from './transaction';
 
 /**
@@ -25,6 +26,7 @@ export const resources: Record<string, ResourceHandlers> = {
 	bill: bill.operations,
 	category: category.operations,
 	system: system.operations,
+	tag: tag.operations,
 	transaction: transaction.operations,
 };
 
