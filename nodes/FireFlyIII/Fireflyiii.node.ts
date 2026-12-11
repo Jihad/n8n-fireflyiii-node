@@ -14,6 +14,7 @@ import * as budget from './actions/budget';
 import * as budgetLimit from './actions/budgetLimit';
 import * as category from './actions/category';
 import * as currency from './actions/currency';
+import * as exchangeRate from './actions/exchangeRate';
 import * as objectGroup from './actions/objectGroup';
 import * as piggyBank from './actions/piggyBank';
 import * as recurrence from './actions/recurrence';
@@ -115,6 +116,11 @@ export class Fireflyiii implements INodeType {
 						value: 'currency',
 					},
 					{
+						name: 'Exchange Rate',
+						value: 'exchangeRate',
+						description: 'The rate from one currency to another on a day',
+					},
+					{
 						name: 'Object Group',
 						value: 'objectGroup',
 						description:
@@ -167,6 +173,7 @@ export class Fireflyiii implements INodeType {
 			...budgetLimit.description,
 			...category.description,
 			...currency.description,
+			...exchangeRate.description,
 			...objectGroup.description,
 			...piggyBank.description,
 			...recurrence.description,
