@@ -2,7 +2,7 @@
 
 Notable changes to `n8n-nodes-fireflyiii`. Versions follow [Semantic Versioning](https://semver.org/).
 
-## 2.0.0 (unreleased)
+## 2.0.0 (2026-12-11)
 
 Version 2 is a rewrite. It is not compatible with version 1: a Firefly III node saved by 1.x stops with a message that says so, and has to be replaced by a new node. [MIGRATION.md](MIGRATION.md) says what changed and where each action of version 1 went. Version 1.1.1 stays on npm for those who are not ready to rebuild their workflows.
 
