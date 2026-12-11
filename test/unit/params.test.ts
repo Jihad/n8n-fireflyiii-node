@@ -6,6 +6,7 @@ import {
 	asBoolean,
 	asDate,
 	asDateTime,
+	asIdList,
 	asOption,
 	asTraceId,
 	readBoolean,
@@ -194,6 +195,26 @@ describe('value coercers', () => {
 		expect(thrown(() => asAmount(context, '12,50', 1, 'Amount')).message).toBe(
 			'Amount must be a number such as 12.50, but got "12,50"',
 		);
+	});
+
+	it('read a list of IDs from text, a number or a list', () => {
+		expect(asIdList(context, undefined, 0, 'Account IDs')).toEqual([]);
+		expect(asIdList(context, ' ', 0, 'Account IDs')).toEqual([]);
+		expect(asIdList(context, '1, 4,,12 ', 0, 'Account IDs')).toEqual(['1', '4', '12']);
+		expect(asIdList(context, 4, 0, 'Account IDs')).toEqual(['4']);
+		expect(asIdList(context, [1, ' 4 '], 0, 'Account IDs')).toEqual(['1', '4']);
+	});
+
+	// Left out without a word, a wrong entry would widen what the request covers.
+	it('reject a list of IDs with an entry that is not one', () => {
+		const error = thrown(() => asIdList(context, '1,savings', 3, 'Account IDs'));
+		expect(error.message).toBe(
+			'Account IDs must be IDs separated by commas, such as 1,4, but got "savings"',
+		);
+		expect(error.context.itemIndex).toBe(3);
+		for (const wrong of ['1.5', '-2', [1, null], [true], { id: 1 }, 1.5]) {
+			expect(() => asIdList(context, wrong, 0, 'Account IDs')).toThrow('Account IDs must be IDs');
+		}
 	});
 
 	it('read a switch', () => {

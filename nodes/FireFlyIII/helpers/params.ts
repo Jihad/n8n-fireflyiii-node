@@ -1,7 +1,7 @@
 import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
-import { isDateObject, isUuid, toAmount, toDateString, toDateTimeString } from './values';
+import { isDateObject, isUuid, toAmount, toDateString, toDateTimeString, toList } from './values';
 
 /**
  * Typed parameter readers. A parameter holds whatever an expression evaluated
@@ -223,6 +223,34 @@ export function asAmount(
 		);
 	}
 	return amount;
+}
+
+/**
+ * Firefly III IDs from comma-separated text, a single number or a list of
+ * either. Empty when nothing was entered. An entry that is not a whole number
+ * is an error: left out without a word, it would widen what the request covers.
+ */
+export function asIdList(
+	context: IExecuteFunctions,
+	value: unknown,
+	itemIndex: number,
+	label: string,
+): string[] {
+	if (isEmpty(value)) return [];
+	const entries: unknown[] = Array.isArray(value) ? value : [value];
+	const unreadable = entries.findIndex(
+		(entry) => typeof entry !== 'string' && !(typeof entry === 'number' && Number.isFinite(entry)),
+	);
+	const ids = unreadable === -1 ? toList(value) : [];
+	const wrong = unreadable === -1 ? ids.find((id) => !/^\d+$/.test(id)) : entries[unreadable];
+	if (unreadable !== -1 || wrong !== undefined) {
+		throw fail(
+			context,
+			itemIndex,
+			`${label} must be IDs separated by commas, such as 1,4, but got ${describe(wrong)}`,
+		);
+	}
+	return ids;
 }
 
 /**

@@ -10,6 +10,8 @@ import * as account from './actions/account';
 import * as bill from './actions/bill';
 import * as category from './actions/category';
 import { router } from './actions/router';
+import * as rule from './actions/rule';
+import * as ruleGroup from './actions/ruleGroup';
 import * as system from './actions/system';
 import * as tag from './actions/tag';
 import * as transaction from './actions/transaction';
@@ -83,6 +85,15 @@ export class Fireflyiii implements INodeType {
 						value: 'category',
 					},
 					{
+						name: 'Rule',
+						value: 'rule',
+						description: 'Changes transactions that match its conditions',
+					},
+					{
+						name: 'Rule Group',
+						value: 'ruleGroup',
+					},
+					{
 						name: 'System',
 						value: 'system',
 					},
@@ -100,6 +111,8 @@ export class Fireflyiii implements INodeType {
 			...account.description,
 			...bill.description,
 			...category.description,
+			...rule.description,
+			...ruleGroup.description,
 			...system.description,
 			...tag.description,
 			...transaction.description,
