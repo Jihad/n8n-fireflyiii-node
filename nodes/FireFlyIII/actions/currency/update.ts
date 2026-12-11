@@ -46,7 +46,8 @@ function explainRefusal(
 	itemIndex: number,
 ): unknown {
 	if (!(error instanceof NodeApiError) || error.httpCode !== '409') return error;
-	if (body.enabled !== false) return error;
+	// Its own 409 comes with an empty list. One with a message is another refusal.
+	if (body.enabled !== false || error.context.data !== undefined) return error;
 	const message = 'Firefly III refused to disable the currency (HTTP 409)';
 	return new NodeApiError(
 		context.getNode(),

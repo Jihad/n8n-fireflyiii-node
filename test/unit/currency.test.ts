@@ -366,6 +366,16 @@ describe('Currency: Update', () => {
 		expect(httpCode).toBe('409');
 	});
 
+	it('passes on a 409 that comes with a message, also to an update that disables', async () => {
+		const { message } = await failing({
+			parameters: update({ enabled: false }),
+			reply: () => {
+				throw httpError(409, { message: 'The record is locked.' });
+			},
+		});
+		expect(message).not.toContain('refused to disable');
+	});
+
 	it('does not take a 409 to another update for that refusal', async () => {
 		const { message } = await failing({
 			parameters: update({ name: 'Euro' }),
