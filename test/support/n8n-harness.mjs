@@ -444,6 +444,23 @@ function buildTrigger(setup, isTest) {
 }
 
 /**
+ * The subtitle of the trigger node as the editor works it out: the expression
+ * of the description, with `$parameter` as the parameters of the node.
+ *
+ * @param {TriggerSetup} setup
+ * @returns {unknown}
+ */
+export function triggerSubtitle(setup) {
+	const { nodeType, workflow, node } = buildTrigger(setup, false);
+	return workflow.expression.getSimpleParameterValue(
+		node,
+		nodeType.description.subtitle,
+		'internal',
+		{},
+	);
+}
+
+/**
  * @typedef {object} HookRun
  * @property {boolean} [result] What the method returned.
  * @property {NodeFailure} [error] Present when the method threw.

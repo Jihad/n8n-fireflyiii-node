@@ -146,6 +146,13 @@ export interface TriggerOptions {
 	maxSignatureAge: number;
 }
 
+/** A switch that is off unless set. An expression may give it as text, as in the action node. */
+function asSwitch(value: unknown): boolean | undefined {
+	if (isEmpty(value) || value === 'false') return false;
+	if (value === 'true') return true;
+	return typeof value === 'boolean' ? value : undefined;
+}
+
 /** The Options collection, with the default of every option that was not added. */
 export function readOptions(context: TriggerContext): TriggerOptions {
 	const raw: unknown = context.getNodeParameter('options', {});
@@ -156,8 +163,8 @@ export function readOptions(context: TriggerContext): TriggerOptions {
 		throw fail(context, `Output must be one of ${OUTPUTS.join(', ')}, but got ${describe(output)}`);
 	}
 
-	const splitOut = isEmpty(options.splitOut) ? false : options.splitOut;
-	if (typeof splitOut !== 'boolean') {
+	const splitOut = asSwitch(options.splitOut);
+	if (splitOut === undefined) {
 		throw fail(
 			context,
 			`Split Out Splits must be true or false, but got ${describe(options.splitOut)}`,

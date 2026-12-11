@@ -22,7 +22,8 @@ export class FireflyiiiTrigger implements INodeType {
 		},
 		group: ['trigger'],
 		version: 1,
-		subtitle: '={{$parameter["events"].join(", ")}}',
+		subtitle:
+			'={{Array.isArray($parameter["events"]) ? $parameter["events"].join(", ") : $parameter["events"]}}',
 		description: 'Starts the workflow when a transaction or a budget changes in Firefly III',
 		defaults: {
 			name: 'Firefly III Trigger',

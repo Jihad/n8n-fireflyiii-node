@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { startMockServer } from '../support/mock-server.mjs';
-import { runHook, runWebhook } from '../support/n8n-harness.mjs';
+import { runHook, runWebhook, triggerSubtitle } from '../support/n8n-harness.mjs';
 import { openTrigger, signedRequest } from '../support/trigger.mjs';
 import { messages } from '../support/webhook-messages';
 import { webhookRoutes } from '../support/webhook-routes.mjs';
@@ -92,6 +92,15 @@ const transaction = {
 	],
 	links: [{ rel: 'self', uri: '/transactions/12' }],
 };
+
+describe('Trigger: in the editor', () => {
+	it('has a subtitle for a list of events, and for one event from an expression', () => {
+		expect(triggerSubtitle(setup({ events: ['STORE_TRANSACTION', 'STORE_BUDGET'] }))).toBe(
+			'STORE_TRANSACTION, STORE_BUDGET',
+		);
+		expect(triggerSubtitle(setup({ events: '={{ "ANY" }}' }))).toBe('ANY');
+	});
+});
 
 describe('Trigger: activating a workflow', () => {
 	it('creates an active webhook for the address n8n gives the node, and keeps its secret', async () => {

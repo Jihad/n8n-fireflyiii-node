@@ -985,6 +985,21 @@ describe('receiving a message', () => {
 		]);
 	});
 
+	it('takes Split Out Splits as text from an expression, as the action node does', async () => {
+		vi.setSystemTime(Number(/t=(\d+)/.exec(messages.twoSplitsStored.signature)?.[1]) * 1000);
+		for (const [splitOut, count] of [
+			['true', 2],
+			['false', 1],
+			['', 1],
+		] as const) {
+			const { context } = fakeWebhook(
+				delivery(messages.twoSplitsStored, { parameters: { options: { splitOut } } }),
+			);
+			const result = await receive.call(context);
+			expect(result.workflowData?.[0], splitOut).toHaveLength(count);
+		}
+	});
+
 	it('never puts the secret into what it gives the workflow', async () => {
 		for (const output of ['simplified', 'raw']) {
 			const { context } = fakeWebhook(
@@ -1118,6 +1133,11 @@ describe('receiving a message', () => {
 			'a switch that is no switch',
 			{ splitOut: 'yes' },
 			'Split Out Splits must be true or false, but got "yes"',
+		],
+		[
+			'a switch that is a number',
+			{ splitOut: 1 },
+			'Split Out Splits must be true or false, but got "1"',
 		],
 	])('refuses %s', async (_name, options, message) => {
 		const { context } = fakeWebhook(
