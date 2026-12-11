@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-fireflyiii",
-	"version": "2.0.0-beta.0",
+	"version": "2.0.0-beta.1",
 	"description": "n8n community node for Firefly III, the self-hosted personal finance manager",
 	"keywords": [
 		"n8n-community-node-package",
