@@ -14,6 +14,7 @@ import * as budgetLimit from './actions/budgetLimit';
 import * as category from './actions/category';
 import * as objectGroup from './actions/objectGroup';
 import * as piggyBank from './actions/piggyBank';
+import * as recurrence from './actions/recurrence';
 import { router } from './actions/router';
 import * as rule from './actions/rule';
 import * as ruleGroup from './actions/ruleGroup';
@@ -113,6 +114,11 @@ export class Fireflyiii implements INodeType {
 						description: 'A savings goal: money set aside in one or more of your accounts',
 					},
 					{
+						name: 'Recurrence',
+						value: 'recurrence',
+						description: 'A recurring transaction that Firefly III creates on a schedule',
+					},
+					{
 						name: 'Rule',
 						value: 'rule',
 						description: 'Changes transactions that match its conditions',
@@ -144,6 +150,7 @@ export class Fireflyiii implements INodeType {
 			...category.description,
 			...objectGroup.description,
 			...piggyBank.description,
+			...recurrence.description,
 			...rule.description,
 			...ruleGroup.description,
 			...system.description,
