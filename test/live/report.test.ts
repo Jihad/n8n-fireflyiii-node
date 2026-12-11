@@ -810,6 +810,12 @@ describe.each(servers)('Report on Firefly III $version', (server) => {
 			expect(direct.status).toBe(old ? 422 : 200);
 		});
 
+		it('includes the last day of a range of several days', async () => {
+			// Lunch on the first day, the cinema in the afternoon of the last.
+			const range = { startDate: '2031-02-10', endDate: '2031-02-12' };
+			expect(values(await summary(range))).toMatchObject({ 'spent-in-EUR': -17 });
+		});
+
 		it('narrows the figures to a currency on every version', async () => {
 			const euros = await summary({ options: { currency: picked('EUR', 'code') } });
 			expect(values(euros)).toMatchObject({ 'spent-in-EUR': -20, 'earned-in-EUR': 101 });
@@ -972,6 +978,17 @@ describe.each(servers)('Report on Firefly III $version', (server) => {
 			expect(numbers(sets['Rep Food'])).toEqual({ spent: 10, earned: 0 });
 			expect(numbers(sets['Rep Fun'])).toEqual({ spent: 7, earned: 0 });
 			expect(numbers(sets['Rep Salary'])).toEqual({ spent: 0, earned: 100 });
+		});
+
+		it('includes the last day of a range of several days', async () => {
+			// The cinema was paid in the afternoon of the last day.
+			const range = { startDate: '2031-02-10', endDate: '2031-02-12' };
+			expect(Object.keys(entriesOf(await chart('categories', range)))).toContain('Rep Fun');
+			const spent = await chart('earnedAndSpent', {
+				...range,
+				options: { accountIds: checking, chartPeriod: '1D' },
+			});
+			expect(numbers(spent[1].entries)).toMatchObject({ '2031-02-10': -10, '2031-02-12': -7 });
 		});
 
 		it('covers one day with every chart', async () => {

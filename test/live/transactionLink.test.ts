@@ -264,6 +264,26 @@ describe.each(servers)('Transaction Link on Firefly III $version', (server) => {
 			expect(await links({ operation: 'getAll', limit: 1 })).toHaveLength(1);
 		});
 
+		it('is paged by the server, which is what Return All relies on', async () => {
+			const [a, b, c] = [await transaction(), await transaction(), await transaction()];
+			await created(a, b);
+			await created(b, c);
+			const pageOf = async (page: number) => {
+				const reply = await firefly.api('GET', `transaction-links?limit=1&page=${page}`);
+				const json = reply.json as {
+					data: Array<{ id: string }>;
+					meta: { pagination: { current_page: number; total_pages: number } };
+				};
+				return { ids: json.data.map((record) => record.id), ...json.meta.pagination };
+			};
+			const [first, second] = [await pageOf(1), await pageOf(2)];
+			expect(first.ids).toHaveLength(1);
+			expect(second.ids).toHaveLength(1);
+			expect(second.ids).not.toEqual(first.ids);
+			expect(second.current_page).toBe(2);
+			expect(second.total_pages).toBeGreaterThanOrEqual(2);
+		});
+
 		it('lists the links of a transaction, up to the limit', async () => {
 			const [a, b, c] = [await transaction(), await transaction(), await transaction()];
 			await created(b, a);
@@ -356,6 +376,15 @@ describe.each(servers)('Transaction Link on Firefly III $version', (server) => {
 				notes: 'Lnk same split',
 			});
 			expect(await stored(id)).toEqual({ ...(before as Link), notes: 'Lnk same split' });
+		});
+
+		it('changes a link that has no notes, and leaves it without', async () => {
+			const [a, b] = [await transaction(), await transaction()];
+			const id = String((await created(a, b)).id);
+			const before = await stored(id);
+			expect(before).toMatchObject({ notes: null });
+			await update(id, { linkType: picked('3') });
+			expect(await stored(id)).toEqual({ ...(before as Link), link_type_id: '3' });
 		});
 
 		it('removes notes that were added and left empty', async () => {
