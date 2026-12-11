@@ -105,8 +105,13 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 	// its database it answers HTTP 500 (`bcsub()`) to an update that lists an
 	// account the piggy bank already has, after it has saved the name, the
 	// target, the dates, the notes and the order. With PostgreSQL it does not.
+	//
+	// The start date: a target date that comes alone is not compared with the
+	// start the piggy bank has, and one before it is stored. So the start goes
+	// along, and the server checks the two.
 	const needsTargetDate = body.start_date !== undefined && body.target_date === undefined;
-	if (listed === undefined || needsTargetDate) {
+	const needsStartDate = typeof body.target_date === 'string' && body.start_date === undefined;
+	if (listed === undefined || needsTargetDate || needsStartDate) {
 		const current = await readCurrent(this, id, itemIndex, traceId);
 		if (listed === undefined) {
 			const linked = linkedAccounts(current);
@@ -118,6 +123,10 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 			const stored: unknown = current.target_date;
 			body.target_date =
 				typeof stored === 'string' && DATE.test(stored) ? stored.slice(0, 10) : null;
+		}
+		if (needsStartDate) {
+			const stored: unknown = current.start_date;
+			if (typeof stored === 'string' && DATE.test(stored)) body.start_date = stored.slice(0, 10);
 		}
 	}
 	if (listed !== undefined) body.accounts = listed;

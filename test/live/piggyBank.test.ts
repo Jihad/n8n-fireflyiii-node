@@ -443,6 +443,33 @@ describe.each(servers)('Piggy Bank on Firefly III $version', (server) => {
 			}
 		});
 
+		it('checks a new target date against the start date it has', async () => {
+			const savings = await account();
+			const id = await created({
+				accounts: accountsOf([savings]),
+				additionalFields: { startDate: '2026-06-01', targetDate: '2027-01-01' },
+			});
+
+			const backwards = await refused(update(id, { targetDate: '2026-01-01' }));
+			expect(backwards.httpCode).toBe('422');
+			expect(backwards.message).toContain('The target date must be a date after start date');
+			expect(String((await stored(id)).target_date)).toContain('2027-01-01');
+
+			await updated(id, { targetDate: '2026-12-01' });
+			const now = await stored(id);
+			expect(String(now.start_date)).toContain('2026-06-01');
+			expect(String(now.target_date)).toContain('2026-12-01');
+
+			// What the node guards against: a target date that comes alone is
+			// stored, also when it lies before the start date.
+			const direct = await firefly.api('PUT', `piggy-banks/${id}`, {
+				target_date: '2026-01-01',
+				accounts: [{ account_id: savings }],
+			});
+			expect(direct.status).toBe(old ? 500 : 200);
+			expect(String((await stored(id)).target_date)).toContain('2026-01-01');
+		});
+
 		it('takes a piggy bank out of its group where the server allows it', async () => {
 			const savings = await account();
 			const id = await created({

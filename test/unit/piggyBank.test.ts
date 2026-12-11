@@ -589,6 +589,21 @@ describe('Piggy Bank: Update', () => {
 		});
 	});
 
+	// A target date that comes alone is not compared with the start the piggy
+	// bank has: one before it is stored. With the start, the server checks.
+	it('sends the start date the piggy bank has along with a new target date', async () => {
+		const { calls, sent } = await run({
+			parameters: update({ targetDate: '2025-01-01', accounts: accountsOf(['1']) }),
+			reply: server,
+		});
+		expect(calls).toEqual(['GET /piggy-banks/5', 'PUT /piggy-banks/5']);
+		expect(sent.body).toEqual({
+			start_date: '2026-01-01',
+			target_date: '2025-01-01',
+			accounts: [{ account_id: '1' }],
+		});
+	});
+
 	// 6.4.0 answers HTTP 500 to a start date that comes without a target date,
 	// and to a date that carries a time.
 	it('sends the target date the piggy bank has along with a new start date', async () => {
