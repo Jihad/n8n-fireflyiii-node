@@ -106,7 +106,7 @@ export const ADDITIONAL_FIELDS: Field[] = [
 			enterBy: 'code',
 			required: false,
 			description:
-				'The currency of the amounts. Without one, Firefly III uses your primary currency.',
+				'The currency of the amounts. Without one, a new bill is in your primary currency.',
 		}),
 		kind: 'code',
 		api: 'currency_code',
