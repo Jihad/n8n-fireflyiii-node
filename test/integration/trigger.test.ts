@@ -417,6 +417,7 @@ describe('Trigger: what stops an activation', () => {
 			httpCode: '404',
 			message: 'Firefly III has no webhooks (HTTP 404): they are probably turned off',
 		});
+		expect(run.error?.description).toContain('Firefly III has no webhooks (HTTP 404)');
 		expect(run.error?.description).toContain('ALLOW_WEBHOOKS=true');
 		expect(run.staticDataChanged).toBe(false);
 	});

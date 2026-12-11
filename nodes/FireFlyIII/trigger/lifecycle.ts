@@ -262,9 +262,11 @@ export async function create(this: IHookFunctions): Promise<boolean> {
 	if (existing === undefined && webhooks.some((candidate) => candidate.title === body.title)) {
 		// Firefly III would refuse the title. The webhook that has it is not
 		// touched: it may belong to a copy of this n8n instance that is in use.
+		// The message says what to do as well: of an activation that failed,
+		// n8n shows the message of this error and not its description.
 		throw new NodeOperationError(
 			this.getNode(),
-			`Firefly III already has a webhook with the title "${body.title}", which sends to another address`,
+			`Firefly III already has a webhook with the title "${body.title}", which sends to another address. Delete that webhook in Firefly III if it is no longer used, or rename this node or the workflow`,
 			{
 				description:
 					'This workflow probably created it when n8n had another address, or a copy of this n8n instance did. If it is no longer used, delete it in Firefly III under Webhooks and activate the workflow again. If it is used, rename this node or the workflow, which gives the new webhook another title.',

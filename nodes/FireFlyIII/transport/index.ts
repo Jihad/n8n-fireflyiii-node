@@ -88,6 +88,11 @@ function isExecuteContext(context: FireflyContext): context is IExecuteFunctions
 	return 'getInputData' in context;
 }
 
+/** A lifecycle method of the trigger, which n8n runs when a workflow is activated or deactivated. */
+function isHookContext(context: FireflyContext): context is IHookFunctions {
+	return 'getNodeWebhookUrl' in context;
+}
+
 export function getAuthenticationMode(context: FireflyContext): AuthenticationMode {
 	const value = isExecuteContext(context)
 		? context.getNodeParameter('authentication', 0, 'accessToken')
@@ -386,9 +391,15 @@ function buildApiError(
 ): NodeApiError {
 	const httpCode = details.status === undefined ? undefined : String(details.status);
 	const payload: JsonObject = { message: details.message };
+	// Of an activation that failed, n8n shows one half: 1.85.0 the description
+	// alone, 3.5.6 the message alone. So there the description says both.
+	const description =
+		details.description !== undefined && isHookContext(context)
+			? `${details.message.replace(/\.$/, '')}. ${details.description}`
+			: details.description;
 	const options: ConstructorParameters<typeof NodeApiError>[2] = {
 		message: details.message,
-		description: details.description,
+		description,
 		httpCode,
 		itemIndex: request.itemIndex,
 	};

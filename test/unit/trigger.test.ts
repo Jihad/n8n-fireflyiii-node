@@ -391,8 +391,9 @@ describe('create', () => {
 			reply: serving(webhook('5', { url: moved })),
 		});
 		const error = await failure(create.call(context));
+		// What to do is in the message too: of an activation that failed, n8n shows no description.
 		expect(error.message).toBe(
-			`Firefly III already has a webhook with the title "${TITLE}", which sends to another address`,
+			`Firefly III already has a webhook with the title "${TITLE}", which sends to another address. Delete that webhook in Firefly III if it is no longer used, or rename this node or the workflow`,
 		);
 		expect(error.description).toContain('delete it in Firefly III');
 		// Firefly III would answer 422 to the title. The other webhook is neither changed nor deleted.
@@ -561,7 +562,10 @@ describe('create', () => {
 		expect(error.message).toBe(
 			'Firefly III has no webhooks (HTTP 404): they are probably turned off',
 		);
-		expect(error.description).toContain('ALLOW_WEBHOOKS=true');
+		// n8n 1.85.0 shows the description alone when an activation fails, so it says what happened too.
+		expect(error.description).toMatch(
+			/^Firefly III has no webhooks \(HTTP 404\): they are probably turned off\. Up to Firefly III 6\.4\.x, set ALLOW_WEBHOOKS=true/,
+		);
 		expect(error.description).toContain('administrator');
 		expect(staticData).toEqual({});
 	});
