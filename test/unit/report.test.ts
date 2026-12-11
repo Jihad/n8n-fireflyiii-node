@@ -41,7 +41,7 @@ const membersOf = (property: INodeProperties | undefined) =>
 const sorted = (names: string[]) => [...names].sort((a, b) => a.localeCompare(b));
 
 describe('Report: what the form offers', () => {
-	it('registers Export Data and Get Insight', () => {
+	it('registers its four operations', () => {
 		const operation = properties.find(
 			(property) =>
 				property.name === 'operation' &&
@@ -51,12 +51,14 @@ describe('Report: what the form offers', () => {
 			optionsOf(operation).map((option) => [option.name, option.value, option.action]),
 		).toEqual([
 			['Export Data', 'exportData', 'Export data'],
+			['Get Chart', 'getChart', 'Get the data of a chart'],
 			['Get Insight', 'getInsight', 'Get an insight'],
+			['Get Summary', 'getSummary', 'Get a summary'],
 		]);
 	});
 
 	it('lists the options of every list and the members of every collection in alphabetical order', () => {
-		for (const operation of ['exportData', 'getInsight']) {
+		for (const operation of ['exportData', 'getChart', 'getInsight', 'getSummary']) {
 			for (const property of parametersOf(operation)) {
 				if (property.type === 'options') {
 					const names = optionsOf(property).map((option) => option.name);
@@ -71,7 +73,7 @@ describe('Report: what the form offers', () => {
 	});
 
 	it('gives every option and every member of a collection a description', () => {
-		for (const operation of ['exportData', 'getInsight']) {
+		for (const operation of ['exportData', 'getChart', 'getInsight', 'getSummary']) {
 			for (const property of parametersOf(operation)) {
 				for (const option of property.options ?? []) {
 					const text = 'description' in option ? option.description : undefined;
@@ -746,5 +748,312 @@ describe('Report: Get Insight', () => {
 				'Firefly III rejected the data: start: The start is not a valid date.',
 			);
 		});
+	});
+});
+
+// ---------------------------------------------------------------------------
+
+const PLAIN = {
+	headers: { Accept: 'application/json' },
+	json: true,
+	returnFullResponse: true,
+	disableFollowRedirect: true,
+};
+const TRACE = '123e4567-e89b-12d3-a456-426614174000';
+
+/** A figure of the summary, as Firefly III sends it. */
+const figure = (name: string, code: string, value: string): IDataObject => ({
+	key: `${name}-in-${code}`,
+	title: name,
+	monetary_value: value,
+	currency_id: code === 'EUR' ? '1' : '12',
+	currency_code: code,
+	currency_symbol: code === 'EUR' ? '€' : '$',
+	currency_decimal_places: 2,
+	value_parsed: value,
+	sub_title: '',
+});
+const figures = (...list: IDataObject[]): FakeReply => ({
+	headers: { 'content-type': 'application/json' },
+	body: Object.fromEntries(list.map((entry) => [String(entry.key), entry])),
+});
+const summary = (rest: IDataObject = {}): IDataObject => ({
+	resource: 'report',
+	operation: 'getSummary',
+	startDate: '2026-02-01',
+	endDate: '2026-02-28',
+	...rest,
+});
+
+describe('Report: Get Summary', () => {
+	const balance = figure('balance', 'EUR', '-3.00');
+	const worth = figure('net-worth', 'EUR', '120.00');
+	const dollars = figure('balance', 'USD', '-4.00');
+
+	it('asks for the summary of the range', async () => {
+		const { options, requests } = await run({ parameters: summary(), reply: () => figures() });
+		expect(requests).toHaveLength(1);
+		expect(options).toEqual({ method: 'GET', url: `${API}/summary/basic?${RANGE}`, ...PLAIN });
+	});
+
+	it('returns one item with every figure under its key, as Firefly III sent it', async () => {
+		const { output } = await run({
+			parameters: summary(),
+			reply: () => figures(balance, worth, dollars),
+		});
+		expect(output).toEqual([
+			{
+				json: { 'balance-in-EUR': balance, 'net-worth-in-EUR': worth, 'balance-in-USD': dollars },
+				pairedItem: { item: 0 },
+			},
+		]);
+	});
+
+	it('gives one day the last second of that day as its end, which 6.4.0 needs', async () => {
+		const { options } = await run({
+			parameters: summary({ startDate: '2026-02-10T08:00:00', endDate: '2026-02-10T17:30:00' }),
+			reply: () => figures(),
+		});
+		expect(options.url).toBe(`${API}/summary/basic?start=2026-02-10&end=2026-02-10%2023%3A59%3A59`);
+	});
+
+	it('takes the dates from expressions, in the timezone of the workflow', async () => {
+		const { options } = await run({
+			parameters: summary({
+				startDate: DateTime.fromISO('2026-02-01T00:30:00', { zone: 'Europe/Amsterdam' }),
+				endDate: new Date('2026-02-28T12:00:00Z'),
+			}),
+			timezone: 'Europe/Amsterdam',
+			reply: () => figures(),
+		});
+		expect(options.url).toBe(`${API}/summary/basic?${RANGE}`);
+	});
+
+	it('sends the currency, and keeps only its figures where the server ignores it', async () => {
+		const { options, json } = await run({
+			parameters: summary({
+				options: { currency: { __rl: true, mode: 'code', value: 'USD' }, traceId: TRACE },
+			}),
+			// What 6.7.17 does: every currency, whatever was asked for.
+			reply: () => figures(balance, worth, dollars),
+		});
+		expect(options.url).toBe(`${API}/summary/basic?${RANGE}&currency_code=USD`);
+		expect(options.headers).toEqual({ Accept: 'application/json', 'X-Trace-Id': TRACE });
+		expect(json).toEqual([{ 'balance-in-USD': dollars }]);
+	});
+
+	it('tells the codes of currencies apart by their case, as 6.4.0 does', async () => {
+		const { json } = await run({
+			parameters: summary({ options: { currency: { __rl: true, mode: 'code', value: 'usd' } } }),
+			reply: () => figures(balance, dollars),
+		});
+		expect(json).toEqual([{}]);
+	});
+
+	it('returns one item without figures when the server has none', async () => {
+		// What 6.4.0 answers for a currency that is not in use: an empty list.
+		const { output } = await run({
+			parameters: summary({ options: { currency: { __rl: true, mode: 'code', value: 'JPY' } } }),
+			reply: () => ({ headers: { 'content-type': 'application/json' }, body: [] }),
+		});
+		expect(output).toEqual([{ json: {}, pairedItem: { item: 0 } }]);
+	});
+
+	it.each([
+		[{ startDate: '' }, 'Start Date is required'],
+		[{ endDate: '' }, 'End Date is required'],
+		[{ startDate: '2026-03-01', endDate: '2026-02-01' }, 'Start Date must not be after End Date'],
+		[{ endDate: 'yesterday' }, 'End Date must be a date, but got "yesterday"'],
+		[{ options: { traceId: 'abc' } }, 'Trace ID must be a UUID, but got "abc"'],
+	])('refuses %j before the request', async (rest, message) => {
+		expect(await refusal({ parameters: summary(rest) })).toContain(message);
+	});
+
+	it('passes on the refusal of the server', async () => {
+		const { context } = fakeExecute({
+			parameters: summary(),
+			reply: () => {
+				throw httpError(422, {
+					message: 'The start must be a date before end.',
+					errors: { start: ['The start must be a date before end.'] },
+				});
+			},
+		});
+		const error = await failure(router.call(context));
+		expect(error.message).toContain('The start must be a date before end.');
+		expect(error.message).not.toContain('firefly.test');
+	});
+});
+
+// ---------------------------------------------------------------------------
+
+const chart = (rest: IDataObject = {}): IDataObject => ({
+	resource: 'report',
+	operation: 'getChart',
+	chart: 'accountBalances',
+	startDate: '2026-02-01',
+	endDate: '2026-02-28',
+	...rest,
+});
+const set = (label: string, entries: IDataObject, rest: IDataObject = {}): IDataObject => ({
+	label,
+	currency_id: '1',
+	currency_code: 'EUR',
+	start_date: '2026-02-01T00:00:00+00:00',
+	end_date: '2026-02-28T23:59:59+00:00',
+	type: 'line',
+	period: '1M',
+	entries,
+	...rest,
+});
+
+describe('Report: Get Chart', () => {
+	it.each([
+		['accountBalances', 'account/overview'],
+		['budgets', 'budget/overview'],
+		['categories', 'category/overview'],
+		['earnedAndSpent', 'balance/balance'],
+	])('asks for the chart %s at /chart/%s', async (value, address) => {
+		const { options, requests } = await run({
+			parameters: chart({ chart: value }),
+			reply: () => rows(),
+		});
+		expect(requests).toHaveLength(1);
+		expect(options).toEqual({ method: 'GET', url: `${API}/chart/${address}?${RANGE}`, ...PLAIN });
+	});
+
+	it('offers the four charts, and the account options for two of them', () => {
+		const parameters = parametersOf('getChart');
+		const charts = parameters.find((property) => property.name === 'chart');
+		expect(optionsOf(charts).map((option) => option.value)).toEqual([
+			'accountBalances',
+			'budgets',
+			'categories',
+			'earnedAndSpent',
+		]);
+		const collections = parameters.filter((property) => property.name === 'options');
+		expect(
+			collections.map((property) => [property.displayOptions?.show?.chart, membersOf(property)]),
+		).toEqual([
+			[
+				['accountBalances', 'earnedAndSpent'],
+				['Account IDs', 'Accounts to Include', 'Period', 'Trace ID'],
+			],
+			[['budgets', 'categories'], ['Trace ID']],
+		]);
+	});
+
+	it('returns one item per set, as Firefly III sent it', async () => {
+		const checking = set('Checking', { '2026-02-01T00:00:00+00:00': '10.00' });
+		const savings = set('Savings', { '2026-02-01T00:00:00+00:00': '0' });
+		const { output } = await run({ parameters: chart(), reply: () => rows(checking, savings) });
+		expect(output).toEqual([
+			{ json: checking, pairedItem: { item: 0 } },
+			{ json: savings, pairedItem: { item: 0 } },
+		]);
+	});
+
+	it('returns no item when the chart is empty', async () => {
+		const { output } = await run({ parameters: chart(), reply: () => rows() });
+		expect(output).toEqual([]);
+	});
+
+	it.each(['accountBalances', 'earnedAndSpent'])(
+		'sends the accounts as a list, the period and the trace ID for %s',
+		async (value) => {
+			const { options } = await run({
+				parameters: chart({
+					chart: value,
+					options: { accountIds: '1, 4', chartPeriod: '1W', traceId: TRACE },
+				}),
+				reply: () => rows(),
+			});
+			expect(options.url).toMatch(
+				new RegExp(
+					`^${API}/chart/[a-z]+/[a-z]+\\?${RANGE}&accounts%5B%5D=1&accounts%5B%5D=4&period=1W$`,
+				),
+			);
+			expect(options.headers).toEqual({ Accept: 'application/json', 'X-Trace-Id': TRACE });
+		},
+	);
+
+	it('sends the kind of accounts to include', async () => {
+		const { options } = await run({
+			parameters: chart({ options: { preselectedAccounts: 'liabilities' } }),
+			reply: () => rows(),
+		});
+		expect(options.url).toBe(`${API}/chart/account/overview?${RANGE}&preselected=liabilities`);
+	});
+
+	it.each(['budgets', 'categories'])(
+		'leaves out what the chart %s does not read, also when it is left over from another chart',
+		async (value) => {
+			const { options } = await run({
+				parameters: chart({
+					chart: value,
+					options: { accountIds: '1', preselectedAccounts: 'all', chartPeriod: '1W' },
+				}),
+				reply: () => rows(),
+			});
+			expect(options.url).toMatch(new RegExp(`/overview\\?${RANGE}$`));
+		},
+	);
+
+	// 6.7.17 refuses the same day twice for these two, and both versions take the end with a time.
+	it.each([
+		['budgets', 'budget/overview', 'end=2026-02-10%2023%3A59%3A59'],
+		['categories', 'category/overview', 'end=2026-02-10%2023%3A59%3A59'],
+		// 6.4.0 answers HTTP 500 to these two when the end has a time.
+		['accountBalances', 'account/overview', 'end=2026-02-10'],
+		['earnedAndSpent', 'balance/balance', 'end=2026-02-10'],
+	])('sends one day to the chart %s in the form it takes', async (value, address, end) => {
+		const { options } = await run({
+			parameters: chart({ chart: value, startDate: '2026-02-10', endDate: '2026-02-10' }),
+			reply: () => rows(),
+		});
+		expect(options.url).toBe(`${API}/chart/${address}?start=2026-02-10&${end}`);
+	});
+
+	it.each([
+		[{ chart: 'pie' }, 'Chart must be one of accountBalances, budgets, categories, earnedAndSpent'],
+		[{ startDate: '' }, 'Start Date is required'],
+		[{ endDate: '' }, 'End Date is required'],
+		[{ startDate: '2026-03-01', endDate: '2026-02-01' }, 'Start Date must not be after End Date'],
+		[{ startDate: 'last month' }, 'Start Date must be a date, but got "last month"'],
+		[
+			{ options: { accountIds: 'Checking' } },
+			'Account IDs must be IDs separated by commas, such as 1,4, but got "Checking"',
+		],
+		[
+			{ options: { chartPeriod: '2W' } },
+			'Period must be one of 1D, 1W, 1M, 3M, 6M, 1Y, but got "2W"',
+		],
+		// The specification lists it, and the servers answer 422 to it.
+		[
+			{ options: { preselectedAccounts: 'empty' } },
+			'Accounts to Include must be one of all, assets, liabilities, but got "empty"',
+		],
+		// Firefly III would ignore the IDs without a word.
+		[
+			{ options: { accountIds: '1', preselectedAccounts: 'assets' } },
+			'Account IDs and Accounts to Include cannot be used together',
+		],
+	])('refuses %j before the request', async (rest, message) => {
+		expect(await refusal({ parameters: chart(rest) })).toContain(message);
+	});
+
+	it('pairs the sets of each input item with it', async () => {
+		const { output } = await run({
+			parameters: [chart(), chart({ chart: 'categories' })],
+			items: [{}, {}],
+			reply: (request) =>
+				String(request.options.url).includes('/account/')
+					? rows(set('Checking', {}))
+					: rows(set('Food', { spent: '10', earned: '0' }, { type: 'bar', period: null })),
+		});
+		expect(output.map((item) => [item.json.label, item.pairedItem])).toEqual([
+			['Checking', { item: 0 }],
+			['Food', { item: 1 }],
+		]);
 	});
 });

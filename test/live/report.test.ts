@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { connect, servers } from './support.mjs';
+import { connect, picked, servers } from './support.mjs';
 
 // The Report resource against real servers. Every expectation here was seen on
 // Firefly III 6.4.0 and 6.7.17; where the two differ, the test says so. The
@@ -750,6 +750,292 @@ describe.each(servers)('Report on Firefly III $version', (server) => {
 			const get = { resource: 'report', operation: 'getInsight', insightScope: 'expense' };
 			const noEnd = await firefly.fail({ ...get, startDate: '2031-02-01' });
 			expect(noEnd.message).toBe('End Date is required');
+			const error = await firefly.fail({ ...get, startDate: '2031-03-01', endDate: '2031-02-01' });
+			expect(error.message).toBe('Start Date must not be after End Date');
+			expect(error.httpCode).toBeUndefined();
+		});
+	});
+
+	describe('Get Summary', () => {
+		const get = { resource: 'report', operation: 'getSummary' };
+		const summary = async (more: Json = {}) => {
+			const items = await firefly.run({
+				...get,
+				startDate: '2031-02-01',
+				endDate: '2031-02-28',
+				...more,
+			});
+			expect(items).toHaveLength(1);
+			return items[0] as Record<string, Json>;
+		};
+		/** The figures as key → number. */
+		const values = (figures: Record<string, Json>) =>
+			Object.fromEntries(
+				Object.entries(figures).map(([key, figure]) => [key, Number(figure.monetary_value)]),
+			);
+		const bare = (query: string) => firefly.api('GET', `summary/basic?${query}`);
+
+		it('returns the figures of the range as one item, each under its key', async () => {
+			const figures = await summary();
+			// What was spent and earned in the month of this file. The net worth
+			// and the bills cover the records of other files too.
+			expect(values(figures)).toMatchObject({
+				'spent-in-EUR': -20,
+				'earned-in-EUR': 101,
+				'balance-in-EUR': 81,
+			});
+			expect(Object.keys(figures)).toEqual(
+				expect.arrayContaining(['bills-paid-in-EUR', 'left-to-spend-in-EUR', 'net-worth-in-EUR']),
+			);
+			expect(figures['spent-in-EUR']).toMatchObject({
+				key: 'spent-in-EUR',
+				title: 'Spent (€)',
+				monetary_value: '-20.000000000000',
+				currency_code: 'EUR',
+				currency_symbol: '€',
+				currency_decimal_places: 2,
+				value_parsed: '-€20.00',
+			});
+		});
+
+		it('covers one day as a whole', async () => {
+			// The cinema was paid at three in the afternoon of that day.
+			const day = { startDate: '2031-02-12T09:00:00', endDate: '2031-02-12T10:00:00' };
+			expect(values(await summary(day))).toMatchObject({
+				'spent-in-EUR': -7,
+				'earned-in-EUR': 0,
+			});
+			// What the node guards against: 6.4.0 refuses the same day at both ends.
+			const direct = await bare('start=2031-02-12&end=2031-02-12');
+			expect(direct.status).toBe(old ? 422 : 200);
+		});
+
+		it('narrows the figures to a currency on every version', async () => {
+			const euros = await summary({ options: { currency: picked('EUR', 'code') } });
+			expect(values(euros)).toMatchObject({ 'spent-in-EUR': -20, 'earned-in-EUR': 101 });
+			expect(Object.keys(euros).every((key) => key.endsWith('-in-EUR'))).toBe(true);
+
+			// Nothing of this month is in dollars, and a code in lower case is another code.
+			for (const code of ['USD', 'eur']) {
+				const figures = await summary({ options: { currency: picked(code, 'code') } });
+				expect(Object.keys(figures).filter((key) => key.endsWith('-in-EUR'))).toEqual([]);
+			}
+
+			// What the node guards against: newer versions ignore the currency.
+			const direct = await bare('start=2031-02-01&end=2031-02-28&currency_code=eur');
+			expect(direct.status).toBe(200);
+			expect(Object.keys((direct.json ?? {}) as Json).includes('spent-in-EUR')).toBe(!old);
+		});
+
+		it('needs both dates, and refuses a Start Date after the End Date itself', async () => {
+			// What the node guards against.
+			expect((await bare('start=2031-02-01')).status).toBe(422);
+			expect((await bare('')).status).toBe(old ? 500 : 422);
+			expect((await bare('start=2031-03-01&end=2031-02-01')).status).toBe(422);
+
+			const noEnd = await firefly.fail({ ...get, startDate: '2031-02-01' });
+			expect(noEnd.message).toBe('End Date is required');
+			const error = await firefly.fail({ ...get, startDate: '2031-03-01', endDate: '2031-02-01' });
+			expect(error.message).toBe('Start Date must not be after End Date');
+			expect(error.httpCode).toBeUndefined();
+		});
+
+		it('passes on why Firefly III refused, as for a date it does not take', async () => {
+			const error = await firefly.fail({ ...get, startDate: '2040-01-01', endDate: '2040-01-31' });
+			expect(error.httpCode).toBe('422');
+			expect(error.message).toContain('The start must be a date before 2038-01-17');
+		});
+	});
+
+	describe('Get Chart', () => {
+		const get = { resource: 'report', operation: 'getChart' };
+		const chart = (name: string, more: Json = {}) =>
+			firefly.run({
+				...get,
+				chart: name,
+				startDate: '2031-02-01',
+				endDate: '2031-02-28',
+				...more,
+			});
+		const bare = (path: string, query: string) => firefly.api('GET', `chart/${path}?${query}`);
+		const labels = (sets: Json[]) => sets.map((set) => String(set.label));
+		/** The sets of the records of this file, as label → entries. */
+		const entriesOf = (sets: Json[]) =>
+			Object.fromEntries(
+				sets
+					.filter((set) => String(set.label).startsWith('Rep '))
+					.map((set) => [String(set.label), set.entries]),
+			);
+		const numbers = (entries: unknown) =>
+			Object.fromEntries(
+				Object.entries(entries as Json).map(([key, value]) => [key.slice(0, 10), Number(value)]),
+			);
+
+		it('returns the balance of each account that was asked for, one item per account', async () => {
+			const sets = await chart('accountBalances', {
+				options: { accountIds: `${checking},${savings}` },
+			});
+			expect(labels(sets)).toEqual(['Rep Checking', 'Rep Savings']);
+			for (const set of sets) {
+				expect(set).toMatchObject({ currency_code: 'EUR', type: 'line' });
+				// 6.4.0 gives a number per day, newer versions one per month.
+				expect(set.period).toBe(old ? '1D' : '1M');
+				expect(Object.keys(set.entries as Json)).toHaveLength(old ? 28 : 1);
+				expect(Object.keys(set.entries as Json)[0]).toBe('2031-02-01T00:00:00+00:00');
+			}
+		});
+
+		it('groups the balances by the period, where the server does', async () => {
+			const sets = await chart('accountBalances', {
+				options: { accountIds: checking, chartPeriod: '1W' },
+			});
+			expect(labels(sets)).toEqual(['Rep Checking']);
+			// 6.4.0 gives days, whatever is asked for.
+			expect(sets[0].period).toBe(old ? '1D' : '1W');
+			expect(Object.keys(sets[0].entries as Json)).toHaveLength(old ? 28 : 4);
+		});
+
+		it('covers a kind of account', async () => {
+			const sets = await chart('accountBalances', {
+				options: { preselectedAccounts: 'liabilities' },
+			});
+			expect(labels(sets)).toContain('Rep Loan');
+			expect(labels(sets)).not.toContain('Rep Checking');
+
+			// Why the node refuses the two together: the kind wins, and the IDs are ignored.
+			const direct = await bare(
+				'account/overview',
+				`start=2031-02-01&end=2031-02-28&preselected=liabilities&accounts[]=${checking}`,
+			);
+			expect(direct.status).toBe(200);
+			const reached = labels(direct.json as Json[]);
+			expect(reached).toContain('Rep Loan');
+			expect(reached).not.toContain('Rep Checking');
+			const error = await firefly.fail({
+				...get,
+				startDate: '2031-02-01',
+				endDate: '2031-02-28',
+				options: { accountIds: checking, preselectedAccounts: 'liabilities' },
+			});
+			expect(error.message).toBe('Account IDs and Accounts to Include cannot be used together');
+
+			// The specification lists a fourth kind, which the servers refuse.
+			const empty = await bare(
+				'account/overview',
+				'start=2031-02-01&end=2031-02-28&preselected=empty',
+			);
+			expect(empty.status).toBe(422);
+		});
+
+		it('returns what an account earned and spent, per period', async () => {
+			const month = await chart('earnedAndSpent', { options: { accountIds: checking } });
+			expect(month.map((set) => [set.label, set.currency_code, set.period])).toEqual([
+				['earned', 'EUR', '1M'],
+				['spent', 'EUR', '1M'],
+			]);
+			// A transfer to another account counts as spent.
+			expect(month.map((set) => numbers(set.entries))).toEqual([
+				{ '2031-02-01': 100 },
+				{ '2031-02-01': -42 },
+			]);
+
+			const weeks = await chart('earnedAndSpent', {
+				options: { accountIds: checking, chartPeriod: '1W' },
+			});
+			expect(weeks.map((set) => [set.label, set.period])).toEqual([
+				['earned', '1W'],
+				['spent', '1W'],
+			]);
+			expect(weeks.map((set) => numbers(set.entries))).toEqual([
+				{ '2031-02-01': 0, '2031-02-08': 0, '2031-02-15': 100, '2031-02-22': 0 },
+				{ '2031-02-01': 0, '2031-02-08': 0, '2031-02-15': -17, '2031-02-22': -25 },
+			]);
+		});
+
+		it('returns what was budgeted, spent and left of each budget', async () => {
+			const sets = await chart('budgets');
+			expect(sets.find((set) => set.label === 'Rep Budget')).toMatchObject({
+				currency_code: 'EUR',
+				type: 'bar',
+				period: null,
+			});
+			expect(numbers(entriesOf(sets)['Rep Budget'])).toEqual({
+				budgeted: 50,
+				spent: -10,
+				left: 40,
+				overspent: 0,
+			});
+		});
+
+		it('returns what was spent and earned in each category', async () => {
+			const sets = entriesOf(await chart('categories'));
+			expect(numbers(sets['Rep Food'])).toEqual({ spent: 10, earned: 0 });
+			expect(numbers(sets['Rep Fun'])).toEqual({ spent: 7, earned: 0 });
+			expect(numbers(sets['Rep Salary'])).toEqual({ spent: 0, earned: 100 });
+		});
+
+		it('covers one day with every chart', async () => {
+			const day = { startDate: '2031-02-12', endDate: '2031-02-12' };
+			const categories = entriesOf(await chart('categories', day));
+			expect(Object.keys(categories)).toEqual(['Rep Fun']);
+			const budgets = await chart('budgets', { startDate: '2031-02-10', endDate: '2031-02-10' });
+			expect(labels(budgets)).toContain('Rep Budget');
+			const balances = await chart('accountBalances', {
+				...day,
+				options: { accountIds: checking },
+			});
+			expect(balances.map((set) => Object.keys(set.entries as Json))).toEqual([
+				['2031-02-12T00:00:00+00:00'],
+			]);
+			const spent = await chart('earnedAndSpent', {
+				...day,
+				options: { accountIds: checking, chartPeriod: '1D' },
+			});
+			expect(spent.map((set) => numbers(set.entries))).toEqual([
+				{ '2031-02-12': 0 },
+				{ '2031-02-12': -7 },
+			]);
+
+			// What the node guards against. Newer versions refuse the same day twice
+			// for two of the charts, and 6.4.0 fails on an end with a time for the other two.
+			const sameDay = 'start=2031-02-12&end=2031-02-12';
+			expect((await bare('budget/overview', sameDay)).status).toBe(old ? 200 : 422);
+			expect((await bare('category/overview', sameDay)).status).toBe(old ? 200 : 422);
+			const withTime = `${sameDay}%2023:59:59`;
+			expect((await bare('account/overview', withTime)).status).toBe(old ? 500 : 200);
+			expect((await bare('balance/balance', withTime)).status).toBe(old ? 500 : 200);
+		});
+
+		it('returns no item where nothing happened, except for what was earned and spent', async () => {
+			const quiet = { startDate: '2031-07-01', endDate: '2031-07-31' };
+			expect(entriesOf(await chart('categories', quiet))).toEqual({});
+			expect(entriesOf(await chart('budgets', quiet))).toEqual({});
+			const sets = await chart('earnedAndSpent', { ...quiet, options: { accountIds: checking } });
+			expect(sets.map((set) => numbers(set.entries))).toEqual([
+				{ '2031-07-01': 0 },
+				{ '2031-07-01': 0 },
+			]);
+		});
+
+		it('passes on why Firefly III refused, as for an account it does not know', async () => {
+			const error = await firefly.fail({
+				...get,
+				startDate: '2031-02-01',
+				endDate: '2031-02-28',
+				options: { accountIds: '999999' },
+			});
+			expect(error.httpCode).toBe('422');
+			expect(error.message).toContain('The selected accounts.0 is invalid');
+		});
+
+		it('needs both dates, and refuses a Start Date after the End Date itself', async () => {
+			// What the node guards against.
+			expect((await bare('account/overview', 'start=2031-02-01')).status).toBe(422);
+			expect((await bare('budget/overview', '')).status).toBe(old ? 422 : 500);
+			expect((await bare('category/overview', 'start=2031-03-01&end=2031-02-01')).status).toBe(422);
+
+			const noStart = await firefly.fail({ ...get, chart: 'budgets', endDate: '2031-02-28' });
+			expect(noStart.message).toBe('Start Date is required');
 			const error = await firefly.fail({ ...get, startDate: '2031-03-01', endDate: '2031-02-01' });
 			expect(error.message).toBe('Start Date must not be after End Date');
 			expect(error.httpCode).toBeUndefined();

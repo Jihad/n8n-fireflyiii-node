@@ -288,3 +288,148 @@ describe('Report: Get Insight inside n8n', () => {
 		expect(server.requests).toHaveLength(0);
 	});
 });
+
+describe('Report: Get Summary inside n8n', () => {
+	const figure = (key: string, code: string) => ({
+		key,
+		title: key,
+		monetary_value: '-3.000000000000',
+		currency_id: code === 'EUR' ? '1' : '12',
+		currency_code: code,
+		value_parsed: '-3.00',
+	});
+	const figures = {
+		'balance-in-EUR': figure('balance-in-EUR', 'EUR'),
+		'net-worth-in-EUR': figure('net-worth-in-EUR', 'EUR'),
+		'balance-in-USD': figure('balance-in-USD', 'USD'),
+	};
+
+	it('returns the figures as one item, with dates from expressions', async () => {
+		server.setHandler(() => ({ body: figures }));
+		const run = await runNode({
+			...setup({
+				resource: 'report',
+				operation: 'getSummary',
+				startDate: '={{ $today.startOf("year") }}',
+				endDate: '={{ $now }}',
+			}),
+			timezone: 'UTC',
+		});
+
+		expect(run.error).toBeUndefined();
+		expect(server.requests).toHaveLength(1);
+		expect(server.requests[0].path).toBe('/api/v1/summary/basic');
+		expect(server.requests[0].query).toMatch(/^start=\d{4}-01-01&end=\d{4}-\d\d-\d\d/);
+		expect(run.items).toEqual([{ json: figures, pairedItem: { item: 0 }, hasError: false }]);
+	});
+
+	it('narrows the figures to the currency of each item', async () => {
+		server.setHandler(() => ({ body: figures }));
+		const run = await runNode({
+			...setup({
+				resource: 'report',
+				operation: 'getSummary',
+				startDate: '2026-02-01',
+				endDate: '2026-02-01',
+				options: { currency: { __rl: true, mode: 'code', value: '={{ $json.code }}' } },
+			}),
+			items: [{ code: 'USD' }, { code: '' }],
+		});
+
+		expect(run.error).toBeUndefined();
+		expect(server.requests.map((request) => request.query)).toEqual([
+			'start=2026-02-01&end=2026-02-01%2023%3A59%3A59&currency_code=USD',
+			'start=2026-02-01&end=2026-02-01%2023%3A59%3A59',
+		]);
+		expect(run.items).toEqual([
+			{
+				json: { 'balance-in-USD': figures['balance-in-USD'] },
+				pairedItem: { item: 0 },
+				hasError: false,
+			},
+			{ json: figures, pairedItem: { item: 1 }, hasError: false },
+		]);
+	});
+});
+
+describe('Report: Get Chart inside n8n', () => {
+	const set = {
+		label: 'Checking',
+		currency_code: 'EUR',
+		type: 'line',
+		period: '1W',
+		entries: { '2026-02-01T00:00:00+00:00': '10.00', '2026-02-08T00:00:00+00:00': '12.50' },
+	};
+
+	it('asks for the account balances by default, and returns one item per set', async () => {
+		server.setHandler(() => ({ body: [set, { ...set, label: 'Savings' }] }));
+		const run = await runNode(
+			setup({
+				resource: 'report',
+				operation: 'getChart',
+				startDate: '2026-02-01',
+				endDate: '2026-02-28',
+				options: { accountIds: '={{ [1, 4] }}', chartPeriod: '1W' },
+			}),
+		);
+
+		expect(run.error).toBeUndefined();
+		expect(server.requests).toHaveLength(1);
+		expect(server.requests[0].path).toBe('/api/v1/chart/account/overview');
+		expect(server.requests[0].query).toBe(
+			'start=2026-02-01&end=2026-02-28&accounts%5B%5D=1&accounts%5B%5D=4&period=1W',
+		);
+		expect(run.items).toEqual([
+			{ json: set, pairedItem: { item: 0 }, hasError: false },
+			{ json: { ...set, label: 'Savings' }, pairedItem: { item: 0 }, hasError: false },
+		]);
+	});
+
+	it('sends a chart of categories nothing that is left over from a chart of accounts', async () => {
+		server.setHandler(() => ({ body: [] }));
+		const run = await runNode(
+			setup({
+				resource: 'report',
+				operation: 'getChart',
+				chart: 'categories',
+				startDate: '2026-02-01',
+				endDate: '2026-02-28',
+				options: { accountIds: '1', preselectedAccounts: 'assets', chartPeriod: '1W' },
+			}),
+		);
+
+		expect(run.error).toBeUndefined();
+		expect(run.items).toEqual([]);
+		expect(server.requests[0].path).toBe('/api/v1/chart/category/overview');
+		expect(server.requests[0].query).toBe('start=2026-02-01&end=2026-02-28');
+	});
+
+	it('refuses accounts given in two ways, on the item that has both', async () => {
+		server.setHandler(() => ({ body: [set] }));
+		const run = await runNode({
+			...setup({
+				resource: 'report',
+				operation: 'getChart',
+				chart: 'earnedAndSpent',
+				startDate: '2026-02-01',
+				endDate: '2026-02-28',
+				options: { accountIds: '={{ $json.accounts }}', preselectedAccounts: 'assets' },
+			}),
+			items: [{ accounts: '' }, { accounts: '3' }],
+			onError: 'continueRegularOutput',
+		});
+
+		expect(run.error).toBeUndefined();
+		expect(run.items).toEqual([
+			{ json: set, pairedItem: { item: 0 }, hasError: false },
+			{
+				json: { error: 'Account IDs and Accounts to Include cannot be used together' },
+				pairedItem: { item: 1 },
+				hasError: false,
+			},
+		]);
+		expect(server.requests.map((request) => `${request.path}?${request.query}`)).toEqual([
+			'/api/v1/chart/balance/balance?start=2026-02-01&end=2026-02-28&preselected=assets',
+		]);
+	});
+});
