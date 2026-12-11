@@ -13,6 +13,7 @@ import {
 	readLimit,
 	readOption,
 } from '../../helpers/params';
+import { EARLIEST_DATE, LATEST_DATE } from '../../helpers/ranges';
 import { apiRequestAllItems } from '../../transport';
 import type { QueryParams } from '../../transport';
 import { FIELDS_DESCRIPTION, shapeTransactions, splitOutOption } from './output';
@@ -44,9 +45,6 @@ const WITH_DATES = FILTER_BY.filter((filter) => !WITHOUT_DATES.includes(filter))
  * lie after the start. Seen on 6.7.17; 6.4.0 reads them like the others.
  */
 const STRICT_RANGE: FilterBy[] = ['account', 'bill'];
-/** The dates Firefly III accepts lie between these two. */
-const EARLIEST = '1970-01-03';
-const LATEST = '2038-01-16';
 const typeValues = TYPE_FILTER_OPTIONS.map((option) => String(option.value));
 
 const typeFilter: INodeProperties = {
@@ -272,8 +270,8 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 		// Without `types` a newer server returns every type, opening balances included.
 		query.types = query.type ?? 'default';
 		if (query.start !== undefined || query.end !== undefined) {
-			query.start ??= EARLIEST;
-			query.end ??= LATEST;
+			query.start ??= EARLIEST_DATE;
+			query.end ??= LATEST_DATE;
 			if (query.start === query.end) query.end = `${String(query.end)} 23:59:59`;
 		}
 	}

@@ -1,16 +1,9 @@
 import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workflow';
-import { NodeOperationError } from 'n8n-workflow';
 
 import type { ShowFor } from '../../helpers/descriptions';
 import { listProperties, outputProperties, traceIdOption } from '../../helpers/descriptions';
-import {
-	asBoolean,
-	asDate,
-	asIdList,
-	asTraceId,
-	readCollection,
-	readLimit,
-} from '../../helpers/params';
+import { asBoolean, asIdList, asTraceId, readCollection, readLimit } from '../../helpers/params';
+import { readDateRange } from '../../helpers/ranges';
 import { apiRequestAllItems, apiRequestNoContent } from '../../transport';
 import type { QueryParams } from '../../transport';
 import { FIELDS_DESCRIPTION, shapeTransactions, splitOutOption } from '../transaction/output';
@@ -19,8 +12,6 @@ import { FIELDS_DESCRIPTION, shapeTransactions, splitOutOption } from '../transa
  * The transactions a rule or a rule group is tested on or run on: those of some
  * accounts, between two dates. Test and Trigger of both resources share this.
  */
-
-const PLAIN_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** What each of the four operations says about its filters. */
 export interface ScopeWording {
@@ -73,22 +64,9 @@ export function scopeFilters(show: ShowFor, wording: ScopeWording): INodePropert
  */
 export function readScope(context: IExecuteFunctions, itemIndex: number): QueryParams {
 	const filters = readCollection(context, 'filters', itemIndex);
-	const start = asDate(context, filters.startDate, itemIndex, 'Start Date');
-	const end = asDate(context, filters.endDate, itemIndex, 'End Date');
-	// The server's own answer to this is "validation.after_or_equal".
-	if (
-		start !== undefined &&
-		end !== undefined &&
-		PLAIN_DATE.test(start) &&
-		PLAIN_DATE.test(end) &&
-		start > end
-	) {
-		throw new NodeOperationError(
-			context.getNode(),
-			`Start Date ${start} is after End Date ${end}`,
-			{ itemIndex },
-		);
-	}
+	// The server's own answer to a range that ends before it starts is
+	// "validation.after_or_equal", so readDateRange refuses it first.
+	const { start, end } = readDateRange(context, filters, itemIndex);
 	const accounts = asIdList(context, filters.accountIds, itemIndex, 'Account IDs');
 	return { start, end, accounts: accounts.length > 0 ? accounts : undefined };
 }

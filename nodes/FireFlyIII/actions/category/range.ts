@@ -2,11 +2,9 @@ import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workfl
 import { NodeOperationError } from 'n8n-workflow';
 
 import { asDate, describe } from '../../helpers/params';
+import { EARLIEST_DATE, LATEST_DATE } from '../../helpers/ranges';
 import type { QueryParams } from '../../transport';
 
-/** The dates Firefly III accepts lie between these two. */
-const EARLIEST = '1970-01-03';
-const LATEST = '2038-01-16';
 const PLAIN_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Start Date and End Date, inside the Options of Get and Get Many. */
@@ -61,5 +59,5 @@ export function readRange(
 	const start = plainDate(context, options.startDate, itemIndex, 'Start Date');
 	const end = plainDate(context, options.endDate, itemIndex, 'End Date');
 	if (start === undefined && end === undefined) return {};
-	return { start: start ?? EARLIEST, end: end ?? LATEST };
+	return { start: start ?? EARLIEST_DATE, end: end ?? LATEST_DATE };
 }

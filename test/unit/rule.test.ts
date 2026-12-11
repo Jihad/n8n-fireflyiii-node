@@ -294,7 +294,7 @@ describe.each(kinds)('$label', ({ resource, picker, label, path, record, simplif
 			const message = await refusal({
 				parameters: one('test', { filters: { startDate: '2026-03-01', endDate: '2026-01-01' } }),
 			});
-			expect(message).toBe('Start Date 2026-03-01 is after End Date 2026-01-01');
+			expect(message).toBe('Start Date must not be after End Date');
 		});
 
 		it('accepts one end of the range, and the same day at both ends', async () => {
@@ -346,7 +346,7 @@ describe.each(kinds)('$label', ({ resource, picker, label, path, record, simplif
 						filters: { startDate: '2026-03-01', endDate: '2026-01-01' },
 					}),
 				}),
-			).toBe('Start Date 2026-03-01 is after End Date 2026-01-01');
+			).toBe('Start Date must not be after End Date');
 			expect(await refusal({ parameters: params('trigger', { [picker]: picked('') }) })).toBe(
 				`${label} is required`,
 			);
