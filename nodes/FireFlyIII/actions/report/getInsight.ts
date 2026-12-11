@@ -3,19 +3,17 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import { traceIdOption } from '../../helpers/descriptions';
 import {
-	asDate,
 	asIdList,
 	asTraceId,
 	isPlainObject,
 	readCollection,
 	readOption,
 } from '../../helpers/params';
+import { asQueryDate, isAfter, startAfterEnd } from '../../helpers/ranges';
 import { apiRequest } from '../../transport';
 import type { QueryParams } from '../../transport';
 
 const show = { resource: ['report'], operation: ['getInsight'] };
-
-const PLAIN_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A list of IDs, besides the accounts, that some groups can be narrowed to. */
 interface IdFilter {
@@ -330,7 +328,7 @@ function readDay(
 	label: string,
 ): string {
 	const value: unknown = context.getNodeParameter(name, itemIndex, '');
-	const day = asDate(context, value, itemIndex, label);
+	const day = asQueryDate(context, value, itemIndex, label);
 	if (day === undefined) {
 		throw fail(
 			context,
@@ -370,9 +368,7 @@ export async function execute(this: IExecuteFunctions, itemIndex: number): Promi
 	const start = readDay(this, 'startDate', itemIndex, 'Start Date');
 	const end = readDay(this, 'endDate', itemIndex, 'End Date');
 	// The server's own answer to this is "validation.after_or_equal".
-	if (PLAIN_DATE.test(start) && PLAIN_DATE.test(end) && start > end) {
-		throw fail(this, itemIndex, `Start Date ${start} is after End Date ${end}`);
-	}
+	if (isAfter(start, end)) throw startAfterEnd(this, itemIndex);
 
 	const filters = readCollection(this, 'filters', itemIndex);
 	const query: QueryParams = {

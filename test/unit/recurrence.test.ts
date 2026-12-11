@@ -410,6 +410,9 @@ describe('Recurrence → Trigger', () => {
 		});
 		expect(requests[0].options.url).toBe(`${API}/recurrences/5/trigger?date=2026-12-21`);
 		expect(await refusal({ parameters: trigger({ date: '' }) })).toBe('Date is required');
+		expect(await refusal({ parameters: trigger({ date: 'tomorrow' }) })).toBe(
+			'Date must be a date, but got "tomorrow"',
+		);
 	});
 });
 

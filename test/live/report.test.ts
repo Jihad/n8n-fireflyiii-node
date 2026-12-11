@@ -705,7 +705,7 @@ describe.each(servers)('Report on Firefly III $version', (server) => {
 			const noEnd = await firefly.fail({ ...get, startDate: '2031-02-01' });
 			expect(noEnd.message).toBe('End Date is required');
 			const error = await firefly.fail({ ...get, startDate: '2031-03-01', endDate: '2031-02-01' });
-			expect(error.message).toBe('Start Date 2031-03-01 is after End Date 2031-02-01');
+			expect(error.message).toBe('Start Date must not be after End Date');
 			expect(error.httpCode).toBeUndefined();
 		});
 	});

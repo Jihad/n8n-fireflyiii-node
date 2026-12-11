@@ -289,6 +289,12 @@ describe('Report: Export Data', () => {
 					parameters: exportOf('transactions', { filters: { startDate: { year: 2026 } } }),
 				}),
 			).toBe('Start Date must be a date, but got an object');
+			// The server does not refuse every text it cannot read as a date in a query.
+			expect(
+				await refusal({
+					parameters: exportOf('transactions', { filters: { endDate: 'last month' } }),
+				}),
+			).toBe('End Date must be a date, but got "last month"');
 		});
 	});
 
@@ -613,10 +619,9 @@ describe('Report: Get Insight', () => {
 			[{ endDate: '' }, 'End Date is required'],
 			[{ startDate: '   ', endDate: null }, 'Start Date is required'],
 			// The server's own answer to this is "validation.after_or_equal".
-			[
-				{ startDate: '2026-03-01', endDate: '2026-02-01' },
-				'Start Date 2026-03-01 is after End Date 2026-02-01',
-			],
+			[{ startDate: '2026-03-01', endDate: '2026-02-01' }, 'Start Date must not be after End Date'],
+			// The server does not refuse every text it cannot read as a date in a query.
+			[{ startDate: 'last month' }, 'Start Date must be a date, but got "last month"'],
 			[{ startDate: ['2026-02-01'] }, 'Start Date must be a date, but got a list'],
 			[
 				{ filters: { accountIds: 'Checking' } },
@@ -713,7 +718,7 @@ describe('Report: Get Insight', () => {
 
 		it('passes on the refusal of the server', async () => {
 			const { context } = fakeExecute({
-				parameters: insight({ startDate: 'next week' }),
+				parameters: insight({ startDate: '2026-00-01' }),
 				reply: () => {
 					throw httpError(422, {
 						message: 'The start is not a valid date.',

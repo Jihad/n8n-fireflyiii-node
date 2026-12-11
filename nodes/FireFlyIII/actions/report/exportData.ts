@@ -2,14 +2,8 @@ import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workfl
 
 import { traceIdOption } from '../../helpers/descriptions';
 import { RecordWithFiles } from '../../helpers/files';
-import {
-	asDate,
-	asIdList,
-	asTraceId,
-	readCollection,
-	readOption,
-	readString,
-} from '../../helpers/params';
+import { asIdList, asTraceId, readCollection, readOption, readString } from '../../helpers/params';
+import { asQueryDate, closeRange } from '../../helpers/ranges';
 import { apiRequestFile } from '../../transport';
 import type { QueryParams } from '../../transport';
 import type { OperationRecord } from '../router';
@@ -33,14 +27,6 @@ const EXPORTS = [
 	'tags',
 	'transactions',
 ] as const;
-
-/**
- * What a range with one end missing is filled up with: the same days as for
- * the lists of transactions and of categories. The export itself takes days
- * beyond them: seen with 1900 and 2100 on 6.4.0 and 6.7.17.
- */
-const EARLIEST = '1970-01-03';
-const LATEST = '2038-01-16';
 
 export const description: INodeProperties[] = [
 	{
@@ -143,9 +129,11 @@ export const description: INodeProperties[] = [
  *
  * Without a range Firefly III exports the last twelve months, up to today. It
  * answers 422 to a start without an end, and reads an end without a start as
- * the end of those twelve months, so a missing end is filled in. It also
+ * the end of those twelve months, so a missing end is filled in, with the same
+ * days as for the lists of transactions and of categories. The export itself
+ * takes days beyond them: seen with 1900 and 2100 on 6.4.0 and 6.7.17. It also
  * answers 422 to the same day at both ends: the last second of that day as the
- * end is accepted.
+ * end is accepted. A start after the end is left to the server, which says so.
  *
  * The accounts are one comma-separated value here, unlike everywhere else:
  * `accounts[]=1` is ignored. Seen on 6.4.0 and 6.7.17.
@@ -153,14 +141,10 @@ export const description: INodeProperties[] = [
 function readFilters(context: IExecuteFunctions, itemIndex: number): QueryParams {
 	const filters = readCollection(context, 'filters', itemIndex);
 	const accounts = asIdList(context, filters.accountIds, itemIndex, 'Account IDs').join(',');
-	const start = asDate(context, filters.startDate, itemIndex, 'Start Date');
-	const end = asDate(context, filters.endDate, itemIndex, 'End Date');
+	const start = asQueryDate(context, filters.startDate, itemIndex, 'Start Date');
+	const end = asQueryDate(context, filters.endDate, itemIndex, 'End Date');
 	if (start === undefined && end === undefined) return { accounts };
-	return {
-		start: start ?? EARLIEST,
-		end: start !== undefined && start === end ? `${end} 23:59:59` : (end ?? LATEST),
-		accounts,
-	};
+	return { ...closeRange({ start, end }), accounts };
 }
 
 const QUOTE = 0x22;

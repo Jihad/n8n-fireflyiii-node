@@ -3,7 +3,8 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import { outputProperties, traceIdOption } from '../../helpers/descriptions';
 import { readRecordId, recordLocator } from '../../helpers/locators';
-import { asBoolean, asDate, asTraceId, isPlainObject, readCollection } from '../../helpers/params';
+import { asBoolean, asTraceId, isPlainObject, readCollection } from '../../helpers/params';
+import { asQueryDate } from '../../helpers/ranges';
 import { apiRequest } from '../../transport';
 import { FIELDS_DESCRIPTION, shapeTransactions, splitOutOption } from '../transaction/output';
 
@@ -46,7 +47,7 @@ export const description: INodeProperties[] = [
  */
 export async function execute(this: IExecuteFunctions, itemIndex: number): Promise<IDataObject[]> {
 	const id = readRecordId(this, 'recurrenceId', itemIndex, 'Recurrence');
-	const date = asDate(this, this.getNodeParameter('date', itemIndex, ''), itemIndex, 'Date');
+	const date = asQueryDate(this, this.getNodeParameter('date', itemIndex, ''), itemIndex, 'Date');
 	if (date === undefined) {
 		// 6.4.0 answers 422 without a date, newer versions 500.
 		throw new NodeOperationError(this.getNode(), 'Date is required', { itemIndex });
