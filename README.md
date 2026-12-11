@@ -102,6 +102,71 @@ How it behaves:
 - **When the address of n8n changes**, the webhook that the old address created stays in Firefly III. The node says so when the workflow is activated; delete that webhook in Firefly III under Webhooks.
 - **The node deletes its own webhook only.** One that was changed in Firefly III to send to another address is left alone. When Firefly III cannot be reached while the workflow is deactivated, or webhooks are turned off there, the webhook stays as well, and the log of n8n says so. The next activation uses it again; if there is none, delete it in Firefly III under Webhooks.
 
+## Example workflows
+
+### Record an expense
+
+A Firefly III node that creates a withdrawal dated now. Copy the JSON and paste it onto the canvas of n8n, choose your credential in the Firefly III node, and put two accounts of your own in place of the names.
+
+```json
+{
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "resource": "transaction",
+        "operation": "create",
+        "type": "withdrawal",
+        "date": "={{ $now }}",
+        "amount": "12.50",
+        "description": "Groceries",
+        "source": { "__rl": true, "mode": "name", "value": "Checking Account" },
+        "destination": { "__rl": true, "mode": "name", "value": "Supermarket" },
+        "additionalFields": {
+          "category": { "__rl": true, "mode": "name", "value": "Food" }
+        }
+      },
+      "name": "Create a withdrawal",
+      "type": "n8n-nodes-fireflyiii.fireflyiii",
+      "typeVersion": 2,
+      "position": [220, 0]
+    }
+  ],
+  "connections": {
+    "Start": { "main": [[{ "node": "Create a withdrawal", "type": "main", "index": 0 }]] }
+  }
+}
+```
+
+The item that comes out is the new transaction: `{{ $json.id }}` is its ID, and `{{ $json.transactions[0].amount }}` the amount of its first split.
+
+### One split per line of a receipt
+
+Transaction → Create with **Input Mode** set to **JSON** takes the splits from an expression, so the input decides how many there are. With an item such as `{ "store": "Market", "date": "2026-01-31", "items": [{ "name": "Bread", "price": 2.5 }, { "name": "Milk", "price": 1.2 }] }`, set **Group Title** to `{{ $json.store }}` and **Splits (JSON)** to:
+
+```
+{{ $json.items.map((item) => ({
+  type: 'withdrawal',
+  date: $json.date,
+  amount: item.price,
+  description: item.name,
+  source_id: '1',
+  destination_name: $json.store,
+})) }}
+```
+
+The splits are in the field names of the Firefly III API; `source_id` is the ID of the account that pays.
+
+### Start a workflow when a transaction is created
+
+Add **Firefly III Trigger**, set **Events** to **Transaction Created**, and connect the nodes that should run, for example one that sends a message. Each item is the new transaction: `{{ $json.transactions[0].description }}` is the description of its first split and `{{ $json.transactions[0].amount }}` its amount. With **Split Out Splits** in the options, each split is an item of its own, and the same fields are `{{ $json.description }}` and `{{ $json.amount }}`. What Firefly III needs for this is under "Before you use it" above.
+
 ## Upgrading from version 1
 
 Nothing is converted: each Firefly III node of a workflow has to be replaced by a new one, and the output has another shape. [MIGRATION.md](MIGRATION.md) lists where each of the 89 actions of version 1 went.
