@@ -21,6 +21,7 @@ const START_TIMEOUT_MS = 5 * 60_000;
  * @property {string} version What the server says it is, such as `6.4.0`.
  * @property {string} url Base URL without a trailing slash.
  * @property {string} accessToken A personal access token of the only user.
+ * @property {string} container The name of the Docker container, for commands that run inside it.
  */
 
 /** @param {string[]} args */
@@ -181,6 +182,8 @@ async function start(image, started) {
 		SEND_TELEMETRY: 'false',
 		ENABLE_EXTERNAL_RATES: 'false',
 		MAIL_MAILER: 'log',
+		// Off by default. Up to 6.4.x nothing else turns webhooks on.
+		ALLOW_WEBHOOKS: 'true',
 	};
 	await docker(
 		'run',
@@ -189,6 +192,9 @@ async function start(image, started) {
 		container,
 		'--publish',
 		`127.0.0.1:${port}:8080`,
+		// Webhooks are sent to a listener on the host. Docker Desktop knows this
+		// name by itself; on Linux it has to be given.
+		'--add-host=host.docker.internal:host-gateway',
 		...Object.entries(environment).flatMap(([name, value]) => ['--env', `${name}=${value}`]),
 		`fireflyiii/core:${image}`,
 	);
@@ -214,7 +220,7 @@ async function start(image, started) {
 	if (!about.ok || typeof data?.version !== 'string') {
 		throw new Error(`The access token for ${url} does not work: HTTP ${about.status}`);
 	}
-	return { image, version: data.version, url, accessToken };
+	return { image, version: data.version, url, accessToken, container };
 }
 
 /** @param {import('vitest/node').TestProject} project */
